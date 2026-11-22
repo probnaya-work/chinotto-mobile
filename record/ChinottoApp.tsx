@@ -27,6 +27,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { RecordApp, type ReminderOpenRequest } from './RecordApp';
 import { protectRecordStore, type RecordPrivacy } from './privacy';
 import { usePrivacy } from './usePrivacy';
+import { nativeWatchInbox, retainWatchAudio } from './nativeWatchInbox';
+import { createWatchIntake } from './watchIntake';
 import type { VoiceCaptureDisplayState } from './ui/Edge';
 import { Settings, settingsCopy, type SettingsPage } from './ui/Settings';
 import { NotificationSettings, ScheduledReminders } from './ui/NotificationSettings';
@@ -333,6 +335,28 @@ export function ChinottoApp({ services }: { services: Services }) {
       sub.remove();
     };
   }, [transcripts]);
+
+  const watchIntake = useMemo(() => nativeWatchInbox
+    ? createWatchIntake({ inbox: nativeWatchInbox, store, retainAudio: retainWatchAudio })
+    : null, [store]);
+
+  useEffect(() => {
+    if (!nativeWatchInbox || !watchIntake) return;
+    const run = () => {
+      void watchIntake.run()
+        .then((imported) => { if (imported) return transcripts?.run(); })
+        .catch(() => { /* The inbox remains on disk for the next foreground or delivery. */ });
+    };
+    const unsubscribe = nativeWatchInbox.subscribe(run);
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') run();
+    });
+    run();
+    return () => {
+      unsubscribe();
+      foreground.remove();
+    };
+  }, [transcripts, watchIntake]);
 
   const sync = useSyncSurface(services.syncPorts, bridge);
   const account = useSyncAccount(services.syncAccount, () => void sync.refresh());

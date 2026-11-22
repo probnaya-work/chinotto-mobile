@@ -628,3 +628,17 @@ The reader keeps inline actions on older iOS versions and Android. The menu
 moves out of the way during quiet reading, editing, and writing a continuation.
 Choosing a connection takes the reader to the existing result below the
 thought, and reminder status messages stay in the reader.
+
+### Capture on Apple Watch
+
+On watchOS 10 and later, the circular Chinotto complication opens directly into
+recording after microphone permission is granted. Its single-dot mark uses the
+Record's sage ink on multicolor faces. The system can tint it on other faces.
+Opening Chinotto from the app list offers a record button instead.
+
+A tap on `keep` ends the recording. The five-minute recording limit also keeps
+the audio so a thought already spoken survives. `saved on watch` and the short
+haptic follow a successful write to the local outbox. The paired iPhone receives
+the original file using Watch Connectivity and can make a transcript on-device.
+The same identifier and original date follow the recording through delivery and
+import. A receipt lets the Watch remove its copy after the phone keeps it safely.

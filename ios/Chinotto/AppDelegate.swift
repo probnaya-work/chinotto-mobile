@@ -26,6 +26,7 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
 FirebaseApp.configure()
 // @generated end @react-native-firebase/app-didFinishLaunchingWithOptions
 
+    WatchInbox.shared.activate()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
