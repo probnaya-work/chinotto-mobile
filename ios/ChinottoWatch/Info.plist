@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDisplayName</key>
+  <string>Chinotto</string>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>com.chinotto.mobile.watchkitapp</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>chinotto-watch</string>
+      </array>
+    </dict>
+  </array>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Chinotto records your thought when you tap to speak. The recording is saved on this watch until it can send it to your iPhone.</string>
+  <key>UIAppFonts</key>
+  <array>
+    <string>Archivo-400-100.ttf</string>
+    <string>Archivo-540-94.ttf</string>
+  </array>
+  <key>WKApplication</key>
+  <true/>
+  <key>WKCompanionAppBundleIdentifier</key>
+  <string>com.chinotto.mobile</string>
+</dict>
+</plist>

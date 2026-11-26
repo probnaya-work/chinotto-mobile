@@ -20,6 +20,18 @@
 		41703133C5622A11B62C572C /* Archivo-540-94.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C5391F1CAFEF0A8053F412E6 /* Archivo-540-94.ttf */; };
 		4D9EDD112F994A6BB0A87864 /* index.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18D62A4DEC3E4BF08E405F95 /* index.swift */; };
 		5C6F6985C7B7358BF6B94736 /* QuietAppsControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F2F77AE08A1580704B9FFEB /* QuietAppsControl.swift */; };
+		0759C9E6A7312EFBC3874ADC /* WatchRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57E66755C768D92AFAECE1EB /* WatchRecorder.swift */; };
+		085F3D29F6D8E260280B3AB7 /* CaptureComplication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 343EAD290402E0E8305B6B51 /* CaptureComplication.swift */; };
+		113ED0846B487E7D76D1BA46 /* WatchInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BA4B087C898D41F52F39BCD /* WatchInbox.swift */; };
+		1810DB9C8309A8ECE43D62D2 /* ChinottoWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 300CF2CBCB52DDAC63047973 /* ChinottoWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		20BD1EC977BF24A8EC15FD79 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BEA018AE0CA433003D526A91 /* Foundation.framework */; };
+		29AB948161645B7F40D4BA5A /* WatchDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF9DA70B9B2D440D73FB54C6 /* WatchDelivery.swift */; };
+		3939BD0683A73C1AA60F7B99 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BEA018AE0CA433003D526A91 /* Foundation.framework */; };
+		3C2AC5203E0DC5975A356FA8 /* Archivo-400-100.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AAF0A398B55853563841312F /* Archivo-400-100.ttf */; };
+		47A4B925DB97E564250D6004 /* WatchInboxModule.m in Sources */ = {isa = PBXBuildFile; fileRef = BA6DD09334FEAAE27396DEC4 /* WatchInboxModule.m */; };
+		4B3950EE387000B1810BAF29 /* Archivo-540-94.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 6EE49FA31CA5544BB158A5B6 /* Archivo-540-94.ttf */; };
+		4EC755E6A636B24A81704634 /* ChinottoWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 429FA66C8320D49E7631E628 /* ChinottoWatchApp.swift */; };
+		50DE3FA929E44E79A7BFE001 /* WatchTransferRetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50DE3FA929E44E79A7BFE002 /* WatchTransferRetry.swift */; };
 		6A6D7E57B7FA4C718801F13D /* expo-sharing-extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 27924A1078674FCC8373C10D /* expo-sharing-extension.appex */; };
 		707487B40EDF4C349436633B /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = AFD8A87C948A481D8EE20C11 /* GoogleService-Info.plist */; };
 		746E5E8B2E164054B57BD439 /* ShareIntoViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 474C8E5FE7F24A6785F5EC5E /* ShareIntoViewController.swift */; };
@@ -28,6 +40,7 @@
 		9029FEDD52160D5963691295 /* QuietCaptureWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FE7CC298154117CB64C4C6C /* QuietCaptureWidget.swift */; };
 		98F0544D518A9A864195630B /* QuietMessageModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 8CB3B07842A378A66BD5E590 /* QuietMessageModule.m */; };
 		A16F21E19A3E723D51A8FB60 /* QuietAppsModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504D661C889BEA3454D64034 /* QuietAppsModule.swift */; };
+		86253B4C40CCF1897232E182 /* WatchInboxModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3807AF2EDBC9FE5B5FFB7031 /* WatchInboxModule.swift */; };
 		A1B2C3D42F00112233445566 /* AppIconModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D52F00112233445566 /* AppIconModule.m */; };
 		A1B2C3DC2F00112233445566 /* VoiceCaptureModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3DD2F00112233445566 /* VoiceCaptureModule.swift */; };
 		A1B2C3DE2F00112233445566 /* VoiceCaptureModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3DF2F00112233445566 /* VoiceCaptureModule.m */; };
@@ -35,6 +48,7 @@
 		A1B2C3E22F00112233445566 /* WidgetThoughtsBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3E32F00112233445566 /* WidgetThoughtsBridge.m */; };
 		A1B2C3F02F00112233445566 /* AudioPlaybackModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3F12F00112233445566 /* AudioPlaybackModule.swift */; };
 		A1B2C3F22F00112233445566 /* AudioPlaybackModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3F32F00112233445566 /* AudioPlaybackModule.m */; };
+		A373A022CAE36CDC62903664 /* ChinottoWatchComplication.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B11E586D62D0D020C7EF20C7 /* ChinottoWatchComplication.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A56C9ADE7C9B4DBAAD1A4369 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7386FB1F3F524E5A95E847F0 /* Constants.swift */; };
 		B4E24EB576884A62888C349F /* ThoughtMeaning.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F973F8D32944C2B473C898 /* ThoughtMeaning.swift */; };
 		B8424F7C89EE483B8A001E42 /* ExpoWidgetsTarget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 83D5F7D606124199A7566CEC /* ExpoWidgetsTarget.appex */; };
@@ -43,9 +57,14 @@
 		C83769A8937B559C0A68F18B /* Pods_Chinotto.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F7FDDC1ECABE2AB3C6675D98 /* Pods_Chinotto.framework */; };
 		CA57C1756E5148F48DFCB0F0 /* ShareIntoFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA57F17E24934552AB3529EE /* ShareIntoFileStore.swift */; };
 		DEE5D5D69D5AA8CCD89257DC /* QuietMessageModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11E2A811B9C9640BF83C9124 /* QuietMessageModule.swift */; };
+		D1728FC3E79D01C327DD685A /* WatchMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B286DD4BD770D381C96E48D /* WatchMark.swift */; };
+		E045AC0031C6377281433DB9 /* WatchMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B286DD4BD770D381C96E48D /* WatchMark.swift */; };
 		E36DAD7B43C8E015AF24D181 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DD86BD305A8347FB37264A2 /* ExpoModulesProvider.swift */; };
+		E4694B967729060DB147D57A /* WatchCaptureSpool.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8989C5940B638EAEDADF3B /* WatchCaptureSpool.swift */; };
+		E59169470AF1AEB445A016F4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DA453F0E754AEF7BC0B587F6 /* Assets.xcassets */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
 		F6417F9CC8B757002994E547 /* SetQuietAppsIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = CABF5DD81ADEBB4314300E02 /* SetQuietAppsIntent.swift */; };
+		F9C4CFD8C4B7AC8BA13AAB33 /* WatchCaptureSpool.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8989C5940B638EAEDADF3B /* WatchCaptureSpool.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -56,6 +75,13 @@
 			remoteGlobalIDString = 8385E3AB3F8840F79F0E7FF6;
 			remoteInfo = "expo-sharing-extension";
 		};
+		46F078FD5DB7D1390E1CF181 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0EFA309C865AEE1149B3E56F;
+			remoteInfo = ChinottoWatchComplication;
+		};
 		9E05F6A9B623454B8E343591 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
@@ -63,9 +89,27 @@
 			remoteGlobalIDString = 0E0E108EEED0462E8561CEBA;
 			remoteInfo = ExpoWidgetsTarget;
 		};
+		EA0FA0F896998C38F2F8D61B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C6A5BAD8BF9072DB4B918372;
+			remoteInfo = ChinottoWatch;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		0FF3361EB80E6D056466B736 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A373A022CAE36CDC62903664 /* ChinottoWatchComplication.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		1FB90C4C987B4BCC893B73CC /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -88,25 +132,46 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E86078D3ECF2D22BE2309A01 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				1810DB9C8309A8ECE43D62D2 /* ChinottoWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		05DDAC40003F391888702C4B /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-Chinotto/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		11E2A811B9C9640BF83C9124 /* QuietMessageModule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Chinotto/QuietMessageModule.swift; sourceTree = "<group>"; };
+		0B286DD4BD770D381C96E48D /* WatchMark.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchMark.swift; sourceTree = "<group>"; };
 		13B07F961A680F5B00A75B9A /* Chinotto.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Chinotto.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = Chinotto/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = Chinotto/Info.plist; sourceTree = "<group>"; };
 		18D62A4DEC3E4BF08E405F95 /* index.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = index.swift; path = index.swift; sourceTree = "<group>"; };
 		27924A1078674FCC8373C10D /* expo-sharing-extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = undefined; name = "expo-sharing-extension.appex"; path = "expo-sharing-extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		300CF2CBCB52DDAC63047973 /* ChinottoWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ChinottoWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		343EAD290402E0E8305B6B51 /* CaptureComplication.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CaptureComplication.swift; sourceTree = "<group>"; };
+		3807AF2EDBC9FE5B5FFB7031 /* WatchInboxModule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WatchInboxModule.swift; path = Chinotto/WatchInboxModule.swift; sourceTree = "<group>"; };
 		3DAC1DB01708A45A7FEC5E9F /* Pods_ExpoWidgetsTarget.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_ExpoWidgetsTarget.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		473E7647F22C47BE95550838 /* ThoughtMeaning.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ThoughtMeaning.m; path = Chinotto/ThoughtMeaning.m; sourceTree = "<group>"; };
 		474C8E5FE7F24A6785F5EC5E /* ShareIntoViewController.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ShareIntoViewController.swift; path = ShareIntoViewController.swift; sourceTree = "<group>"; };
 		4FE7CC298154117CB64C4C6C /* QuietCaptureWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuietCaptureWidget.swift; sourceTree = "<group>"; };
 		504D661C889BEA3454D64034 /* QuietAppsModule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QuietAppsModule.swift; path = Chinotto/QuietAppsModule.swift; sourceTree = "<group>"; };
+		429FA66C8320D49E7631E628 /* ChinottoWatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChinottoWatchApp.swift; sourceTree = "<group>"; };
+		4AE425F1D38070010A89757F /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		50DE3FA929E44E79A7BFE002 /* WatchTransferRetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchTransferRetry.swift; sourceTree = "<group>"; };
 		55082EE049F3454B9585EEE2 /* CaptureHomeWidget.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = CaptureHomeWidget.swift; path = CaptureHomeWidget.swift; sourceTree = "<group>"; };
+		57E66755C768D92AFAECE1EB /* WatchRecorder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchRecorder.swift; sourceTree = "<group>"; };
 		5DD86BD305A8347FB37264A2 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-ExpoWidgetsTarget/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
+		6BA4B087C898D41F52F39BCD /* WatchInbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WatchInbox.swift; path = Chinotto/WatchInbox.swift; sourceTree = "<group>"; };
 		6C76B1C7789A437AAA0EFD07 /* ExpoWidgetsTarget.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = ExpoWidgetsTarget.entitlements; path = ExpoWidgetsTarget.entitlements; sourceTree = "<group>"; };
 		6DD4CE7CFED46E69AF731A3E /* MessageUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MessageUI.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/MessageUI.framework; sourceTree = DEVELOPER_DIR; };
+		6EE49FA31CA5544BB158A5B6 /* Archivo-540-94.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = "Archivo-540-94.ttf"; path = "../assets/fonts/Archivo-540-94.ttf"; sourceTree = SOURCE_ROOT; };
 		7386FB1F3F524E5A95E847F0 /* Constants.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = Constants.swift; path = "../../../node_modules/expo-sharing/ios/shared/Constants.swift"; sourceTree = "<group>"; };
 		7D0A8C57B17D302FE1E58BD2 /* QuietApps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QuietApps.swift; path = Quiet/QuietApps.swift; sourceTree = "<group>"; };
 		8031B4EAFD3C431519313358 /* QuietAppsModule.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = QuietAppsModule.m; path = Chinotto/QuietAppsModule.m; sourceTree = "<group>"; };
@@ -123,23 +188,31 @@
 		A1B2C3F32F00112233445566 /* AudioPlaybackModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = AudioPlaybackModule.m; path = Chinotto/AudioPlaybackModule.m; sourceTree = "<group>"; };
 		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = Chinotto/SplashScreen.storyboard; sourceTree = "<group>"; };
 		AAC2E2AD85464F659D7B60CC /* Info.plist */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.xml; name = Info.plist; path = Info.plist; sourceTree = "<group>"; };
+		AAF0A398B55853563841312F /* Archivo-400-100.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = "Archivo-400-100.ttf"; path = "../assets/fonts/Archivo-400-100.ttf"; sourceTree = SOURCE_ROOT; };
 		AFD8A87C948A481D8EE20C11 /* GoogleService-Info.plist */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "Chinotto/GoogleService-Info.plist"; sourceTree = "<group>"; };
+		B11E586D62D0D020C7EF20C7 /* ChinottoWatchComplication.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ChinottoWatchComplication.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		BA6DD09334FEAAE27396DEC4 /* WatchInboxModule.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = WatchInboxModule.m; path = Chinotto/WatchInboxModule.m; sourceTree = "<group>"; };
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
 		BD0F92396A4FF3F4F9002E24 /* Pods-Chinotto.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Chinotto.release.xcconfig"; path = "Target Support Files/Pods-Chinotto/Pods-Chinotto.release.xcconfig"; sourceTree = "<group>"; };
 		C5391F1CAFEF0A8053F412E6 /* Archivo-540-94.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = "Archivo-540-94.ttf"; path = "../assets/fonts/android/Archivo-540-94.ttf"; sourceTree = "<group>"; };
+		BEA018AE0CA433003D526A91 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS11.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		C9668DBF06D143258D522D10 /* ExpoWidgetsTarget.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = ExpoWidgetsTarget.entitlements; path = ExpoWidgetsTarget.entitlements; sourceTree = "<group>"; };
 		CA57F17E24934552AB3529EE /* ShareIntoFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShareIntoFileStore.swift; path = "../../../node_modules/expo-sharing/ios/shared/ShareIntoFileStore.swift"; sourceTree = "<group>"; };
 		CABF5DD81ADEBB4314300E02 /* SetQuietAppsIntent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SetQuietAppsIntent.swift; path = Quiet/SetQuietAppsIntent.swift; sourceTree = "<group>"; };
 		D098A7AF9A6D4ED89C669D5E /* ShareProtocol.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ShareProtocol.swift; path = "../../../node_modules/expo-sharing/ios/shared/ShareProtocol.swift"; sourceTree = "<group>"; };
 		D60DF4252F9141BA8F6DE4A8 /* expo-sharing-extension.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = "expo-sharing-extension.entitlements"; path = "expo-sharing-extension.entitlements"; sourceTree = "<group>"; };
 		D7F973F8D32944C2B473C898 /* ThoughtMeaning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ThoughtMeaning.swift; path = Chinotto/ThoughtMeaning.swift; sourceTree = "<group>"; };
+		DA453F0E754AEF7BC0B587F6 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		DAB915457F6CFE37792DF130 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		DB8E7858B5510EDCE29CF372 /* Pods-ExpoWidgetsTarget.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ExpoWidgetsTarget.debug.xcconfig"; path = "Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget.debug.xcconfig"; sourceTree = "<group>"; };
 		E51C14F264D9937F8A5FF259 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = Chinotto/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		EF9DA70B9B2D440D73FB54C6 /* WatchDelivery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchDelivery.swift; sourceTree = "<group>"; };
 		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = Chinotto/AppDelegate.swift; sourceTree = "<group>"; };
 		F11748442D0722820044C1D9 /* Chinotto-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "Chinotto-Bridging-Header.h"; path = "Chinotto/Chinotto-Bridging-Header.h"; sourceTree = "<group>"; };
 		F7FDDC1ECABE2AB3C6675D98 /* Pods_Chinotto.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Chinotto.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		F9274777620345D5CF9AD777 /* Pods-Chinotto.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Chinotto.debug.xcconfig"; path = "Target Support Files/Pods-Chinotto/Pods-Chinotto.debug.xcconfig"; sourceTree = "<group>"; };
+		FA8989C5940B638EAEDADF3B /* WatchCaptureSpool.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchCaptureSpool.swift; sourceTree = "<group>"; };
 		FD61FE850E0C42E6BB78C024 /* Info.plist */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.xml; name = Info.plist; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -168,9 +241,33 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		EF484454E9A677C190097591 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3939BD0683A73C1AA60F7B99 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EF96B5ADB26F8213FDDD19C8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				20BD1EC977BF24A8EC15FD79 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		03A9B51C5D21AA15CD52A825 /* watchOS */ = {
+			isa = PBXGroup;
+			children = (
+				BEA018AE0CA433003D526A91 /* Foundation.framework */,
+			);
+			name = watchOS;
+			sourceTree = "<group>";
+		};
 		13B07FAE1A68108700A75B9A /* Chinotto */ = {
 			isa = PBXGroup;
 			children = (
@@ -193,6 +290,9 @@
 				AFD8A87C948A481D8EE20C11 /* GoogleService-Info.plist */,
 				11E2A811B9C9640BF83C9124 /* QuietMessageModule.swift */,
 				8CB3B07842A378A66BD5E590 /* QuietMessageModule.m */,
+				6BA4B087C898D41F52F39BCD /* WatchInbox.swift */,
+				3807AF2EDBC9FE5B5FFB7031 /* WatchInboxModule.swift */,
+				BA6DD09334FEAAE27396DEC4 /* WatchInboxModule.m */,
 			);
 			name = Chinotto;
 			sourceTree = "<group>";
@@ -205,6 +305,16 @@
 			name = ExpoWidgetsTarget;
 			sourceTree = "<group>";
 		};
+		28F4E0916C2A2ADDA2324BF2 /* ChinottoWatchComplication */ = {
+			isa = PBXGroup;
+			children = (
+				4AE425F1D38070010A89757F /* Info.plist */,
+				343EAD290402E0E8305B6B51 /* CaptureComplication.swift */,
+			);
+			name = ChinottoWatchComplication;
+			path = ChinottoWatchComplication;
+			sourceTree = "<group>";
+		};
 		2D16E6871FA4F8E400B85C8A /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
@@ -212,8 +322,20 @@
 				F7FDDC1ECABE2AB3C6675D98 /* Pods_Chinotto.framework */,
 				3DAC1DB01708A45A7FEC5E9F /* Pods_ExpoWidgetsTarget.framework */,
 				B3B8A4DC974BBBC0E5560AB2 /* iOS */,
+				03A9B51C5D21AA15CD52A825 /* watchOS */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		34F9162A671408DB8C832121 /* WatchCapture */ = {
+			isa = PBXGroup;
+			children = (
+				50DE3FA929E44E79A7BFE002 /* WatchTransferRetry.swift */,
+				FA8989C5940B638EAEDADF3B /* WatchCaptureSpool.swift */,
+				0B286DD4BD770D381C96E48D /* WatchMark.swift */,
+			);
+			name = WatchCapture;
+			path = WatchCapture;
 			sourceTree = "<group>";
 		};
 		6240DBF30A48007B5244016B /* Pods */ = {
@@ -274,6 +396,9 @@
 				8031B4EAFD3C431519313358 /* QuietAppsModule.m */,
 				CABF5DD81ADEBB4314300E02 /* SetQuietAppsIntent.swift */,
 				C5391F1CAFEF0A8053F412E6 /* Archivo-540-94.ttf */,
+				BAB2B791D5BC72A9AB506A3A /* ChinottoWatch */,
+				28F4E0916C2A2ADDA2324BF2 /* ChinottoWatchComplication */,
+				34F9162A671408DB8C832121 /* WatchCapture */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -286,6 +411,8 @@
 				13B07F961A680F5B00A75B9A /* Chinotto.app */,
 				27924A1078674FCC8373C10D /* expo-sharing-extension.appex */,
 				83D5F7D606124199A7566CEC /* ExpoWidgetsTarget.appex */,
+				300CF2CBCB52DDAC63047973 /* ChinottoWatch.app */,
+				B11E586D62D0D020C7EF20C7 /* ChinottoWatchComplication.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -305,6 +432,21 @@
 				6DD4CE7CFED46E69AF731A3E /* MessageUI.framework */,
 			);
 			name = iOS;
+			sourceTree = "<group>";
+		};
+		BAB2B791D5BC72A9AB506A3A /* ChinottoWatch */ = {
+			isa = PBXGroup;
+			children = (
+				DAB915457F6CFE37792DF130 /* Info.plist */,
+				429FA66C8320D49E7631E628 /* ChinottoWatchApp.swift */,
+				EF9DA70B9B2D440D73FB54C6 /* WatchDelivery.swift */,
+				57E66755C768D92AFAECE1EB /* WatchRecorder.swift */,
+				DA453F0E754AEF7BC0B587F6 /* Assets.xcassets */,
+				AAF0A398B55853563841312F /* Archivo-400-100.ttf */,
+				6EE49FA31CA5544BB158A5B6 /* Archivo-540-94.ttf */,
+			);
+			name = ChinottoWatch;
+			path = ChinottoWatch;
 			sourceTree = "<group>";
 		};
 		BB2F792B24A3F905000567C9 /* Supporting */ = {
@@ -362,6 +504,23 @@
 			productReference = 83D5F7D606124199A7566CEC /* ExpoWidgetsTarget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		0EFA309C865AEE1149B3E56F /* ChinottoWatchComplication */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 074DBA3A11B25591DEFB093B /* Build configuration list for PBXNativeTarget "ChinottoWatchComplication" */;
+			buildPhases = (
+				9A47E3E52E7D44FAAFF69875 /* Sources */,
+				EF96B5ADB26F8213FDDD19C8 /* Frameworks */,
+				04BACAC6E57B2F7A9FFFCECE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ChinottoWatchComplication;
+			productName = ChinottoWatchComplication;
+			productReference = B11E586D62D0D020C7EF20C7 /* ChinottoWatchComplication.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		13B07F861A680F5B00A75B9A /* Chinotto */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "Chinotto" */;
@@ -371,6 +530,7 @@
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
+				E86078D3ECF2D22BE2309A01 /* Embed Watch Content */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */,
 				B71D106C996741C59D225454 /* [Expo Dev Launcher] Strip Local Network Keys for Release */,
@@ -384,6 +544,7 @@
 			dependencies = (
 				8DB5384FEA3B4F88B968BFC5 /* PBXTargetDependency */,
 				2B3C4D5E6F70819293A4B5C6 /* PBXTargetDependency */,
+				73680202BA89647B22213668 /* PBXTargetDependency */,
 			);
 			name = Chinotto;
 			productName = Chinotto;
@@ -407,6 +568,25 @@
 			productReference = 27924A1078674FCC8373C10D /* expo-sharing-extension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		C6A5BAD8BF9072DB4B918372 /* ChinottoWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4293E7801B370D3D63FBD392 /* Build configuration list for PBXNativeTarget "ChinottoWatch" */;
+			buildPhases = (
+				14097C91D9FE1CC44ABDEA29 /* Sources */,
+				EF484454E9A677C190097591 /* Frameworks */,
+				2DAEF08D629E8CB60E50A504 /* Resources */,
+				0FF3361EB80E6D056466B736 /* Embed App Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F211F7BB3681BA94515B014A /* PBXTargetDependency */,
+			);
+			name = ChinottoWatch;
+			productName = ChinottoWatch;
+			productReference = 300CF2CBCB52DDAC63047973 /* ChinottoWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -420,6 +600,9 @@
 						LastSwiftMigration = 1250;
 						ProvisioningStyle = Automatic;
 					};
+					0EFA309C865AEE1149B3E56F = {
+						CreatedOnToolsVersion = 27.2;
+					};
 					13B07F861A680F5B00A75B9A = {
 						DevelopmentTeam = PQC9LY4W26;
 						LastSwiftMigration = 1250;
@@ -430,6 +613,9 @@
 						DevelopmentTeam = PQC9LY4W26;
 						LastSwiftMigration = 1250;
 						ProvisioningStyle = Automatic;
+					};
+					C6A5BAD8BF9072DB4B918372 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -449,11 +635,20 @@
 				13B07F861A680F5B00A75B9A /* Chinotto */,
 				8385E3AB3F8840F79F0E7FF6 /* expo-sharing-extension */,
 				0E0E108EEED0462E8561CEBA /* ExpoWidgetsTarget */,
+				C6A5BAD8BF9072DB4B918372 /* ChinottoWatch */,
+				0EFA309C865AEE1149B3E56F /* ChinottoWatchComplication */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		04BACAC6E57B2F7A9FFFCECE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		13B07F8E1A680F5B00A75B9A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -471,6 +666,16 @@
 			buildActionMask = 2147483647;
 			files = (
 				41703133C5622A11B62C572C /* Archivo-540-94.ttf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2DAEF08D629E8CB60E50A504 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E59169470AF1AEB445A016F4 /* Assets.xcassets in Resources */,
+				3C2AC5203E0DC5975A356FA8 /* Archivo-400-100.ttf in Resources */,
+				4B3950EE387000B1810BAF29 /* Archivo-540-94.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -756,6 +961,23 @@
 				A16F21E19A3E723D51A8FB60 /* QuietAppsModule.swift in Sources */,
 				255CACB4D6A3015A80A2980A /* QuietAppsModule.m in Sources */,
 				F6417F9CC8B757002994E547 /* SetQuietAppsIntent.swift in Sources */,
+				113ED0846B487E7D76D1BA46 /* WatchInbox.swift in Sources */,
+				86253B4C40CCF1897232E182 /* WatchInboxModule.swift in Sources */,
+				47A4B925DB97E564250D6004 /* WatchInboxModule.m in Sources */,
+				E4694B967729060DB147D57A /* WatchCaptureSpool.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		14097C91D9FE1CC44ABDEA29 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				50DE3FA929E44E79A7BFE001 /* WatchTransferRetry.swift in Sources */,
+				4EC755E6A636B24A81704634 /* ChinottoWatchApp.swift in Sources */,
+				29AB948161645B7F40D4BA5A /* WatchDelivery.swift in Sources */,
+				0759C9E6A7312EFBC3874ADC /* WatchRecorder.swift in Sources */,
+				F9C4CFD8C4B7AC8BA13AAB33 /* WatchCaptureSpool.swift in Sources */,
+				D1728FC3E79D01C327DD685A /* WatchMark.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -767,6 +989,15 @@
 				A56C9ADE7C9B4DBAAD1A4369 /* Constants.swift in Sources */,
 				24F1C58181D9451EBBB8DC31 /* ShareProtocol.swift in Sources */,
 				CA57C1756E5148F48DFCB0F0 /* ShareIntoFileStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9A47E3E52E7D44FAAFF69875 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				085F3D29F6D8E260280B3AB7 /* CaptureComplication.swift in Sources */,
+				E045AC0031C6377281433DB9 /* WatchMark.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -792,10 +1023,22 @@
 			target = 8385E3AB3F8840F79F0E7FF6 /* expo-sharing-extension */;
 			targetProxy = 1A2B3C4D5E6F70819293A4B5 /* PBXContainerItemProxy */;
 		};
+		73680202BA89647B22213668 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = ChinottoWatch;
+			target = C6A5BAD8BF9072DB4B918372 /* ChinottoWatch */;
+			targetProxy = EA0FA0F896998C38F2F8D61B /* PBXContainerItemProxy */;
+		};
 		8DB5384FEA3B4F88B968BFC5 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 0E0E108EEED0462E8561CEBA /* ExpoWidgetsTarget */;
 			targetProxy = 9E05F6A9B623454B8E343591 /* PBXContainerItemProxy */;
+		};
+		F211F7BB3681BA94515B014A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = ChinottoWatchComplication;
+			target = 0EFA309C865AEE1149B3E56F /* ChinottoWatchComplication */;
+			targetProxy = 46F078FD5DB7D1390E1CF181 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -811,7 +1054,7 @@
 				CODE_SIGN_ENTITLEMENTS = Chinotto/Chinotto.debug.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 51;
+				CURRENT_PROJECT_VERSION = 52;
 				DEVELOPMENT_TEAM = PQC9LY4W26;
 				ENABLE_BITCODE = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
@@ -824,7 +1067,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 3.0.1;
+				MARKETING_VERSION = 3.1.1;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -853,7 +1096,7 @@
 				EXCLUDED_SOURCE_FILE_NAMES = "$(inherited) QuietApps.swift QuietAppsModule.m QuietAppsModule.swift SetQuietAppsIntent.swift";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 51;
+				CURRENT_PROJECT_VERSION = 52;
 				DEVELOPMENT_TEAM = PQC9LY4W26;
 				INFOPLIST_FILE = Chinotto/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
@@ -861,7 +1104,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 3.0.1;
+				MARKETING_VERSION = 3.1.1;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -877,6 +1120,53 @@
 			};
 			name = Release;
 		};
+		36C991B1F02C51F8EA6AD22C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 52;
+				DEVELOPMENT_TEAM = PQC9LY4W26;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ChinottoWatch/Info.plist;
+				MARKETING_VERSION = 3.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinotto.mobile.watchkitapp;
+				PRODUCT_NAME = ChinottoWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		3DA34AC68336763A847E93BA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 52;
+				DEVELOPMENT_TEAM = PQC9LY4W26;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ChinottoWatch/Info.plist;
+				MARKETING_VERSION = 3.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinotto.mobile.watchkitapp;
+				PRODUCT_NAME = ChinottoWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 		4E87AB2BDE4D457B8FB0CD19 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -887,7 +1177,7 @@
 				CODE_SIGN_ENTITLEMENTS = "expo-sharing-extension/expo-sharing-extension.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 51;
+				CURRENT_PROJECT_VERSION = 52;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = PQC9LY4W26;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -902,7 +1192,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 3.0.1;
+				MARKETING_VERSION = 3.1.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
@@ -929,14 +1219,14 @@
 				CODE_SIGN_ENTITLEMENTS = ExpoWidgetsTarget/ExpoWidgetsTarget.debug.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 51;
+				CURRENT_PROJECT_VERSION = 52;
 				DEVELOPMENT_TEAM = PQC9LY4W26;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ExpoWidgetsTarget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = ExpoWidgetsTarget;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
-				MARKETING_VERSION = 3.0.1;
+				MARKETING_VERSION = 3.1.1;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = com.chinotto.mobile.ExpoWidgetsTarget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -957,7 +1247,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 51;
+				CURRENT_PROJECT_VERSION = 52;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = PQC9LY4W26;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -972,7 +1262,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 3.0.1;
+				MARKETING_VERSION = 3.1.1;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = "com.chinotto.mobile.expo-sharing-extension";
@@ -1170,6 +1460,51 @@
 			};
 			name = Release;
 		};
+		ADA5F8C1CA8FB76D1FC7CD80 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 52;
+				DEVELOPMENT_TEAM = PQC9LY4W26;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ChinottoWatchComplication/Info.plist;
+				MARKETING_VERSION = 3.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinotto.mobile.watchkitapp.capturewidget;
+				PRODUCT_NAME = ChinottoWatchComplication;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		BB52BDFB0E41A6F10BD78C6B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 52;
+				DEVELOPMENT_TEAM = PQC9LY4W26;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ChinottoWatchComplication/Info.plist;
+				MARKETING_VERSION = 3.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinotto.mobile.watchkitapp.capturewidget;
+				PRODUCT_NAME = ChinottoWatchComplication;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 		FB86E3CCD63E4EFBA9A9F133 /* Release */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 8F9CD6F3A1E9F6F76F4EC810 /* Pods-ExpoWidgetsTarget.release.xcconfig */;
@@ -1180,14 +1515,14 @@
 				EXCLUDED_SOURCE_FILE_NAMES = "$(inherited) QuietApps.swift QuietAppsControl.swift SetQuietAppsIntent.swift";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 51;
+				CURRENT_PROJECT_VERSION = 52;
 				DEVELOPMENT_TEAM = PQC9LY4W26;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ExpoWidgetsTarget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = ExpoWidgetsTarget;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
-				MARKETING_VERSION = 3.0.1;
+				MARKETING_VERSION = 3.1.1;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = com.chinotto.mobile.ExpoWidgetsTarget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1209,6 +1544,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		074DBA3A11B25591DEFB093B /* Build configuration list for PBXNativeTarget "ChinottoWatchComplication" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BB52BDFB0E41A6F10BD78C6B /* Release */,
+				ADA5F8C1CA8FB76D1FC7CD80 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "Chinotto" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1223,6 +1567,15 @@
 			buildConfigurations = (
 				4E87AB2BDE4D457B8FB0CD19 /* Debug */,
 				82BC7DADA78E4975B1786BB5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4293E7801B370D3D63FBD392 /* Build configuration list for PBXNativeTarget "ChinottoWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3DA34AC68336763A847E93BA /* Release */,
+				36C991B1F02C51F8EA6AD22C /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -667,3 +667,35 @@ original Medium logo. The disc opens voice capture. Large adds a week strip
 using the local calendar. Both sizes retain their widget kind and routes.
 Record chronology uses muted grey-green in dark appearance and a deeper grey-green on paper. The guide leads with the Personal Focus page the
 owner used successfully on iPhone.
+
+### Capture on Apple Watch
+
+On watchOS 10 and later, the circular Chinotto complication opens directly into
+recording after microphone permission is granted. Its single-dot mark uses the
+Record's sage ink on multicolor faces. The system can tint it on other faces.
+The Home Screen icon sets the sage mark at half scale inside its dark tile.
+Opening Chinotto from the app list shows one centered cream circle with a dot.
+On cold launch, the sage dot arrives first, the ring closes around it, and the
+mark resolves into the record button in place. A tap starts capture immediately.
+Complication entry goes directly to recording. Reduce Motion shows a static mark
+and switches directly to the button.
+
+While recording, a four-bar live waveform and elapsed time sit beside the sage
+stop button, separated from it by 20 points. Narrow widths or larger text stack
+the readout above the stop button. Tapping stop or reaching the five-minute
+limit keeps the audio. A short haptic and a VoiceOver announcement follow a
+successful write to the local outbox. The paired iPhone receives
+the original file using Watch Connectivity and can make a transcript on-device.
+The same identifier and original date follow the recording through delivery and
+import. A receipt lets the Watch remove its copy after the phone keeps it safely.
+
+The Watch does not treat Watch Connectivity's transfer-completion callback as
+proof of a durable phone write. After either transport success or failure, an
+unacknowledged recording becomes eligible for another transfer after 60 seconds,
+then 120, 240, 480, and at most 900 seconds between subsequent completions and
+retries. Already queued file transfers are left alone; new thoughts do not wait
+for older retries. A local timer retries while the process can execute. Foreground
+and activation callbacks resume the drain after suspension; restarting the app
+rebuilds delivery from the durable outbox and resets the in-memory delay. These
+intervals are implementation choices, not a delivery-time promise. Only a phone
+receipt permits removal of the original.

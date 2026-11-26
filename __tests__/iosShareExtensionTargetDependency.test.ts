@@ -15,7 +15,7 @@ describe('iOS share extension and EAS target graph', () => {
     );
 
     expect(pbx).toMatch(
-      /\/\* Chinotto \*\/ = \{[\s\S]*?dependencies = \(\s*8DB5384FEA3B4F88B968BFC5 \/\* PBXTargetDependency \*\/,\s*2B3C4D5E6F70819293A4B5C6 \/\* PBXTargetDependency \*\/,\s*\);[\s\S]*?productType = "com\.apple\.product-type\.application";/
+      /\/\* Chinotto \*\/ = \{[\s\S]*?dependencies = \(\s*8DB5384FEA3B4F88B968BFC5 \/\* PBXTargetDependency \*\/,\s*2B3C4D5E6F70819293A4B5C6 \/\* PBXTargetDependency \*\/,[^)]*\);[\s\S]*?productType = "com\.apple\.product-type\.application";/
     );
   });
 

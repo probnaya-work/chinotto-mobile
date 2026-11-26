@@ -1,3 +1,9 @@
+# iPhone and Apple Watch 3.1.1 — release candidate
+
+Chinotto on Apple Watch records a thought with one tap. During capture, the screen shows the waveform, elapsed time, and a stop control. A circular complication starts recording from a compatible watch face. The watch keeps the original until the paired iPhone confirms it has saved the recording in the Record. Cloud sync is independent of Watch delivery.
+
+This candidate includes the iPhone changes shipped in 3.0.1. See the [English store copy](store-description.txt) and [App Review steps](app-store-review-notes.txt). Physical Watch-to-iPhone delivery is still awaiting verification.
+
 # iPhone 3.0.1 — Chinotto Quiet
 
 Add the medium or large Chinotto Quiet widget to a Home Screen page. Tap **What arrived?** to open the text editor or the sage disc to record a thought. Both save to the local Record. The widget shows the date and capture controls, keeping past thoughts private.
