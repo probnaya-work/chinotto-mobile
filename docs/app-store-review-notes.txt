@@ -10,7 +10,7 @@ Install Chinotto on an iPhone with its paired Apple Watch. Open Chinotto on both
 Chinotto Quiet on iPhone
 On iPhone, launch Chinotto once. In the Home Screen widget gallery, search for Chinotto and add “Chinotto Quiet” in Medium or Large. Tap “What arrived?”, type a sample thought and save it. The thought appears in Record. Return Home and tap the disc to open voice capture. Grant microphone permission if prompted and tap the square to keep the recording. The Quiet widget displays no saved entries.
 
-The widget works independently of Focus. To test the optional page setup, pull down from the mark in Record, then open Quiet Home Screen in Chinotto Settings. The guide uses the system Personal Focus. In iPhone Settings, open Focus → Personal and select the Home Screen page with the Chinotto Quiet widget. Turn on Personal from Control Center. From that page, open Messages, then swipe Home. The same page with the widget should reappear. Turn off Personal in Control Center to return to your usual Home Screen pages.
+The Quiet widget works without Focus. The in-app Quiet Home Screen guide covers the optional Personal Focus setup.
 
 Other review paths:
 - Settings → privacy & protection → Face ID / Touch ID → turn on enables optional system authentication for reading. Face ID, Touch ID or the device code uses the device's authentication system. Blank capture stays available while reading is locked. With protection enabled, widgets show capture only. This is an access lock; it does not add encryption to the database or exported archives.
