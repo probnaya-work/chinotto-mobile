@@ -4,6 +4,14 @@ Chinotto on Apple Watch records a thought with one tap. During capture, the scre
 
 This candidate includes the iPhone changes shipped in 3.0.1. See the [English store copy](store-description.txt) and [App Review steps](app-store-review-notes.txt). Physical Watch-to-iPhone delivery is still awaiting verification.
 
+## Build 52 verification
+
+Xcode 27.2 archived the Release configuration. Apple validated the signed distribution IPA. The iPhone app, Home Screen widget, share extension, Apple Watch app and watch face complication all use version 3.1.1 (52).
+
+TypeScript passed. Jest passed 947 tests across 138 suites with one skipped test. All nine native Watch tests passed.
+
+App Store Connect finished processing build 52 and it is attached to the 3.1.1 draft. The English description, What's New, reviewer instructions and two new Apple Watch screenshots are saved. The draft uses manual release and is awaiting submission.
+
 # iPhone 3.0.1 — Chinotto Quiet
 
 Add the medium or large Chinotto Quiet widget to a Home Screen page. Tap **What arrived?** to open the text editor or the sage disc to record a thought. Both save to the local Record. The widget shows the date and capture controls, keeping past thoughts private.
