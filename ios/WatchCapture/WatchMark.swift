@@ -9,25 +9,53 @@ enum WatchInk {
 
 struct WatchMark: View {
   var color: Color
-  var centerDot = false
+  var closure = 1.0
+  var arrival = 1.0
 
   var body: some View {
-    Canvas { context, size in
-      let scale = min(size.width, size.height) / 64
-      let center = CGPoint(x: size.width / 2, y: size.height / 2)
-      let ring = 27 * scale
-      context.stroke(
-        Path(ellipseIn: CGRect(x: center.x - ring, y: center.y - ring, width: 2 * ring, height: 2 * ring)),
-        with: .color(color),
-        lineWidth: (centerDot ? 3 : 6) * scale
-      )
-      let dot = (centerDot ? 6 : 11) * scale
-      let dotY = center.y - (centerDot ? 0 : 5) * scale
-      context.fill(
-        Path(ellipseIn: CGRect(x: center.x - dot, y: dotY - dot, width: 2 * dot, height: 2 * dot)),
-        with: .color(color)
-      )
+    GeometryReader { geometry in
+      let scale = min(geometry.size.width, geometry.size.height) / 64
+      ZStack {
+        WatchMarkOutline(closure: closure)
+          .stroke(color, lineWidth: 6 * scale)
+
+        Circle()
+          .fill(color)
+          .frame(width: 22 * scale, height: 22 * scale)
+          .scaleEffect((4 + 7 * arrival) / 11)
+          .offset(y: (6 - 11 * arrival) * scale)
+          .opacity(arrival)
+      }
     }
     .accessibilityHidden(true)
+  }
+}
+
+private struct WatchMarkOutline: Shape {
+  var closure: Double
+
+  var animatableData: Double {
+    get { closure }
+    set { closure = newValue }
+  }
+
+  func path(in rect: CGRect) -> Path {
+    guard closure > 0 else { return Path() }
+    let radius = 27 * min(rect.width, rect.height) / 64
+    let center = CGPoint(x: rect.midX, y: rect.midY)
+    if closure >= 1 {
+      return Path(ellipseIn: CGRect(
+        x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius
+      ))
+    }
+
+    // Both ends travel from the bottom toward the top.
+    let span = 180 * closure
+    return Path { path in
+      path.addArc(
+        center: center, radius: radius,
+        startAngle: .degrees(90 - span), endAngle: .degrees(90 + span), clockwise: false
+      )
+    }
   }
 }

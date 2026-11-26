@@ -7,6 +7,8 @@ final class WatchDelivery: NSObject, WCSessionDelegate, @unchecked Sendable {
 
   private let spool = WatchCaptureSpool.deviceSpool("WatchOutbox")
   private let queue = DispatchQueue(label: "com.chinotto.watch.outbox")
+  private var retries = WatchTransferRetry()
+  private var wakeup: DispatchWorkItem?
 
   func activate() {
     guard WCSession.isSupported() else { return }
@@ -34,14 +36,37 @@ final class WatchDelivery: NSObject, WCSessionDelegate, @unchecked Sendable {
 
   func flush() {
     guard WCSession.isSupported() else { return }
-    queue.async {
-      let session = WCSession.default
-      guard session.activationState == .activated, session.isCompanionAppInstalled else { return }
+    queue.async { self.flushOnQueue() }
+  }
 
-      let queued = Set(session.outstandingFileTransfers.compactMap { $0.file.metadata?["id"] as? String })
-      for item in (try? self.spool.items()) ?? [] where !queued.contains(item.capture.key) {
-        session.transferFile(item.audio, metadata: item.capture.metadata)
-      }
+  private func flushOnQueue() {
+    wakeup?.cancel()
+    wakeup = nil
+    let session = WCSession.default
+    guard session.activationState == .activated, session.isCompanionAppInstalled else { return }
+
+    // A read failure must not erase retry state or make a saved thought disappear.
+    guard let items = try? spool.items() else { return }
+    retries.retain(Set(items.map { $0.capture.key }))
+    let now = Date.now
+    let queued = Set(session.outstandingFileTransfers.compactMap { $0.file.metadata?["id"] as? String })
+    for item in items where !queued.contains(item.capture.key) && retries.isDue(item.capture.key, at: now) {
+      session.transferFile(item.audio, metadata: item.capture.metadata)
+    }
+    if let next = retries.nextWakeup(at: now) {
+      let work = DispatchWorkItem { [weak self] in self?.flushOnQueue() }
+      wakeup = work
+      queue.asyncAfter(deadline: .now() + next.timeIntervalSince(now), execute: work)
+    }
+  }
+
+  func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
+    guard let capture = WatchCapture(metadata: fileTransfer.file.metadata) else { return }
+    queue.async {
+      // Transport success is not a receipt: the phone may have failed to retain the file.
+      // Keep the original and retry either outcome until the phone acknowledges it.
+      self.retries.finished(capture.key, at: .now)
+      self.flushOnQueue()
     }
   }
 
@@ -57,6 +82,9 @@ final class WatchDelivery: NSObject, WCSessionDelegate, @unchecked Sendable {
     guard userInfo["receiptVersion"] as? Int == WatchCapture.version,
           let key = userInfo["receivedId"] as? String,
           let id = UUID(uuidString: key) else { return }
-    queue.async { try? self.spool.remove(id) }
+    queue.async {
+      try? self.spool.remove(id)
+      self.flushOnQueue()
+    }
   }
 }

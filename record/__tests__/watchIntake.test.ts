@@ -75,3 +75,43 @@ it('coalesces simultaneous launch and arrival drains', async () => {
   await first;
   expect(store.capture).toHaveBeenCalledTimes(1);
 });
+
+it('imports later thoughts when one recording cannot be retained', async () => {
+  const { inbox, store, retainAudio, intake } = rig();
+  const later = { ...recording, id: '608bdc43-fab7-4d80-99d7-9d4a792cfb30' };
+  inbox.pending.mockResolvedValueOnce([recording, later]);
+  retainAudio.mockRejectedValueOnce(new Error('cannot read first recording'));
+
+  await expect(intake.run()).resolves.toBe(true);
+  expect(store.capture).toHaveBeenCalledTimes(1);
+  expect(store.capture).toHaveBeenCalledWith(expect.objectContaining({ id: later.id }));
+  expect(inbox.complete).toHaveBeenCalledWith(later.id);
+  expect(inbox.complete).not.toHaveBeenCalledWith(recording.id);
+});
+
+it('drains an arrival that occurs while an earlier recording is being retained', async () => {
+  const { inbox, store, retainAudio, intake } = rig();
+  const later = { ...recording, id: '608bdc43-fab7-4d80-99d7-9d4a792cfb30' };
+  let release!: () => void;
+  const retaining = new Promise<void>((resolve) => { release = resolve; });
+  let began!: () => void;
+  const started = new Promise<void>((resolve) => { began = resolve; });
+  retainAudio.mockImplementationOnce(async () => { began(); await retaining; });
+  inbox.pending.mockResolvedValueOnce([recording]).mockResolvedValueOnce([later]);
+
+  const first = intake.run();
+  await started;
+  expect(intake.run()).toBe(first);
+  release();
+  await expect(first).resolves.toBe(true);
+  expect(store.capture.mock.calls.map(([input]) => input.id)).toEqual([recording.id, later.id]);
+  expect(inbox.complete).toHaveBeenCalledTimes(2);
+});
+
+it('can retry after the native inbox cannot be read', async () => {
+  const { inbox, store, intake } = rig();
+  inbox.pending.mockRejectedValueOnce(new Error('device protected'));
+  await expect(intake.run()).rejects.toThrow('device protected');
+  await expect(intake.run()).resolves.toBe(true);
+  expect(store.capture).toHaveBeenCalledTimes(1);
+});

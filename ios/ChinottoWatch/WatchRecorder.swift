@@ -5,12 +5,12 @@ import WatchKit
 @MainActor
 final class WatchRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
   enum Phase: Equatable {
-    case ready, opening, listening, saving, saved, permissionDenied, unavailable, saveFailed
+    case ready, opening, listening, saving, permissionDenied, unavailable, saveFailed
   }
 
   @Published private(set) var phase: Phase = .ready
   @Published private(set) var elapsed = 0
-  @Published private(set) var levels = Array(repeating: 0.0, count: 17)
+  @Published private(set) var levels = Array(repeating: 0.0, count: 4)
 
   private struct Draft {
     let id: UUID
@@ -24,7 +24,7 @@ final class WatchRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
 
   func start() async {
     switch phase {
-    case .ready, .saved, .unavailable, .permissionDenied: break
+    case .ready, .unavailable, .permissionDenied: break
     default: return
     }
     phase = .opening
@@ -68,10 +68,6 @@ final class WatchRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
     }
   }
 
-  func clearConfirmation() {
-    if phase == .saved { phase = .ready }
-  }
-
   func keep() {
     guard phase == .listening || phase == .saveFailed, let draft else { return }
     phase = .saving
@@ -92,8 +88,9 @@ final class WatchRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
       )
       try await WatchDelivery.shared.keep(capture, audio: draft.url)
       discardDraft()
-      withAnimation(.easeOut(duration: 0.18)) { phase = .saved }
+      phase = .ready
       WKInterfaceDevice.current().play(.success)
+      AccessibilityNotification.Announcement("Saved on watch").post()
     } catch {
       phase = .saveFailed
     }

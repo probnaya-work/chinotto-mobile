@@ -7,13 +7,11 @@
  * the mark inside settings are the same object at different sizes rather than three drawings
  * that happen to look alike.
  *
- * The old mark (a ring with four scattered dots, periwinkle `#8a94c8`) is gone, and so are
- * its five colour variants. There are exactly two now — dark and light — because iOS tints
- * and Android themes these two on their own, and a palette of six was answering a question
- * nobody asked.
+ * The phone has dark and light icons. The Watch uses the small sage mark from the
+ * phone's settings entrance because its icon is also drawn at glance size on launch.
  *
  * Proportions, from the identity file and matched to the prototype's own settings tile:
- *   * the mark occupies 0.62 of the icon's square;
+ *   * the mark uses a 0.62 scale on phone and 0.50 on Watch;
  *   * the ring is stroke 3 in the 64-unit box, drawn rather than scaled;
  *   * Android's adaptive foreground sits inside the 66% safe zone, so the mark is drawn at
  *     0.62 × 0.667 ≈ 0.41 of that canvas and the launcher's mask never clips it.
@@ -49,21 +47,21 @@ const VARIANTS = [
 ];
 
 /** The mark, as SVG, centred in a `size` square at `scale` of it. */
-function markSvg({ size, foreground, scale = MARK_SCALE }) {
+function markSvg({ size, foreground, scale = MARK_SCALE, ring = RING, dots = DOTS }) {
   const drawn = size * scale;
   const unit = drawn / 64;
   const offset = (size - drawn) / 2;
   return `
   <g transform="translate(${offset} ${offset}) scale(${unit})">
-    <circle cx="${RING.cx}" cy="${RING.cy}" r="${RING.r}" stroke="${foreground}" stroke-width="${RING.strokeWidth}" fill="none"/>
-    ${DOTS.map((d) => `<circle cx="32" cy="${d.cy}" r="${d.r}" fill="${foreground}"/>`).join('\n    ')}
+    <circle cx="${ring.cx}" cy="${ring.cy}" r="${ring.r}" stroke="${foreground}" stroke-width="${ring.strokeWidth}" fill="none"/>
+    ${dots.map((d) => `<circle cx="32" cy="${d.cy}" r="${d.r}" fill="${foreground}"/>`).join('\n    ')}
   </g>`;
 }
 
-function squareIconSvg({ foreground, background, size = 1024 }) {
+function squareIconSvg({ foreground, background, size = 1024, scale, ring, dots }) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" fill="none" xmlns="http://www.w3.org/2000/svg">
   <rect width="${size}" height="${size}" fill="${background}"/>
-${markSvg({ size, foreground })}
+${markSvg({ size, foreground, scale, ring, dots })}
 </svg>
 `;
 }
@@ -118,6 +116,16 @@ writeSvg('assets/chinotto-splash-logo.svg', transparentMarkSvg({ foreground: dar
 /* ------------------------------------------------------------------- the rasters */
 
 await png(readFileSync(join(root, 'assets/chinotto-icon.svg'), 'utf8'), 'assets/icon.png', 1024, {
+  background: dark.background,
+});
+const watchIcon = squareIconSvg({
+  background: dark.background,
+  foreground: '#9fb79f',
+  scale: 0.50,
+  ring: { ...RING, r: 27, strokeWidth: 6 },
+  dots: [{ cy: 27, r: 11 }],
+});
+await png(watchIcon, 'ios/ChinottoWatch/Assets.xcassets/AppIcon.appiconset/Chinotto.png', 1024, {
   background: dark.background,
 });
 // Google Play store listing artwork is a separate 512×512, 32-bit PNG. Keep the alpha
