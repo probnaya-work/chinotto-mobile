@@ -10,7 +10,7 @@ Xcode 27.2 archived the Release configuration. Apple validated the signed distri
 
 TypeScript passed. Jest passed 947 tests across 138 suites with one skipped test. All nine native Watch tests passed.
 
-App Store Connect finished processing build 52 and it is attached to the 3.1.1 draft. The English description, What's New, reviewer instructions and two new Apple Watch screenshots are saved. The draft uses manual release and is awaiting submission.
+App Store Connect finished processing build 52 and it is attached to the 3.1.1 draft. The English description, What's New, reviewer instructions and two new Apple Watch screenshots are saved. Submitted to App Review on December 1, 2026. App Store Connect confirmed Waiting for Review. The version uses manual release.
 
 # iPhone 3.0.1 — Chinotto Quiet
 
