@@ -153,6 +153,17 @@ describe('correction', () => {
 });
 
 describe('Continue and the Line', () => {
+  it('rolls back the new moment when the Line update fails', async () => {
+    const { db, store } = await fresh();
+    try {
+      const original = await store.capture({ body: 'original' });
+      await db.execAsync("CREATE TEMP TRIGGER fail_line BEFORE INSERT ON line_index BEGIN SELECT RAISE(ABORT, 'line update failed'); END;");
+      await expect(store.continueFrom(original.id, { body: 'new moment' })).rejects.toThrow('line update failed');
+      expect(await store.loadRecord()).toEqual([original]);
+      expect(await db.getAllAsync('SELECT * FROM continuations')).toEqual([]);
+    } finally { db.close(); }
+  });
+
   it('appends a new dated moment and never edits the earlier one', async () => {
     const { db, store, tick } = await fresh();
     const first = await store.capture({ body: 'filing feels like work' });

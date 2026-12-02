@@ -89,6 +89,7 @@ export type FocusProps = {
 
   continuing: boolean;
   continueText: string;
+  continueError?: boolean;
   onChangeContinueText: (text: string) => void;
   onStartContinue: () => void;
   onSubmitContinue: () => void;
@@ -394,6 +395,11 @@ export function Focus(props: FocusProps) {
             : { position: 'absolute', left: 0, right: 0, bottom: keyboardInset },
         ]}
       >
+        {props.continuing && props.continueError ? (
+          <Text accessibilityRole="alert" style={type({ size: 12, width: 90, color: ink.far })}>
+            could not save the continuation. your words are still here.
+          </Text>
+        ) : null}
         {props.continuing ? (
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
             <TextInput

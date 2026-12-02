@@ -239,6 +239,12 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
    * no decision asked of the person.
    */
   async function capture(input: CaptureInput): Promise<Material> {
+    return commitCapture(input);
+  }
+
+  async function commitCapture(
+    input: CaptureInput, link?: { continuesId: string; origin: 'explicit' | 'accepted_suggestion' }
+  ): Promise<Material> {
     const id = input.id ?? newId();
     const at = input.at ?? now();
     const body = input.body ?? '';
@@ -313,11 +319,18 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
       if (input.consumeDraft !== undefined) {
         await db.runAsync('DELETE FROM record_meta WHERE key = ? AND value = ?', CAPTURE_DRAFT_KEY, input.consumeDraft);
       }
+      if (link) {
+        await db.runAsync(
+          `INSERT INTO continuations (fragment_id, continues_id, linked_at, origin) VALUES (?, ?, ?, ?)`,
+          id, link.continuesId, iso(now()), link.origin
+        );
+        await rebuildLineContaining(db, id);
+      }
       captured = await getFragment(id);
       if (!captured) throw new Error('The saved thought could not be read.');
     });
 
-    changed(id, 'fragment');
+    changed(id, link ? 'record' : 'fragment');
     return captured!;
   }
 
@@ -403,25 +416,12 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
     origin: 'explicit' | 'accepted_suggestion' = 'explicit'
   ): Promise<Material | null> {
     const target = await db.getFirstAsync<{ id: string }>(
-      'SELECT id FROM fragments WHERE id = ?',
+      'SELECT id FROM fragments WHERE id = ? AND removed_at IS NULL',
       continuesId
     );
     if (!target) return null;
 
-    const created = await capture(input);
-    await db.withTransactionAsync(async () => {
-      await db.runAsync(
-        `INSERT INTO continuations (fragment_id, continues_id, linked_at, origin) VALUES (?, ?, ?, ?)`,
-        created.id,
-        continuesId,
-        iso(now()),
-        origin
-      );
-      await rebuildLineContaining(db, created.id);
-    });
-
-    changed(created.id);
-    return getFragment(created.id);
+    return commitCapture(input, { continuesId, origin });
   }
 
   /**

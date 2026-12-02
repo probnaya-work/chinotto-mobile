@@ -831,6 +831,7 @@ export function RecordApp(props: RecordAppProps) {
           } : undefined}
           continuing={record.continuing}
           continueText={record.continueText}
+          continueError={record.continueError}
           onChangeContinueText={record.setContinueText}
           onStartContinue={record.startContinue}
           onSubmitContinue={record.submitContinue}

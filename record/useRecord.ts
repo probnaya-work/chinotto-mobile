@@ -48,6 +48,16 @@ type FocusTarget = {
   quietReading?: boolean;
 };
 
+function mergeContinuation(rows: Material[], created: Material, parentId: string): Material[] {
+  if (rows.some((row) => row.id === created.id)) return rows;
+  const updated = rows.map((row) => row.id === parentId && row.lineId !== created.lineId
+    ? { ...row, lineId: created.lineId }
+    : row);
+  const position = updated.findIndex((row) => row.at < created.at);
+  updated.splice(position < 0 ? updated.length : position, 0, created);
+  return updated;
+}
+
 export function useRecord(
   store: RecordStore,
   bridge: RecordBridge,
@@ -118,11 +128,15 @@ export function useRecord(
 
   const [continuing, setContinuing] = useState(false);
   const [continueTextState, setContinueTextState] = useState('');
+  const [continueError, setContinueError] = useState(false);
   /** And the same for a Continue, which is a new moment and must not arrive short. */
   const continueNow = useRef('');
+  const continueRevision = useRef(0);
+  const savingContinue = useRef(false);
   const continueText = continueTextState;
   const setContinueText = useCallback((text: string) => {
     continueNow.current = text;
+    continueRevision.current += 1;
     setContinueTextState(text);
   }, []);
 
@@ -547,18 +561,32 @@ export function useRecord(
 
   const submitContinue = useCallback(async () => {
     const text = continueNow.current.trim();
-    if (!text || !focusId) return;
-    setContinueText('');
-    setContinuing(false);
-    const created = await store.continueFrom(focusId, { body: text, origin: 'mobile' });
-    await reload();
-    if (created) {
+    if (!text || !focusId || savingContinue.current) return;
+    savingContinue.current = true;
+    const revision = continueRevision.current;
+    setContinueError(false);
+    try {
+      const created = await store.continueFrom(focusId, { body: text, origin: 'mobile' });
+      if (!created) {
+        setContinueError(true);
+        return;
+      }
+      if (continueRevision.current === revision) {
+        setContinueText('');
+        setContinuing(false);
+      }
       thoughtLanded();
+      // The write already committed. Keep the saved moment reachable even if a refresh fails.
+      setMaterial((rows) => mergeContinuation(rows, created, focusId));
       setFocusTarget((target) => target?.id === focusId
         ? { id: created.id, quietReading: target.quietReading } : target);
-      void bridge.mirrorFragment(created.id);
+      if (!subscribeToFragments) void bridge.mirrorFragment(created.id);
+    } catch {
+      setContinueError(true);
+    } finally {
+      savingContinue.current = false;
     }
-  }, [continueText, focusId, store, bridge, reload]);
+  }, [focusId, store, bridge, setContinueText, subscribeToFragments]);
 
   /* --------------------------------------------------------------------- traces */
 
@@ -727,8 +755,9 @@ export function useRecord(
 
     continuing,
     continueText,
+    continueError,
     setContinueText,
-    startContinue: () => setContinuing(true),
+    startContinue: () => { setContinueError(false); setContinuing(true); },
     submitContinue,
     stopContinue: () => setContinuing(false),
 
