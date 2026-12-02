@@ -77,6 +77,7 @@ export type RecordAppProps = {
   onOpenSettings: () => void;
   /** Existing capture links focus this edge; Quiet uses its own return destination. */
   captureRequest?: number;
+  onCaptureInputActivity?: () => void;
   /** Press-to-record. Release keeps it; slide up locks it; discard leaves no moment behind. */
   voice: {
     start: () => Promise<boolean>;
@@ -599,6 +600,7 @@ export function RecordApp(props: RecordAppProps) {
 
   if (props.privacy?.locked) return <LockedCapture
     inputRef={inputRef} words={record.captureInput} change={record.setCaptureInput}
+    onInputActivity={props.onCaptureInputActivity}
     capture={(body) => props.store.capture({ body, origin: 'mobile' })}
     onUnlock={props.privacy.onUnlock} busy={props.privacy.busy} error={props.privacy.error}
     onSettings={props.onOpenSettings}
@@ -743,7 +745,10 @@ export function RecordApp(props: RecordAppProps) {
       <Edge
         accessibilityHidden={record.quietReading}
         input={record.input}
-        onChangeInput={record.setInput}
+        onChangeInput={(value) => {
+          props.onCaptureInputActivity?.();
+          record.setInput(value);
+        }}
         onSubmit={record.submit}
         inputRef={inputRef}
         focused={record.inputFocused}

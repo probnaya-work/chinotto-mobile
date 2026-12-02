@@ -8,6 +8,7 @@
  */
 
 import React from 'react';
+import { AppState } from 'react-native';
 import { act, render } from '@testing-library/react-native';
 
 import { openTestDb } from '../__testsupport__/nodeSqliteDb';
@@ -91,8 +92,15 @@ async function launch(os: Phone) {
 }
 
 describe('reading recordings back', () => {
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
+  const initialAppState = AppState.currentState;
+  beforeEach(() => {
+    AppState.currentState = 'active';
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    AppState.currentState = initialAppState;
+    jest.useRealTimers();
+  });
 
   it('never asks for local recognition on a phone without voice', async () => {
     expect(await launch('no-voice')).not.toHaveBeenCalled();
@@ -104,5 +112,10 @@ describe('reading recordings back', () => {
 
   it('still asks on the iphone after launch', async () => {
     expect(await launch('ios')).toHaveBeenCalled();
+  });
+
+  it('does not ask while the app is in the background', async () => {
+    AppState.currentState = 'background';
+    expect(await launch('ios')).not.toHaveBeenCalled();
   });
 });

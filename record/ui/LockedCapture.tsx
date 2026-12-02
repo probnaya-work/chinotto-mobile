@@ -7,11 +7,12 @@ import { useKeyboardInset } from './useKeyboardInset';
 
 import { type } from './type';
 
-export function LockedCapture({ inputRef, capture, words, change, onUnlock, busy, error, onSettings, voice }: {
+export function LockedCapture({ inputRef, capture, words, change, onInputActivity, onUnlock, busy, error, onSettings, voice }: {
   inputRef: React.RefObject<TextInputInstance | null>;
   capture: (body: string) => Promise<unknown>;
   words: string;
   change: (text: string) => void;
+  onInputActivity?: () => void;
   onUnlock: () => void;
   busy: boolean;
   error: string | null;
@@ -47,7 +48,7 @@ export function LockedCapture({ inputRef, capture, words, change, onUnlock, busy
       bottom: keyboardInset, justifyContent: 'center' }}>
       <RecordOpening reducedMotion={reducedMotion} />
     </Animated.View> : null}
-    <Edge captureOnly input={words} onChangeInput={(text) => { wordsNow.current = text; change(text); }} onSubmit={() => void save()} inputRef={inputRef}
+    <Edge captureOnly input={words} onChangeInput={(text) => { onInputActivity?.(); wordsNow.current = text; change(text); }} onSubmit={() => void save()} inputRef={inputRef}
       focused={focused} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onPressCaret={() => inputRef.current?.focus()}
       anchored={false} onClearAnchor={() => {}} findSummary={null} notices={[]}
       keyboardInset={keyboardInset} {...voice} />

@@ -73,11 +73,13 @@ export type TranscriptRetryDeps = {
   /** Local-only recognition of a retained file. Never prompts. */
   transcribe: (relativePath: string) => Promise<FileResult>;
   fileExists: (relativePath: string) => boolean;
+  /** Checked before a pass and before starting each recording. */
+  canWork?: () => boolean;
   now?: () => number;
 };
 
 export type RetryPass =
-  | { ran: false; why: 'running' | 'backing-off' | LocalStatus }
+  | { ran: false; why: 'running' | 'backing-off' | 'interaction' | LocalStatus }
   | { ran: true; transcribed: number; heardNothing: number; stillWaiting: number };
 
 type Candidate = { id: string; audio_path: string };
@@ -113,10 +115,19 @@ export async function retryCandidates(
 
 export function createTranscriptRetry(deps: TranscriptRetryDeps) {
   const now = deps.now ?? (() => Date.now());
+  const canWork = deps.canWork ?? (() => true);
   let running: Promise<RetryPass> | null = null;
-  let wakeRequested = false;
+  let rerunRequested = false;
+  let resetRequested = false;
+  let deferredByInteraction = false;
   let backoffMs = 0;
   let notBefore = 0;
+
+  function blocked() {
+    if (canWork()) return false;
+    deferredByInteraction = true;
+    return true;
+  }
 
   function backOff() {
     backoffMs = backoffMs === 0 ? RETRY_BACKOFF_MIN_MS : Math.min(backoffMs * 2, RETRY_BACKOFF_MAX_MS);
@@ -140,9 +151,12 @@ export function createTranscriptRetry(deps: TranscriptRetryDeps) {
   }
 
   async function pass(): Promise<RetryPass> {
+    if (blocked()) return { ran: false, why: 'interaction' };
+    deferredByInteraction = false;
     if (now() < notBefore) return { ran: false, why: 'backing-off' };
 
     const status = await deps.status().catch((): LocalStatus => 'unavailable');
+    if (blocked()) return { ran: false, why: 'interaction' };
     if (status !== 'available') {
       backOff();
       return { ran: false, why: status };
@@ -154,6 +168,7 @@ export function createTranscriptRetry(deps: TranscriptRetryDeps) {
     let stillWaiting = 0;
 
     for (const c of candidates) {
+      if (blocked()) break;
       if (!deps.fileExists(c.audio_path)) {
         await deps.store.markAudioMissing(c.id);
         continue;
@@ -188,8 +203,10 @@ export function createTranscriptRetry(deps: TranscriptRetryDeps) {
 
     // Available, and everything it could read has been read: the next change of state is
     // worth noticing promptly again. Something left waiting backs off like a miss.
-    if (stillWaiting > 0) backOff();
-    else backoffMs = 0;
+    if (!blocked()) {
+      if (stillWaiting > 0) backOff();
+      else backoffMs = 0;
+    }
 
     return { ran: true, transcribed, heardNothing, stillWaiting };
   }
@@ -207,28 +224,45 @@ export function createTranscriptRetry(deps: TranscriptRetryDeps) {
   function run(): Promise<RetryPass> {
     if (running) return running;
     running = (async () => {
-      let result: RetryPass;
-      do {
-        if (wakeRequested) reset();
-        wakeRequested = false;
-        result = await pass();
-      } while (wakeRequested);
-      return result;
-    })()
-      .catch((): RetryPass => ({ ran: false, why: 'unavailable' }))
-      .finally(() => {
+      try {
+        let result: RetryPass;
+        do {
+          rerunRequested = false;
+          if (resetRequested && canWork()) {
+            reset();
+            resetRequested = false;
+          }
+          result = await pass();
+        } while (rerunRequested && !blocked());
+        return result;
+      } catch {
+        return { ran: false, why: 'unavailable' } as const;
+      } finally {
         running = null;
-      });
+      }
+    })();
     return running;
+  }
+
+  /** Resume after interaction. If a file is already being read, request one fresh pass. */
+  function resume(): void {
+    if (blocked()) return;
+    if (running) rerunRequested = true;
+    else void run();
+  }
+
+  /** A pause in typing only restarts work that actually had to wait. */
+  function resumeAfterInteraction(): void {
+    if (deferredByInteraction || resetRequested) resume();
   }
 
   /** A capture completed. Pick it up even if the current pass already read its batch. */
   function wake(): void {
-    wakeRequested = true;
-    void run();
+    resetRequested = true;
+    resume();
   }
 
-  return { run, reset, wake };
+  return { run, reset, resume, resumeAfterInteraction, wake };
 }
 
 export type TranscriptRetry = ReturnType<typeof createTranscriptRetry>;

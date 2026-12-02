@@ -10,6 +10,7 @@
  */
 
 import React from 'react';
+import { AppState } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { openTestDb } from '../__testsupport__/nodeSqliteDb';
@@ -129,6 +130,10 @@ function harness(readback: Pick<VoiceEngine, 'localStatus' | 'transcribeFile'> =
 }
 
 describe('a recording in flight', () => {
+  const initialAppState = AppState.currentState;
+  beforeEach(() => { AppState.currentState = 'active'; });
+  afterEach(() => { AppState.currentState = initialAppState; });
+
   it('reopens the record control while the previous transcript is still pending', async () => {
     let finish!: (value: { status: 'ok'; text: string }) => void;
     const pending = new Promise<{ status: 'ok'; text: string }>((resolve) => { finish = resolve; });

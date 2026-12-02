@@ -32,6 +32,7 @@ async function harness() {
   const read: string[] = [];
   const statusChecks: number[] = [];
   let gate: Promise<void> | null = null;
+  let canWork = true;
 
   const store = createRecordStore(db, { now: () => clock, newId: () => `f${++seq}` });
   const retry = createTranscriptRetry({
@@ -48,6 +49,7 @@ async function harness() {
       return results.get(path) ?? { status: 'ok', text: `words of ${path}` };
     },
     fileExists: () => true,
+    canWork: () => canWork,
   });
 
   /** A voice moment that never got words, as a build without a local recogniser leaves it. */
@@ -78,6 +80,7 @@ async function harness() {
     statusChecks,
     waiting,
     transcript,
+    allowWork: (allowed: boolean) => { canWork = allowed; },
     setStatus: (s: LocalStatus) => {
       status = s;
     },
@@ -98,6 +101,45 @@ async function harness() {
 }
 
 describe('eligibility', () => {
+  it('resumes deferred readback when capture goes idle without polling on ordinary typing pauses', async () => {
+    const h = await harness();
+    const { audioPath } = await h.waiting();
+    h.retry.resumeAfterInteraction();
+    expect(h.statusChecks).toEqual([]);
+
+    h.allowWork(false);
+    expect(await h.retry.run()).toEqual({ ran: false, why: 'interaction' });
+    expect(h.statusChecks).toEqual([]);
+
+    h.allowWork(true);
+    h.retry.resumeAfterInteraction();
+    await h.retry.run();
+    expect(h.read).toEqual([audioPath]);
+    expect(h.statusChecks).toHaveLength(1);
+    h.db.close();
+  });
+
+  it('yields the rest of the batch to capture when a readback is already in flight', async () => {
+    const h = await harness();
+    const first = await h.waiting();
+    const second = await h.waiting();
+    const release = h.hold();
+    const running = h.retry.run();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(h.read).toHaveLength(1);
+
+    h.allowWork(false);
+    release();
+    await running;
+    expect(h.read).toHaveLength(1);
+
+    h.allowWork(true);
+    h.retry.resumeAfterInteraction();
+    await h.retry.run();
+    expect(h.read.sort()).toEqual([first.audioPath, second.audioPath].sort());
+    h.db.close();
+  });
+
   it('reads back a recording that had no local recogniser, and labels the words on-device', async () => {
     const h = await harness();
     const { id, audioPath } = await h.waiting();

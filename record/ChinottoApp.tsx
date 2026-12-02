@@ -223,6 +223,12 @@ export function ChinottoApp({ services }: { services: Services }) {
     return () => clearTimeout(timeout);
   }, [voiceIssue]);
   const recordingStartedAt = useRef(0);
+  const readbackActivity = useRef({
+    foreground: !AppState.currentState || AppState.currentState === 'active',
+    recording: false,
+    typing: false,
+  });
+  const typingIdleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // A recogniser may close a phrase with an empty event after useful partials. Keep the
   // last words independently of the rendered state so neither the veil nor persistence can
   // be blanked by that boundary.
@@ -330,8 +336,23 @@ export function ChinottoApp({ services }: { services: Services }) {
       status: localStatus,
       transcribe: transcribeFile,
       fileExists: recordFileExists,
+      canWork: () => {
+        const { foreground, recording: voiceActive, typing } = readbackActivity.current;
+        return foreground && !voiceActive && !typing;
+      },
     });
   }, [capabilities.voice, services.db, services.voiceEngine, store]);
+
+  const markCaptureInput = useCallback(() => {
+    if (!transcripts) return;
+    readbackActivity.current.typing = true;
+    if (typingIdleTimer.current) clearTimeout(typingIdleTimer.current);
+    typingIdleTimer.current = setTimeout(() => {
+      typingIdleTimer.current = null;
+      readbackActivity.current.typing = false;
+      transcripts.resumeAfterInteraction();
+    }, 600);
+  }, [transcripts]);
 
   useEffect(() => {
     if (!transcripts) return;
@@ -339,10 +360,14 @@ export function ChinottoApp({ services }: { services: Services }) {
     // Not in the launch's way: the record is up and typing works before this asks anything.
     const first = setTimeout(run, 4000);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') run();
+      readbackActivity.current.foreground = state === 'active';
+      if (state === 'active') transcripts.resume();
     });
     return () => {
       clearTimeout(first);
+      if (typingIdleTimer.current) clearTimeout(typingIdleTimer.current);
+      typingIdleTimer.current = null;
+      readbackActivity.current.typing = false;
       sub.remove();
     };
   }, [transcripts]);
@@ -355,7 +380,7 @@ export function ChinottoApp({ services }: { services: Services }) {
     if (!nativeWatchInbox || !watchIntake) return;
     const run = () => {
       void watchIntake.run()
-        .then((imported) => { if (imported) return transcripts?.run(); })
+        .then((imported) => { if (imported) transcripts?.resume(); })
         .catch(() => { /* The inbox remains on disk for the next foreground or delivery. */ });
     };
     const unsubscribe = nativeWatchInbox.subscribe(run);
@@ -548,6 +573,7 @@ export function ChinottoApp({ services }: { services: Services }) {
       onTranscriptFinal: (text, reason, audio, failure, recognition) => {
         const retainedText = text.trim() ? text : recordingTranscript.current;
         const audioFailure = finalAudioFailure(reason, failure);
+        let wakeReadback = recognition === 'on_device';
         recordingTranscript.current = '';
         setRecording((current) =>
           current && current.phase !== 'discarding'
@@ -571,17 +597,22 @@ export function ChinottoApp({ services }: { services: Services }) {
             } else if (outcome.kind === 'nothing' && (audioFailure || audio)) {
               setVoiceIssue('The recording could not be kept. Check free storage and try again.');
             }
-            if (recognition === 'on_device' || (outcome.kind === 'kept' && outcome.readbackQueued)) {
-              transcripts?.wake();
-            }
+            if (outcome.kind === 'kept' && outcome.readbackQueued) wakeReadback = true;
           })
           .catch(() => setVoiceIssue('The recording could not be finished. Check the Record before trying again.'))
-          .finally(() => setRecording(null));
+          .finally(() => {
+            setRecording(null);
+            readbackActivity.current.recording = false;
+            if (wakeReadback) transcripts?.wake();
+            else transcripts?.resumeAfterInteraction();
+          });
       },
       onError: () => {
         recordingTranscript.current = '';
+        readbackActivity.current.recording = false;
         setRecording(null);
         setVoiceIssue('The recording stopped unexpectedly. Check the Record before trying again.');
+        transcripts?.resumeAfterInteraction();
       },
     });
   }, [services.voiceEngine, voice, transcripts]);
@@ -600,6 +631,7 @@ export function ChinottoApp({ services }: { services: Services }) {
   }, [recording?.phase]);
 
   const startVoice = useCallback(async () => {
+    readbackActivity.current.recording = true;
     recordingTranscript.current = '';
     setVoiceIssue(null);
     setRecording({ phase: 'starting', seconds: 0, transcript: '', level: 0 });
@@ -607,11 +639,13 @@ export function ChinottoApp({ services }: { services: Services }) {
       await voice.start();
       return true;
     } catch (error) {
+      readbackActivity.current.recording = false;
       setRecording(null);
       setVoiceIssue(error instanceof Error ? error.message : 'The recording could not start.');
+      transcripts?.resumeAfterInteraction();
       return false;
     }
-  }, [voice]);
+  }, [voice, transcripts]);
 
   const stopVoice = useCallback(async () => {
     setRecording((current) =>
@@ -783,6 +817,7 @@ export function ChinottoApp({ services }: { services: Services }) {
         returnCovered={quietOpen || surface.kind !== 'record' || Boolean(share) || sync.open}
         onOpenSettings={() => setSurface({ kind: 'settings', page: 'root' })}
         captureRequest={captureRequest}
+        onCaptureInputActivity={markCaptureInput}
         voice={{
           start: startVoice,
           stop: stopVoice,
