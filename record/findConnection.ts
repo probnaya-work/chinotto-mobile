@@ -4,7 +4,7 @@ import {
 import type { Material } from './model/material';
 import { scoreMeaning, type ScoreMeaning } from './nativeConnections';
 
-export type ConnectionResult = { id: string; meaning?: MeaningMatch } | 'empty' | 'preparing';
+export type ConnectionResult = { id: string; meaning?: MeaningMatch } | 'empty' | 'preparing' | 'unavailable';
 
 /** Prefer the evidence we can point at word for word. Search by meaning only on request. */
 export async function findConnection(
@@ -17,7 +17,7 @@ export async function findConnection(
   const candidates = meaningCandidates(source, sourceExcerpt, newestFirst, rejected);
   if (candidates.length === 0) return 'empty';
   const result = await score(sourceExcerpt, candidates.map((candidate) => candidate.excerpt)).catch(() => null);
-  if (!result) return 'empty';
+  if (!result || 'unavailable' in result) return 'unavailable';
   if ('preparing' in result) return 'preparing';
   const candidate = chooseMeaningMatch(candidates, result.scores);
   return candidate ? { id: candidate.id, meaning: { sourceExcerpt, candidate } } : 'empty';

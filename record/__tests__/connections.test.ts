@@ -58,7 +58,9 @@ it('selects one meaning match, shows exactly what was compared and withdraws cha
     expect(await findConnection(source, [old], new Set([old.id]), score)).toBe('empty');
     expect(score).toHaveBeenCalledTimes(1);
     expect(await findConnection(source, [old], new Set(), async () => ({ preparing: true }))).toBe('preparing');
-    expect(await findConnection(source, [old], new Set(), async () => { throw new Error('unavailable'); })).toBe('empty');
+    expect(await findConnection(source, [old], new Set(), async () => ({ unavailable: true }))).toBe('unavailable');
+    expect(await findConnection(source, [old], new Set(), async () => null)).toBe('unavailable');
+    expect(await findConnection(source, [old], new Set(), async () => { throw new Error('unavailable'); })).toBe('unavailable');
   } finally {
     db.close();
   }

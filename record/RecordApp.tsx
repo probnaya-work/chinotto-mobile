@@ -786,10 +786,12 @@ export function RecordApp(props: RecordAppProps) {
                       {sharedSearch.status === 'searching' ? 'looking in shared thoughts…' : 'look in shared thoughts by meaning'}
                     </Text>
                   </Pressable>
-                  {sharedSearch.status === 'preparing' || sharedSearch.status === 'empty' ? (
+                  {sharedSearch.status === 'preparing' || sharedSearch.status === 'unavailable' || sharedSearch.status === 'empty' ? (
                     <Text accessibilityLiveRegion="polite" style={type({ size: 12, width: 90, color: ink.meta })}>
                       {sharedSearch.status === 'preparing'
                         ? 'meaning search is preparing on this device. try again in a moment.'
+                        : sharedSearch.status === 'unavailable'
+                          ? 'meaning search is unavailable on this device. you can still find exact words.'
                         : 'no clear match in shared thoughts.'}
                     </Text>
                   ) : null}

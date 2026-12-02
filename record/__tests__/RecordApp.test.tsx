@@ -1034,6 +1034,30 @@ describe('the record surface', () => {
     } finally { view.unmount(); AppState.currentState = previousState; version.mockRestore(); h.db.close(); }
   });
 
+  it.each(['missing', 'unavailable', 'rejected'] as const)('reports a %s meaning model separately from a completed search with no match', async (failure) => {
+    const h = harness();
+    await migrate(h.db);
+    await h.store.capture({ body: 'A quiet screen leaves room to think.', method: 'shared', origin: 'share' });
+    const score = jest.mocked(scoreMeaning).mockReset();
+    if (failure === 'rejected') score.mockRejectedValueOnce(new Error('Model compilation failed'));
+    else score.mockResolvedValueOnce(failure === 'missing' ? null : { unavailable: true });
+    score.mockResolvedValueOnce({ scores: [0.1] });
+    const previousState = AppState.currentState;
+    AppState.currentState = 'active';
+    const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue('18.0');
+    const view = await mount(h);
+    try {
+      await act(async () => { fireEvent.changeText(screen.getByLabelText('capture'), '/quiet interfaces without distraction'); });
+      const search = () => fireEvent.press(screen.getByRole('button', { name: 'look in shared thoughts by meaning' }));
+      await act(async () => { search(); });
+      expect(screen.getByText('meaning search is unavailable on this device. you can still find exact words.')).toBeTruthy();
+      expect(screen.queryByText('no clear match in shared thoughts.')).toBeNull();
+      await act(async () => { search(); });
+      expect(screen.getByText('no clear match in shared thoughts.')).toBeTruthy();
+      expect(screen.queryByText(/meaning search is unavailable/)).toBeNull();
+    } finally { view.unmount(); AppState.currentState = previousState; version.mockRestore(); h.db.close(); }
+  });
+
   it('only shares the selected context and saves an AI reply as a dated, linked continuation', async () => {
     const h = harness();
     await migrate(h.db);

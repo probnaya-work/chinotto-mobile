@@ -112,10 +112,11 @@ export function ConnectionPanel({ source, data, fontScale, onReadSource, onLayou
             <>
               <Text accessibilityLiveRegion="polite" style={type({ size: 14, width: 94, color: ink.far })}>
                 {state === 'preparing' ? 'meaning search is preparing on this device' :
+                  state === 'unavailable' ? 'meaning search is unavailable on this device' :
                   state === 'error' ? 'could not look for a connection' :
                   state === 'empty' ? 'no clear connection found' : 'this connection is no longer available'}
               </Text>
-              {state === 'preparing' ?
+              {state === 'preparing' || state === 'unavailable' ?
                 <ConnectionAction label="try again" onPress={() => void look()} /> : null}
               <ConnectionAction label="close connection" onPress={() => setState('closed')} />
             </>

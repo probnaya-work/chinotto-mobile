@@ -4,7 +4,7 @@ import { sharedMeaningCandidates, sharedMeaningExcerpt } from './model/find';
 import type { Material } from './model/material';
 import { scoreMeaning } from './nativeConnections';
 
-type SearchState = 'searching' | 'preparing' | 'empty' | MeaningCandidate | null;
+type SearchState = 'searching' | 'preparing' | 'unavailable' | 'empty' | MeaningCandidate | null;
 
 /** Search only on request. Discard results from a previous query or an earlier unlocked view. */
 export function useSharedMeaningSearch(query: string | null, material: Material[]) {
@@ -29,10 +29,11 @@ export function useSharedMeaningSearch(query: string | null, material: Material[
       const candidates = sharedMeaningCandidates(material);
       if (candidates.length) {
         const scored = await scoreMeaning(query, candidates.map((item) => item.excerpt));
-        if (scored) result = 'preparing' in scored ? 'preparing'
+        result = !scored || 'unavailable' in scored ? 'unavailable'
+          : 'preparing' in scored ? 'preparing'
           : chooseMeaningMatch(candidates, scored.scores) ?? 'empty';
       }
-    } catch { /* Word search still works if native scoring is unavailable. */ }
+    } catch { result = 'unavailable'; }
     if (request.current === token) {
       request.current = null;
       setState(result);

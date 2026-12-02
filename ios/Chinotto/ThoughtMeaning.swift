@@ -36,7 +36,7 @@ final class ThoughtMeaning: NSObject {
     }
     guard comparable.contains(true) else { return nil }
     guard model.hasAvailableAssets else {
-      return prepare(model) ? ["preparing": true] : nil
+      return prepare(model) ? ["preparing": true] : ["unavailable": true]
     }
 
     do {
@@ -57,7 +57,7 @@ final class ThoughtMeaning: NSObject {
       }
       return ["scores": scores]
     } catch {
-      return nil
+      return ["unavailable": true]
     }
   }
 
