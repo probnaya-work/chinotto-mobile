@@ -224,8 +224,6 @@ export const motion = {
   undoWindow: 8000,
   /** How long a just-saved moment stays open to change. */
   editWindow: 12000,
-  /** Below this, a recording is dropped without comment. */
-  minRecordingMs: 800,
 } as const;
 
 /** The speaking bars, at the four durations the prototype gives them. */

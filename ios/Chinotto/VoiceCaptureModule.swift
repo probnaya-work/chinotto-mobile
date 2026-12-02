@@ -49,6 +49,8 @@ final class VoiceCaptureModule: RCTEventEmitter {
   /// path on reinstall, so an absolute path recorded today can be wrong tomorrow.
   private var audioRelativePath: String?
   private var recordedFrames: AVAudioFramePosition = 0
+  private var captureGeneration: UInt64 = 0
+  private var receivedInput = false
   private var recordedSampleRate: Double = 0
   private var audioWriteFailure: String?
 
@@ -72,6 +74,7 @@ final class VoiceCaptureModule: RCTEventEmitter {
   /// commit only this segment instead of duplicating everything already committed.
   private var currentSegmentTranscript = ""
   /// Makes callbacks from a task we just replaced harmless to the new task.
+  // Advances across recordings as well as segments so cancelled tasks cannot match again.
   private var recognitionGeneration = 0
   private var heardSpeech = false
   /// Speech in the recognition segment that is currently receiving audio. This is separate
@@ -92,6 +95,7 @@ final class VoiceCaptureModule: RCTEventEmitter {
   private let burstMaxDurationSeconds: TimeInterval = 10
   private let burstSilenceStopSeconds: TimeInterval = 1.25
   private let idleNoSpeechSeconds: TimeInterval = 45
+  private let firstInputTimeoutSeconds: TimeInterval = 3
   private let maxRecognitionRestarts = 180
   /// Apple Speech sometimes keeps a task open across a pause, then replaces its partial
   /// transcript with only the words spoken after that pause. Close just the recognition
@@ -480,7 +484,6 @@ final class VoiceCaptureModule: RCTEventEmitter {
     lastTranscript = ""
     committedTranscript = ""
     currentSegmentTranscript = ""
-    recognitionGeneration = 0
     heardSpeech = false
     currentSegmentHeardAudio = false
     silenceSeconds = 0
@@ -490,6 +493,9 @@ final class VoiceCaptureModule: RCTEventEmitter {
     audioFile = nil
     audioRelativePath = nil
     recordedFrames = 0
+    captureGeneration &+= 1
+    let generation = captureGeneration
+    receivedInput = false
     recordedSampleRate = 0
     audioWriteFailure = nil
     lastLevelEmitAt = 0
@@ -531,9 +537,15 @@ final class VoiceCaptureModule: RCTEventEmitter {
     }
 
     let audioEngine = AVAudioEngine()
-    engine = audioEngine
     let input = audioEngine.inputNode
     let format = input.outputFormat(forBus: 0)
+    guard format.sampleRate > 0, format.channelCount > 0 else {
+      tearDownAudioSilently()
+      let message = "No microphone input is available."
+      DispatchQueue.main.async { reject("E_VOICE_CAPTURE", message, nil) }
+      return
+    }
+    engine = audioEngine
 
     // Opened BEFORE the recogniser, so the recording is already under way by the time
     // anything can go wrong with transcription. A failure here is reported and does not
@@ -546,7 +558,7 @@ final class VoiceCaptureModule: RCTEventEmitter {
     input.removeTap(onBus: 0)
     input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
       self?.workQueue.async {
-        self?.processAudioBuffer(buffer)
+        self?.processAudioBuffer(buffer, generation: generation)
       }
     }
 
@@ -568,20 +580,22 @@ final class VoiceCaptureModule: RCTEventEmitter {
     }
 
     isListening = true
-    startMaxDurationTimer()
+    startMaxDurationTimer(generation: generation)
 
-    DispatchQueue.main.async {
-      self.sendEvent(withName: Self.stateEvent, body: ["state": "listening"])
-      resolve(nil)
+    DispatchQueue.main.async { resolve(nil) }
+    workQueue.asyncAfter(deadline: .now() + firstInputTimeoutSeconds) { [weak self] in
+      guard let self, self.captureGeneration == generation, !self.receivedInput else { return }
+      self.finalizeCapture(reason: "no_input", errorToEmit: nil)
     }
   }
 
-  private func startMaxDurationTimer() {
+  private func startMaxDurationTimer(generation: UInt64) {
     maxTimer?.cancel()
     let timer = DispatchSource.makeTimerSource(queue: workQueue)
     timer.schedule(deadline: .now() + maxDurationSeconds)
     timer.setEventHandler { [weak self] in
-      self?.finalizeCapture(reason: "max_duration", errorToEmit: nil)
+      guard let self, self.captureGeneration == generation else { return }
+      self.finalizeCapture(reason: "max_duration", errorToEmit: nil)
     }
     timer.resume()
     maxTimer = timer
@@ -589,12 +603,21 @@ final class VoiceCaptureModule: RCTEventEmitter {
 
   // MARK: - Audio + recognition
 
-  private func processAudioBuffer(_ buffer: AVAudioPCMBuffer) {
-    guard isListening, !isFinalizing else { return }
+  private func processAudioBuffer(_ buffer: AVAudioPCMBuffer, generation: UInt64) {
+    let sampleRate = buffer.format.sampleRate
+    guard captureGeneration == generation, isListening, !isFinalizing,
+          buffer.frameLength > 0, sampleRate > 0 else { return }
 
     // The recording first, and unconditionally. `request` may be nil because the recogniser
     // failed or was torn down mid-session; that must not cost the audio.
     writeToAudioFile(buffer)
+
+    if !receivedInput {
+      receivedInput = true
+      DispatchQueue.main.async {
+        self.sendEvent(withName: Self.stateEvent, body: ["state": "listening"])
+      }
+    }
 
     // Only a request that `onDeviceTask` accepted exists; without one nothing reaches
     // Speech. Silence and idle handling below run either way.
@@ -602,8 +625,6 @@ final class VoiceCaptureModule: RCTEventEmitter {
 
     let rms = rmsFloat(buffer)
     emitLevelIfNeeded(rms: rms)
-    let sampleRate = buffer.format.sampleRate
-    guard sampleRate > 0 else { return }
     let dt = Double(buffer.frameLength) / sampleRate
 
     if rms >= speechRmsThreshold {

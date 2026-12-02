@@ -553,7 +553,7 @@ export function ChinottoApp({ services }: { services: Services }) {
         if (state !== 'listening') return;
         recordingStartedAt.current = Date.now();
         setRecording((current) =>
-          current && current.phase !== 'saving'
+          current?.phase === 'starting'
             ? { ...current, phase: 'listening', seconds: 0 }
             : current
         );
@@ -571,6 +571,7 @@ export function ChinottoApp({ services }: { services: Services }) {
         );
       },
       onTranscriptFinal: (text, reason, audio, failure, recognition) => {
+        if (!voice.ownsFinal(audio)) return;
         const retainedText = text.trim() ? text : recordingTranscript.current;
         const audioFailure = finalAudioFailure(reason, failure);
         let wakeReadback = recognition === 'on_device';
@@ -594,8 +595,12 @@ export function ChinottoApp({ services }: { services: Services }) {
               } else if (outcome.transcriptWriteFailed) {
                 setVoiceIssue('The original audio was kept, but its words could not be saved. They can be read from the recording later.');
               }
-            } else if (outcome.kind === 'nothing' && (audioFailure || audio)) {
-              setVoiceIssue('The recording could not be kept. Check free storage and try again.');
+            } else if (outcome.kind === 'nothing') {
+              if (audioFailure || audio) {
+                setVoiceIssue('The recording could not be kept. Check free storage and try again.');
+              } else if (reason === 'manual' || reason === 'no_input') {
+                setVoiceIssue('No audio was captured. Try recording again.');
+              }
             }
             if (outcome.kind === 'kept' && outcome.readbackQueued) wakeReadback = true;
           })
@@ -622,11 +627,11 @@ export function ChinottoApp({ services }: { services: Services }) {
     if (recording?.phase !== 'listening') return;
     const id = setInterval(() => {
       setRecording((current) =>
-        current
+        current?.phase === 'listening'
           ? { ...current, seconds: (Date.now() - recordingStartedAt.current) / 1000 }
           : current
       );
-    }, 100);
+    }, 1000);
     return () => clearInterval(id);
   }, [recording?.phase]);
 

@@ -179,17 +179,17 @@ describe('a local recogniser that heard nothing', () => {
   });
 });
 
-describe('the existing thresholds still hold without a recogniser', () => {
-  it('an immediate stop tap is still dropped, file and all', async () => {
+describe('capture without a recogniser', () => {
+  it('keeps a short audio file with no recogniser available', async () => {
     const h = await harness();
     const { audioPath } = await h.voice.start();
     const outcome = await h.voice.settle('', { path: audioPath, durationMs: 400 }, undefined, 'unavailable');
-    expect(outcome).toEqual({ kind: 'too-short' });
-    expect(h.deleted).toEqual([audioPath]);
+    expect(outcome).toMatchObject({ kind: 'kept', material: { durationMs: 400 } });
+    expect(h.deleted).toEqual([]);
     h.db.close();
   });
 
-  it('a recording of exactly the threshold is kept', async () => {
+  it('keeps audio with speech recognition denied', async () => {
     const h = await harness();
     const { audioPath } = await h.voice.start();
     const outcome = await h.voice.settle('', { path: audioPath, durationMs: 800 }, undefined, 'denied');

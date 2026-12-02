@@ -64,7 +64,7 @@ computed and then flattened. The surface is identical; the tree is not.
 | 4.2 | Audio is written before transcription is attempted | — | same | **decided** (product instruction) |
 | 4.3 | Container and codec | `.m4a`, AAC, at the input's own sample rate and channel count | `ios/Chinotto/VoiceCaptureModule.swift` | **divergence from desktop — see below** |
 | 4.4 | Audio paths are stored relative to the document directory | — | `record/files.ts` | invented |
-| 4.5 | A second tap under `0.8s` drops the recording silently, file and all | `0.8s` | `record/voice.ts` | revised after use: tap-to-toggle replaces hold-to-speak |
+| 4.5 | A short recording is kept when the recorder returns audio or words | No minimum duration | `record/voice.ts` | revised in the capture performance branch |
 | 4.6 | ~~Retained audio is deleted only when a removal is finally published~~ — **now does what it says.** At the publish that ends the undo window, a voice moment's recording, transcript, every wording, voice metadata, search entry, Traces and Returns that quote it are erased; the fragment row (id, `captured_at`, method, `removed_at`) and the sync outbox rows stay. See 4.17 | — | `record/erasure.ts`, `record/bridge.ts` | **product rule** (2026-09-24) |
 | 4.7 | No automatic retention cap; measured audio use appears in Settings and low free space is warned before recording | 64 MiB warning threshold, not a recording limit | `record/storage.ts`, `record/voice.ts` | **decided** for storage awareness; retention remains user-controlled |
 | 4.8 | A recording that could not be written still yields a moment from the transcript, explicitly marked `audio_missing` | — | `record/voice.ts` | revised for truthful persistence status |
@@ -708,3 +708,15 @@ ending with predominantly sideways movement, or losing the touch leaves Settings
 closed. The gesture follows the mark's hit area so the rest of the header does
 not capture touches. VoiceOver can activate Settings directly. Reduce Motion
 keeps the mark stationary while retaining the gesture's status text.
+
+## Recording readiness on iPhone
+
+The engine can start before its input tap delivers a buffer. The existing listening state
+begins when the current session receives its first nonempty buffer. If the engine starts
+and no buffer arrives within three seconds, the app ends the attempt. The three seconds
+are a failure timeout and do not delay a microphone that is delivering audio. [Audio input tap](https://developer.apple.com/documentation/avfaudio/avaudionodetapblock)
+
+Ending a short recording keeps audio reported by the recorder. If an ordinary Stop finds
+no audio or words, the capture surface explains that the attempt recorded nothing. Delayed
+audio and speech callbacks from an earlier session cannot update the current one. Timing,
+consecutive captures and the first words of each clip require physical iPhone acceptance.

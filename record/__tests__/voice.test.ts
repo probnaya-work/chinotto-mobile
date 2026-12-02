@@ -235,25 +235,32 @@ describe('voice capture', () => {
     h.db.close();
   });
 
-  it('drops an immediate stop tap without comment, and takes the file with it', async () => {
+  it('keeps real audio from a quick stop even when no words were recognised', async () => {
     const h = harness();
     await migrate(h.db);
-    const { audioPath } = await h.voice.start();
+    const { id, audioPath } = await h.voice.start();
 
     const outcome = await h.voice.settle('', { path: audioPath, durationMs: 400 });
 
-    expect(outcome).toEqual({ kind: 'too-short' });
-    expect(await h.store.loadRecord()).toEqual([]);
-    expect(h.deleted).toEqual([audioPath]);
+    expect(outcome.kind).toBe('kept');
+    expect(await h.store.audioPathOf(id)).toBe(audioPath);
+    expect((await h.store.getFragment(id))?.durationMs).toBe(400);
+    expect(h.deleted).toEqual([]);
     h.db.close();
   });
 
-  it('keeps a recording of exactly the threshold', async () => {
+  it('ignores a delayed final event while another recording is active', async () => {
     const h = harness();
     await migrate(h.db);
-    const { audioPath } = await h.voice.start();
-    const outcome = await h.voice.settle('', { path: audioPath, durationMs: 800 });
-    expect(outcome.kind).toBe('kept');
+    const first = await h.voice.start();
+    const audio = { path: first.audioPath, durationMs: 2000 };
+    expect((await h.voice.settle('first thought', audio)).kind).toBe('kept');
+    const second = await h.voice.start();
+    expect(await h.voice.settle('a late callback', audio)).toEqual({ kind: 'ignored' });
+    expect(await h.store.getFragment(second.id)).toBeNull();
+    expect((await h.voice.settle('second thought', { path: second.audioPath, durationMs: 1200 })).kind).toBe('kept');
+    expect((await h.store.getFragment(second.id))?.body).toBe('second thought');
+    expect((await h.store.getFragment(first.id))?.body).toBe('first thought');
     h.db.close();
   });
 

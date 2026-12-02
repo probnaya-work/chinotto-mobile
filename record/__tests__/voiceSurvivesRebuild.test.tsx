@@ -134,6 +134,36 @@ describe('a recording in flight', () => {
   beforeEach(() => { AppState.currentState = 'active'; });
   afterEach(() => { AppState.currentState = initialAppState; });
 
+  it('returns to capture with an explanation if the microphone supplies no audio', async () => {
+    const h = harness();
+    await migrate(h.db);
+    const view = render(<ChinottoApp services={h.services('granted')} />);
+    await act(async () => { fireEvent.press(screen.getByLabelText('start recording')); });
+    expect(screen.getByText('opening microphone…')).toBeTruthy();
+    await act(async () => { h.final('', 'no_input', null); });
+    expect(screen.getByText('No audio was captured. Try recording again.')).toBeTruthy();
+    expect(await h.store.loadRecord()).toEqual([]);
+    await act(async () => { fireEvent.press(screen.getByLabelText('start recording')); });
+    expect(h.started).toHaveLength(2);
+    view.unmount();
+    h.db.close();
+  });
+
+  it('does not resume listening after discard while the microphone opens', async () => {
+    const h = harness();
+    await migrate(h.db);
+    const view = render(<ChinottoApp services={h.services('granted')} />);
+    await act(async () => { fireEvent.press(screen.getByLabelText('start recording')); });
+    await act(async () => { fireEvent.press(screen.getByLabelText('discard recording')); });
+    await act(async () => { h.state('listening'); });
+    expect(screen.getByLabelText('discarding recording')).toBeTruthy();
+    await act(async () => { h.final('', 'manual', { path: h.started[0].audioFileName, durationMs: 100 }); });
+    expect(screen.getByLabelText('start recording')).toBeTruthy();
+    expect(await h.store.loadRecord()).toEqual([]);
+    view.unmount();
+    h.db.close();
+  });
+
   it('reopens the record control while the previous transcript is still pending', async () => {
     let finish!: (value: { status: 'ok'; text: string }) => void;
     const pending = new Promise<{ status: 'ok'; text: string }>((resolve) => { finish = resolve; });
@@ -151,6 +181,13 @@ describe('a recording in flight', () => {
     await act(async () => { fireEvent.press(screen.getByLabelText('start recording')); });
     expect(h.started).toHaveLength(2);
     expect(h.started[1].audioFileName).not.toBe(path);
+
+    await act(async () => {
+      h.state('listening');
+      h.final('late duplicate', 'manual', { path, durationMs: 1800 }, undefined, 'on_device');
+    });
+    expect(screen.getByLabelText('stop and save recording')).toBeTruthy();
+    expect((await h.store.loadRecord()).map((row) => row.body)).toEqual(['']);
 
     await act(async () => { finish({ status: 'ok', text: 'first recording' }); });
     await waitFor(async () => expect((await h.store.loadRecord())[0]?.body).toBe('first recording'));

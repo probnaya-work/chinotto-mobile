@@ -11,7 +11,7 @@
  *      if that is all there is — and only then is the transcript applied;
  *   4. a transcript that never arrives, or fails, changes nothing about 1–3.
  *
- * An immediate second tap under 0.8 seconds is ignored if no words were recognised.
+ * A short recording is kept whenever the recorder reports real audio or recognised words.
  *
  * Recognition runs on this iPhone or not at all (see `VoiceCaptureModule.swift`). The native
  * side says which happened, and a transcript is labelled `ios-on-device` only when it did.
@@ -30,7 +30,6 @@ import {
   type FileResult,
   type LocalStatus,
 } from './transcripts';
-import { motion } from './ui/tokens';
 import { availableDeviceBytes, storageLooksLow } from './storage';
 import type { Material } from './model/material';
 import type { RecordStore } from './store';
@@ -90,8 +89,8 @@ export type VoiceOutcome =
   | { kind: 'kept'; material: Material; transcriptWriteFailed?: boolean; audioIncomplete: boolean; readbackQueued?: boolean }
   /** Explicitly discarded before it could become a fragment. */
   | { kind: 'cancelled' }
-  /** Under 0.8s with no words. Dropped without comment. */
-  | { kind: 'too-short' }
+  /** A delayed final event without a matching capture has no effect. */
+  | { kind: 'ignored' }
   /** Nothing reached disk and nothing was heard: there is nothing to keep. */
   | { kind: 'nothing' };
 
@@ -159,6 +158,10 @@ export function createVoiceCapture(deps: VoiceDeps) {
     deps.engine.stop();
   }
 
+  function ownsFinal(audio: RetainedAudio | null): boolean {
+    return pendingId !== null && (audio === null || audio.path === pendingPath);
+  }
+
   /**
    * What to do with what came back.
    *
@@ -172,6 +175,7 @@ export function createVoiceCapture(deps: VoiceDeps) {
     audioFailure?: string,
     recognition: VoiceRecognition | null = null
   ): Promise<VoiceOutcome> {
+    if (!ownsFinal(audio)) return { kind: 'ignored' };
     const id = pendingId;
     const path = pendingPath;
     const cancelled = id !== null && cancelledId === id;
@@ -179,22 +183,15 @@ export function createVoiceCapture(deps: VoiceDeps) {
     pendingPath = null;
     if (cancelled) cancelledId = null;
 
-    if (!id) return { kind: 'nothing' };
+    if (!id) return { kind: 'ignored' };
 
     if (cancelled) {
       if (path) removeFile(path);
-      if (audio?.path && audio.path !== path) removeFile(audio.path);
       return { kind: 'cancelled' };
     }
 
     const spoken = text.trim();
     const durationMs = audio?.durationMs ?? 0;
-
-    // Keep brief speech when the recogniser already provided words.
-    if (!spoken && !audioFailure && durationMs > 0 && durationMs < motion.minRecordingMs) {
-      if (path) removeFile(path);
-      return { kind: 'too-short' };
-    }
 
     // Neither heard nor recorded. Pressing the circle by accident should cost nothing.
     if (!audio && !spoken && !(audioFailure && path && hasAudioBytes(path))) {
@@ -273,7 +270,7 @@ export function createVoiceCapture(deps: VoiceDeps) {
     return false;
   }
 
-  return { start, stop, cancel, settle, verifyAudio };
+  return { start, stop, cancel, ownsFinal, settle, verifyAudio };
 }
 
 export type VoiceCapture = ReturnType<typeof createVoiceCapture>;
