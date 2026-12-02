@@ -15,7 +15,7 @@
  */
 
 import { displayText, isEncounter, type Material } from './material';
-import { sharedCount, sharedRun, tokens } from './words';
+import { sharedCount, sharedRun, tokens, type Token } from './words';
 
 export type TraceKind = 'seen' | 'same_source' | 'guess';
 
@@ -30,7 +30,7 @@ export type Trace = {
 
 /** Distinct vocabulary overlap below which nothing is even guessed at. */
 export const MIN_GUESS_OVERLAP = 3;
-/** How many traces are computed before ranking. The interface shows fewer. */
+/** How many ranked traces to keep. The interface shows fewer. */
 export const MAX_TRACES = 6;
 
 export type TracesInput = {
@@ -43,27 +43,49 @@ export type TracesInput = {
   includeGuesses?: boolean;
 };
 
-export function traces({ line, material, judgements = null, includeGuesses = true }: TracesInput): Trace[] {
-  const inLine = new Set(line.map((m) => m.id));
-  const lineTokens = line.map((m) => tokens(displayText(m)));
-  const lineUrlKeys = new Set(line.map((m) => m.urlKey).filter((k): k is string => Boolean(k)));
+const rank: Record<TraceKind, number> = { seen: 0, same_source: 1, guess: 2 };
+
+/** Resumable exact scan. Each step prepares one thought or checks one pair of passages. */
+export function* scanTraces({ line, material, judgements = null, includeGuesses = true }: TracesInput):
+  Generator<void, Trace[], unknown> {
+  if (line.length === 0) return [];
+  const inLine = new Set<string>();
+  const lineTokens: Token[][] = [];
+  const lineUrlKeys = new Set<string>();
+  for (const m of line) {
+    inLine.add(m.id);
+    lineTokens.push(tokens(displayText(m)));
+    if (m.urlKey) lineUrlKeys.add(m.urlKey);
+    yield;
+  }
 
   const out: Trace[] = [];
   const seenText = new Set<string>();
 
+  function keep(trace: Trace) {
+    // Keep only the best results. In an exact tie, the original input order wins.
+    const index = out.findIndex((other) => rank[trace.kind] < rank[other.kind] ||
+      (trace.kind === other.kind && trace.material.at > other.material.at));
+    if (index >= 0) out.splice(index, 0, trace);
+    else if (out.length < MAX_TRACES) out.push(trace);
+    if (out.length > MAX_TRACES) out.pop();
+  }
+
   for (const candidate of material) {
+    yield;
     if (inLine.has(candidate.id)) continue;
     if (candidate.removedAt !== null) continue;
     if (judgements?.[candidate.id] === 'rejected') continue;
 
     // The same words twice in the record are one trace, not two.
-    const key = displayText(candidate).toLowerCase();
+    const text = displayText(candidate);
+    const key = text.toLowerCase();
     if (key && seenText.has(key)) continue;
     if (key) seenText.add(key);
 
     // Having met the same source is observed, not inferred — it outranks language.
     if (isEncounter(candidate) && candidate.urlKey && lineUrlKeys.has(candidate.urlKey)) {
-      out.push({
+      keep({
         material: candidate,
         kind: 'same_source',
         phrase: null,
@@ -72,21 +94,22 @@ export function traces({ line, material, judgements = null, includeGuesses = tru
       continue;
     }
 
-    const tc = tokens(displayText(candidate));
+    const tc = tokens(text);
     if (tc.length < 3) continue;
 
     let run: ReturnType<typeof sharedRun> = null;
     let count = 0;
     for (const t of lineTokens) {
+      yield;
       const r = sharedRun(tc, t);
       if (r && (!run || r.len > run.len)) run = r;
       if (includeGuesses) count = Math.max(count, sharedCount(tc, t));
     }
 
     if (run) {
-      out.push({ material: candidate, kind: 'seen', phrase: run.a, why: null });
+      keep({ material: candidate, kind: 'seen', phrase: run.a, why: null });
     } else if (count >= MIN_GUESS_OVERLAP) {
-      out.push({
+      keep({
         material: candidate,
         kind: 'guess',
         phrase: null,
@@ -95,15 +118,15 @@ export function traces({ line, material, judgements = null, includeGuesses = tru
     }
   }
 
-  // Observed before inferred; within each, most recent first.
-  const rank = (k: TraceKind) => (k === 'seen' ? 0 : k === 'same_source' ? 1 : 2);
-  out.sort((a, b) =>
-    rank(a.kind) === rank(b.kind)
-      ? b.material.at - a.material.at
-      : rank(a.kind) - rank(b.kind)
-  );
+  return out;
+}
 
-  return out.slice(0, MAX_TRACES);
+export function traces(input: TracesInput): Trace[] {
+  const scan = scanTraces(input);
+  for (;;) {
+    const step = scan.next();
+    if (step.done) return step.value;
+  }
 }
 
 /** `traces · 2 seen, 1 guessed` — the header, which always states the mix. */

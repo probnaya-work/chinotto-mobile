@@ -6,7 +6,7 @@ import {
 } from '../__testsupport__/prototypeCorpus';
 import type { Material } from '../model/material';
 import { MS_DAY } from '../model/time';
-import { traces, tracesHeading } from '../model/traces';
+import { MAX_TRACES, traces, tracesHeading } from '../model/traces';
 import { foldLine, lineHeading, lineMeta, lineOf } from '../model/lines';
 import { findInWords, findSummary, guessFor, readField } from '../model/find';
 
@@ -66,6 +66,19 @@ describe('traces', () => {
         expect(t.phrase ?? t.why).toBeTruthy();
       }
     }
+  });
+
+  it('keeps the most recent ranked matches and preserves input order on ties', () => {
+    const focus = material({ id: 'focus', at: NOW, body: 'keep the creative practice' });
+    const tied = Array.from({ length: MAX_TRACES + 1 }, (_, i) => material({
+      id: `tied-${i}`, at: NOW - 10, body: `creative practice scenario ${i}`,
+    }));
+    const recent = material({ id: 'recent', at: NOW, body: 'creative practice tomorrow' });
+    const removed = material({ id: 'removed', at: NOW, body: 'creative practice today', removedAt: NOW });
+    const result = traces({ line: [focus], material: [...tied, recent, removed] });
+    expect(result.map((trace) => trace.material.id)).toEqual([
+      recent.id, ...tied.slice(0, MAX_TRACES - 1).map((thought) => thought.id),
+    ]);
   });
 
   it('counts seen and guessed honestly in the heading', () => {

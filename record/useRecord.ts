@@ -24,7 +24,7 @@ import { findSummary, readField, guessFor, type Guess } from './model/find';
 import { lineOf } from './model/lines';
 import { firstLine, type Material } from './model/material';
 import { returnFor, resumeReturn, RETURN_COOLDOWN_MS, SAME_FRAGMENT_COOLDOWN_MS, type RecordReturn } from './model/returns';
-import { traces, type Trace } from './model/traces';
+import { useReaderTraces } from './useReaderTraces';
 import { monthLabel } from './model/time';
 import { flattenRecord, type Row } from './ui/rows';
 import { motion } from './ui/tokens';
@@ -554,10 +554,12 @@ export function useRecord(
     return resumeReturn({ fragmentId: focus.id, ...focusTarget.returned }, live, nowFn());
   }, [readEnabled, ready, focus, focusTarget, live, nowFn]);
 
-  const focusTraces: Trace[] = useMemo(
-    () => (focus ? traces({ line, material: live, judgements, includeGuesses: false }) : []),
-    [focus, line, live, judgements]
-  );
+  const traceVisible = Boolean(focus) && ready && readEnabled && !returnCovered &&
+    !focusTarget?.quietReading && !continuing && editingId === null;
+  const traceRequest = useMemo(() => traceVisible ? {
+    line, material: live, judgements, includeGuesses: false,
+  } : null, [traceVisible, line, live, judgements]);
+  const focusTraces = useReaderTraces(traceRequest);
 
   const held = useMemo(
     () => live.filter((m) => heldIds.has(m.id)),
