@@ -78,6 +78,14 @@ export type CaptureInput = {
   } | null;
 };
 
+export type CompletedVoice = {
+  id: string;
+  path: string;
+  durationMs: number;
+  at: number;
+  incomplete: boolean;
+};
+
 type FragmentRow = {
   id: string;
   body: string;
@@ -319,6 +327,16 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
   async function writeCaptureDraft(value: string): Promise<void> {
     if (value) await setMeta(db, CAPTURE_DRAFT_KEY, value);
     else await db.runAsync('DELETE FROM record_meta WHERE key = ?', CAPTURE_DRAFT_KEY);
+  }
+
+  async function recoverCompletedVoice(receipt: CompletedVoice, fileAvailable: () => boolean) {
+    // Removed moments keep their identity. A receipt replay must not revive them.
+    if (await db.getFirstAsync('SELECT id FROM fragments WHERE id = ?', receipt.id)) return 'already-saved';
+    if (!fileAvailable()) return 'missing';
+    await capture({ id: receipt.id, body: '', method: 'voice', origin: 'mobile', at: receipt.at,
+      voice: { audioPath: receipt.path, durationMs: receipt.durationMs,
+        audioIncomplete: receipt.incomplete, queueReadback: true } });
+    return 'saved';
   }
 
   /* --------------------------------------------------------------- correction */
@@ -748,6 +766,7 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
     writeCaptureDraft: serializeRecordWrite(writeCaptureDraft),
     // write
     capture: serializeRecordWrite(capture),
+    recoverCompletedVoice: serializeRecordWrite(recoverCompletedVoice),
     correct: serializeRecordWrite(correct),
     continueFrom: serializeRecordWrite(continueFrom),
     linkContinuation: serializeRecordWrite(linkContinuation),

@@ -729,3 +729,11 @@ also flush the latest draft. The save transaction consumes the exact submitted
 draft. A failed save keeps the input available to retry, and a successful save
 leaves any newer edits in the field. Find queries stay out of the draft. With
 Record protection enabled, a persisted draft is read after unlock.
+
+On iPhone, a nonempty audio file gets a local receipt once the recorder closes
+it. The receipt carries the capture ID, time, duration and interruption state.
+Record acknowledges the receipt after its local commit. Launch and foreground
+replay outstanding receipts using their original IDs. Explicit discard drops
+the receipt, and an existing ID is acknowledged without inserting another
+thought. Audio still open when the process is killed falls outside this recovery
+path. File closure, replay and discard across interruptions require iPhone acceptance.

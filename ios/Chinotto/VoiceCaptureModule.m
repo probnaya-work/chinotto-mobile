@@ -9,6 +9,15 @@ RCT_EXTERN_METHOD(start:(NSDictionary *)options
 
 RCT_EXTERN_METHOD(stop)
 
+RCT_EXTERN_METHOD(discard:(NSString *)relativePath)
+
+RCT_EXTERN_METHOD(completedRecordings:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(acknowledgeRecording:(NSString *)recordingId
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(permissionStatus:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 

@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import type { CompletedVoice } from '../../../record/store';
 
 import { voiceNative } from './voiceNative';
 
@@ -7,6 +8,9 @@ export type VoiceCapturePhase = 'idle' | 'listening';
 type VoiceCaptureNativeType = {
   start: (options?: Record<string, unknown>) => Promise<void>;
   stop: () => void;
+  discard?: (relativePath: string) => void;
+  completedRecordings?: () => Promise<CompletedVoice[]>;
+  acknowledgeRecording?: (id: string) => Promise<void>;
   permissionStatus?: () => Promise<unknown>;
   requestPermissions?: () => Promise<unknown>;
   transcribeFile?: (relativePath: string) => Promise<{ status?: unknown; text?: unknown }>;
@@ -21,6 +25,8 @@ const { module: NativeVoiceCapture, emitter } = voiceNative<VoiceCaptureNativeTy
 
 export const voiceCaptureSupported =
   (Platform.OS === 'ios' || Platform.OS === 'android') && NativeVoiceCapture != null;
+
+export const voiceJournalSupported = Boolean(NativeVoiceCapture?.completedRecordings && NativeVoiceCapture?.acknowledgeRecording);
 
 export type VoiceCapturePermission = 'granted' | 'ask' | 'denied';
 
@@ -78,6 +84,19 @@ export function startVoiceCapture(options?: VoiceCaptureStartOptions) {
 
 export function stopVoiceCapture() {
   NativeVoiceCapture?.stop();
+}
+
+export function discardVoiceCapture(relativePath: string) {
+  if (NativeVoiceCapture?.discard) NativeVoiceCapture.discard(relativePath);
+  else stopVoiceCapture();
+}
+
+export async function completedVoiceRecordings(): Promise<CompletedVoice[]> {
+  return await NativeVoiceCapture?.completedRecordings?.() ?? [];
+}
+
+export async function acknowledgeVoiceRecording(id: string): Promise<void> {
+  await NativeVoiceCapture?.acknowledgeRecording?.(id);
 }
 
 /**

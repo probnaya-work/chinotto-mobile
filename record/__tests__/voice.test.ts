@@ -7,11 +7,14 @@
 import { openTestDb } from '../__testsupport__/nodeSqliteDb';
 import { migrate } from '../migrate';
 import { createRecordStore } from '../store';
+import { audioPathFor } from '../files';
+import type { CompletedVoice } from '../store';
 import { createVoiceCapture, finalAudioFailure, LowStorageWarning, type VoiceEngine } from '../voice';
 
 const T0 = new Date('2026-09-19T17:10:00.000Z').getTime();
 
-function harness(options: { filesPresent?: boolean; fileBytes?: number; freeBytes?: number | null; directoryReady?: boolean } = {}) {
+function harness(options: { filesPresent?: boolean; fileBytes?: number; freeBytes?: number | null; directoryReady?: boolean;
+  engine?: Partial<VoiceEngine> } = {}) {
   const db = openTestDb();
   let seq = 0;
   let clock = T0;
@@ -25,6 +28,7 @@ function harness(options: { filesPresent?: boolean; fileBytes?: number; freeByte
     },
     stop: stopped,
     subscribe: () => () => {},
+    ...options.engine,
   };
 
   const store = createRecordStore(db, { now: () => clock, newId: () => `s${++seq}` });
@@ -383,6 +387,61 @@ describe('voice capture', () => {
     expect(record).toHaveLength(200);
     expect(new Set(record.map((m) => m.id)).size).toBe(200);
     expect(record.filter((m) => m.method === 'voice')).toHaveLength(200);
+    h.db.close();
+  });
+});
+
+describe('completed recording receipts', () => {
+  const receipt: CompletedVoice = { id: 'recovered-1', path: audioPathFor('recovered-1'),
+    at: T0, durationMs: 400, incomplete: true };
+
+  it('recovers interrupted audio once and does not revive it after removal', async () => {
+    const acknowledgeRecording = jest.fn(async (_id: string) => {});
+    const h = harness({ engine: { completedRecordings: async () => [receipt], acknowledgeRecording } });
+    await migrate(h.db);
+
+    expect(await h.voice.recoverCompleted()).toMatchObject({ saved: true, failed: false });
+    expect(await h.store.loadRecord()).toEqual([expect.objectContaining({ id: receipt.id, at: receipt.at,
+      durationMs: receipt.durationMs, audioIncomplete: true, transcriptState: 'pending' })]);
+    expect(acknowledgeRecording).toHaveBeenCalledWith(receipt.id);
+    expect(await h.voice.recoverCompleted()).toMatchObject({ saved: false, failed: false });
+    await h.store.remove(receipt.id);
+    await h.voice.recoverCompleted();
+    expect(await h.store.loadRecord()).toEqual([]);
+    h.db.close();
+  });
+
+  it('keeps the receipt available when the database write fails and saves it on retry', async () => {
+    const acknowledgeRecording = jest.fn(async (_id: string) => {});
+    const h = harness({ engine: { completedRecordings: async () => [receipt], acknowledgeRecording } });
+    await migrate(h.db);
+    await h.db.execAsync("CREATE TEMP TRIGGER fail_recovery BEFORE INSERT ON fragments BEGIN SELECT RAISE(ABORT, 'busy'); END;");
+    expect(await h.voice.recoverCompleted()).toMatchObject({ saved: false, failed: true });
+    expect(acknowledgeRecording).not.toHaveBeenCalled();
+    await h.db.execAsync('DROP TRIGGER fail_recovery');
+    expect(await h.voice.recoverCompleted()).toMatchObject({ saved: true, failed: false });
+    expect(acknowledgeRecording).toHaveBeenCalledWith(receipt.id);
+    h.db.close();
+  });
+
+  it('claims an active receipt before its delayed final and never imports a discarded capture', async () => {
+    let rows: CompletedVoice[] = [];
+    const discard = jest.fn();
+    const acknowledgeRecording = jest.fn(async (_id: string) => {});
+    const h = harness({ engine: { completedRecordings: async () => rows, acknowledgeRecording, discard } });
+    await migrate(h.db);
+    const first = await h.voice.start();
+    rows = [{ ...receipt, id: first.id, path: first.audioPath }];
+    expect(await h.voice.recoverCompleted()).toMatchObject({ saved: true, finishedActive: true });
+    expect(await h.voice.settle('late words', { path: first.audioPath, durationMs: 400 })).toEqual({ kind: 'ignored' });
+
+    const second = await h.voice.start();
+    h.voice.cancel();
+    expect(discard).toHaveBeenCalledWith(second.audioPath);
+    rows = [{ ...receipt, id: second.id, path: second.audioPath }];
+    expect(await h.voice.recoverCompleted()).toMatchObject({ saved: false, finishedActive: true });
+    expect(h.deleted).toEqual([second.audioPath]);
+    expect((await h.store.loadRecord()).map((thought) => thought.id)).toEqual([first.id]);
     h.db.close();
   });
 });

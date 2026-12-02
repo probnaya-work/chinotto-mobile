@@ -548,6 +548,30 @@ export function ChinottoApp({ services }: { services: Services }) {
   /* --------------------------------------------------------------------- voice */
 
   useEffect(() => {
+    if (!services.voiceEngine.completedRecordings) return;
+    let active = true;
+    const recover = () => {
+      void voice.recoverCompleted().then(({ saved, finishedActive, failed }) => {
+        if (!active) return;
+        if (finishedActive && !voice.hasCaptureInFlight()) {
+          recordingTranscript.current = '';
+          readbackActivity.current.recording = false;
+          setRecording(null);
+        }
+        if (saved) transcripts?.wake();
+        if (failed) setVoiceIssue('Could not restore a recording. Try reopening Chinotto.');
+      }).catch(() => {
+        if (active) setVoiceIssue('Could not check for recordings to restore. Try reopening Chinotto.');
+      });
+    };
+    const first = setTimeout(() => {
+      if (!AppState.currentState || AppState.currentState === 'active') recover();
+    }, 1200);
+    const state = AppState.addEventListener('change', (next) => { if (next === 'active') recover(); });
+    return () => { active = false; clearTimeout(first); state.remove(); };
+  }, [services.voiceEngine, voice, transcripts]);
+
+  useEffect(() => {
     return services.voiceEngine.subscribe({
       onStateChange: (state) => {
         if (state !== 'listening') return;

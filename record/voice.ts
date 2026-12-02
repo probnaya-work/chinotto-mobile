@@ -32,7 +32,7 @@ import {
 } from './transcripts';
 import { availableDeviceBytes, storageLooksLow } from './storage';
 import type { Material } from './model/material';
-import type { RecordStore } from './store';
+import type { CompletedVoice, RecordStore } from './store';
 
 export type RetainedAudio = { path: string; durationMs: number };
 
@@ -47,6 +47,9 @@ export function finalAudioFailure(reason: string, nativeFailure?: string): strin
 export type VoiceEngine = {
   start(options: { audioFileName: string }): Promise<void>;
   stop(): void;
+  discard?: (relativePath: string) => void;
+  completedRecordings?: () => Promise<CompletedVoice[]>;
+  acknowledgeRecording?: (id: string) => Promise<void>;
   subscribe(handlers: {
     onStateChange?: (state: 'idle' | 'listening') => void;
     /** Normalized microphone input, 0...1. */
@@ -107,6 +110,7 @@ export function createVoiceCapture(deps: VoiceDeps) {
   let pendingPath: string | null = null;
   let cancelledId: string | null = null;
   let lowStorageWarned = false;
+  const settling = new Set<string>();
 
   /**
    * Opens a recording. The id and the path are decided here, before the microphone is
@@ -155,11 +159,58 @@ export function createVoiceCapture(deps: VoiceDeps) {
    */
   function cancel(): void {
     if (pendingId) cancelledId = pendingId;
-    deps.engine.stop();
+    if (pendingPath && deps.engine.discard) deps.engine.discard(pendingPath);
+    else deps.engine.stop();
   }
 
   function ownsFinal(audio: RetainedAudio | null): boolean {
     return pendingId !== null && (audio === null || audio.path === pendingPath);
+  }
+
+  function hasCaptureInFlight() {
+    return pendingId !== null || settling.size > 0;
+  }
+
+  function acknowledge(id: string) {
+    // The local commit already happened. A failed acknowledgement leaves a replayable receipt.
+    void deps.engine.acknowledgeRecording?.(id).catch(() => {});
+  }
+
+  let recovery: Promise<{ saved: boolean; finishedActive: boolean; failed: boolean }> | null = null;
+  function recoverCompleted() {
+    recovery ??= (async () => {
+      const result = { saved: false, finishedActive: false, failed: false };
+      for (const receipt of await deps.engine.completedRecordings?.() ?? []) {
+        if (!receipt || typeof receipt.id !== 'string' || !/^[a-z0-9-]+$/i.test(receipt.id) ||
+          receipt.path !== audioPathFor(receipt.id) || !Number.isInteger(receipt.durationMs) ||
+          receipt.durationMs <= 0 || typeof receipt.at !== 'number' || !Number.isFinite(new Date(receipt.at).getTime()) ||
+          typeof receipt.incomplete !== 'boolean' || settling.has(receipt.id)) continue;
+
+        // A receipt exists only after the recorder closed the audio. Claim it synchronously
+        // so a delayed final event cannot try to commit the same capture on another path.
+        const discarded = cancelledId === receipt.id;
+        if (pendingId === receipt.id) {
+          pendingId = null;
+          pendingPath = null;
+          cancelledId = null;
+          result.finishedActive = true;
+        }
+        try {
+          if (discarded) {
+            removeFile(receipt.path);
+          } else {
+            const state = await deps.store.recoverCompletedVoice(receipt, () => hasAudioBytes(receipt.path));
+            if (state === 'missing') { result.failed = true; continue; }
+            if (state === 'saved') result.saved = true;
+          }
+          acknowledge(receipt.id);
+        } catch {
+          result.failed = true;
+        }
+      }
+      return result;
+    })().finally(() => { recovery = null; });
+    return recovery;
   }
 
   /**
@@ -185,8 +236,19 @@ export function createVoiceCapture(deps: VoiceDeps) {
 
     if (!id) return { kind: 'ignored' };
 
+    settling.add(id);
+    try { return await settleCapture(id, path, cancelled, text, audio, audioFailure, recognition); }
+    finally { settling.delete(id); }
+  }
+
+  async function settleCapture(
+    id: string, path: string | null, cancelled: boolean, text: string,
+    audio: RetainedAudio | null, audioFailure: string | undefined, recognition: VoiceRecognition | null
+  ): Promise<VoiceOutcome> {
+
     if (cancelled) {
       if (path) removeFile(path);
+      acknowledge(id);
       return { kind: 'cancelled' };
     }
 
@@ -221,6 +283,7 @@ export function createVoiceCapture(deps: VoiceDeps) {
       at: now(),
       voice: { audioPath, durationMs, audioMissing, audioIncomplete, queueReadback: readbackQueued },
     });
+    acknowledge(id);
     if (readbackQueued) {
       return { kind: 'kept', material, audioIncomplete, readbackQueued };
     }
@@ -270,7 +333,7 @@ export function createVoiceCapture(deps: VoiceDeps) {
     return false;
   }
 
-  return { start, stop, cancel, ownsFinal, settle, verifyAudio };
+  return { start, stop, cancel, ownsFinal, hasCaptureInFlight, settle, verifyAudio, recoverCompleted };
 }
 
 export type VoiceCapture = ReturnType<typeof createVoiceCapture>;

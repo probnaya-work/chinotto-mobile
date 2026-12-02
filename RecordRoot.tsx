@@ -32,6 +32,10 @@ import { capabilitiesFor } from './record/platform';
 import type { VoiceEngine } from './record/voice';
 import {
   localRecognitionStatus,
+  acknowledgeVoiceRecording,
+  completedVoiceRecordings,
+  discardVoiceCapture,
+  voiceJournalSupported,
   requestVoiceCapturePermissions,
   startVoiceCapture,
   stopVoiceCapture,
@@ -191,6 +195,9 @@ async function deleteCloudAccount(): Promise<'deleted' | 'cancelled'> {
 const voiceEngine: VoiceEngine = {
   start: (options) => startVoiceCapture({ continuous: true, audioFileName: options.audioFileName }),
   stop: () => stopVoiceCapture(),
+  discard: discardVoiceCapture,
+  completedRecordings: voiceJournalSupported ? completedVoiceRecordings : undefined,
+  acknowledgeRecording: voiceJournalSupported ? acknowledgeVoiceRecording : undefined,
   subscribe: (handlers) => subscribeVoiceCapture(handlers),
   localStatus: () => localRecognitionStatus(),
   transcribeFile: (relativePath) => transcribeVoiceFile(relativePath),

@@ -48,6 +48,7 @@ final class VoiceCaptureModule: RCTEventEmitter {
   /// Path relative to the app's Documents directory. iOS rewrites the absolute container
   /// path on reinstall, so an absolute path recorded today can be wrong tomorrow.
   private var audioRelativePath: String?
+  private var currentRecordingPath: String?
   private var recordedFrames: AVAudioFramePosition = 0
   private var captureGeneration: UInt64 = 0
   private var receivedInput = false
@@ -182,15 +183,9 @@ final class VoiceCaptureModule: RCTEventEmitter {
       let localeIdentifier = options?["locale"] as? String
       let locale = localeIdentifier.map { Locale(identifier: $0) } ?? Locale.current
       self.resolveRecognizer(locale: locale, mayAsk: false) { speechRec, status in
-        self.workQueue.async {
-          self.startSession(
-            options: options,
-            recognizer: speechRec,
-            recognition: status,
-            resolve: resolve,
-            reject: reject
-          )
-        }
+        // The no-prompt check completes synchronously on this queue. A following Stop or
+        // Discard must land after this session starts.
+        self.startSession(options: options, recognizer: speechRec, recognition: status, resolve: resolve, reject: reject)
       }
     }
   }
@@ -237,6 +232,26 @@ final class VoiceCaptureModule: RCTEventEmitter {
   @objc func stop() {
     workQueue.async { [weak self] in
       self?.finalizeCapture(reason: "manual", errorToEmit: nil)
+    }
+  }
+
+  @objc(discard:)
+  func discard(_ relativePath: String) {
+    workQueue.async { [weak self] in
+      guard let self, self.currentRecordingPath == relativePath else { return }
+      if self.isListening {
+        self.finalizeCapture(reason: "discard", errorToEmit: nil)
+        return
+      }
+      // An interruption may have closed this capture just before Discard reached the queue.
+      // Remove only an outstanding receipt for the exact capture the person discarded.
+      if let receipt = self.completionURL(forPath: relativePath),
+         FileManager.default.fileExists(atPath: receipt.path) {
+        do {
+          try FileManager.default.removeItem(at: receipt)
+          if let file = self.retainedAudioURL(relativePath) { try FileManager.default.removeItem(at: file) }
+        } catch { /* The Record handler can retry cleanup. */ }
+      }
     }
   }
 
@@ -492,6 +507,7 @@ final class VoiceCaptureModule: RCTEventEmitter {
     recognitionRestartCount = 0
     audioFile = nil
     audioRelativePath = nil
+    currentRecordingPath = options?["audioFileName"] as? String
     recordedFrames = 0
     captureGeneration &+= 1
     let generation = captureGeneration
@@ -882,6 +898,14 @@ final class VoiceCaptureModule: RCTEventEmitter {
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
 
     let audio = closeAudioFile()
+    let discarded = reason == "discard"
+    if discarded {
+      if let path = currentRecordingPath, let file = retainedAudioURL(path) {
+        try? FileManager.default.removeItem(at: file)
+      }
+    } else if let audio {
+      writeCompletion(audio, incomplete: audioWriteFailure != nil || reason == "interruption" || reason == "background")
+    }
 
     let text = lastTranscript
     lastTranscript = ""
@@ -892,7 +916,7 @@ final class VoiceCaptureModule: RCTEventEmitter {
     silenceSeconds = 0
     recognitionRestartCount = 0
 
-    emitFinalIfNeeded(text: text, reason: reason, audio: audio)
+    emitFinalIfNeeded(text: discarded ? "" : text, reason: reason, audio: discarded ? nil : audio)
 
     DispatchQueue.main.async {
       if let errorToEmit {
@@ -942,6 +966,78 @@ final class VoiceCaptureModule: RCTEventEmitter {
     }
     DispatchQueue.main.async {
       self.sendEvent(withName: Self.finalEvent, body: payload)
+    }
+  }
+
+  // Only closed native files get receipts. JavaScript removes a receipt after the Record commit.
+  private var completionsDirectory: URL {
+    documentsDirectory.appendingPathComponent("chinotto/voice-completions", isDirectory: true)
+  }
+
+  private struct Completion: Codable {
+    let id: String
+    let path: String
+    let durationMs: Int
+    let at: Double
+    let incomplete: Bool
+  }
+
+  private func completionURL(forID id: String) -> URL? {
+    guard let uuid = UUID(uuidString: id) else { return nil }
+    return completionsDirectory.appendingPathComponent(uuid.uuidString.lowercased()).appendingPathExtension("json")
+  }
+
+  private func completionURL(forPath path: String) -> URL? {
+    completionURL(forID: URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent)
+  }
+
+  private func writeCompletion(_ audio: RetainedAudio, incomplete: Bool) {
+    let id = URL(fileURLWithPath: audio.relativePath).deletingPathExtension().lastPathComponent
+    guard let url = completionURL(forID: id) else { return }
+    let receipt = Completion(id: id, path: audio.relativePath, durationMs: audio.durationMs,
+      at: Date().timeIntervalSince1970 * 1000, incomplete: incomplete)
+    do {
+      try FileManager.default.createDirectory(at: completionsDirectory, withIntermediateDirectories: true)
+      try JSONEncoder().encode(receipt).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    } catch {
+      // The live final event still carries the file so the normal Record save can proceed.
+    }
+  }
+
+  @objc(completedRecordings:rejecter:)
+  func completedRecordings(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+    workQueue.async {
+      let folder = self.completionsDirectory
+      do {
+        let urls = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        let receipts = urls.compactMap { url -> [String: Any]? in
+          guard url.pathExtension == "json", let data = try? Data(contentsOf: url) else { return nil }
+          return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        }
+        DispatchQueue.main.async { resolve(receipts) }
+      } catch let error as NSError {
+        DispatchQueue.main.async {
+          if error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { resolve([]) }
+          else { reject("E_VOICE_JOURNAL", "Finished recordings could not be read.", error) }
+        }
+      }
+    }
+  }
+
+  @objc(acknowledgeRecording:resolver:rejecter:)
+  func acknowledgeRecording(_ id: String, resolver resolve: @escaping RCTPromiseResolveBlock,
+                            rejecter reject: @escaping RCTPromiseRejectBlock) {
+    workQueue.async {
+      guard let url = self.completionURL(forID: id) else {
+        DispatchQueue.main.async { reject("E_VOICE_JOURNAL", "Invalid recording ID.", nil) }
+        return
+      }
+      do {
+        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+        DispatchQueue.main.async { resolve(nil) }
+      } catch {
+        DispatchQueue.main.async { reject("E_VOICE_JOURNAL", "Recording could not be acknowledged.", error) }
+      }
     }
   }
 
