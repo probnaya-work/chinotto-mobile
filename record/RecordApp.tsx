@@ -21,6 +21,7 @@ import {
   Pressable,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type GestureResponderEvent,
   type TextInputInstance,
@@ -130,6 +131,7 @@ export type RecordAppProps = {
 
 export function RecordApp(props: RecordAppProps) {
   const { ink, SURFACE } = useRecordTheme();
+  const { fontScale } = useWindowDimensions();
   useRecordStatusBar(props.privacy?.busy ?? false);
 
   const [active, setActive] = useState(() => !AppState.currentState || AppState.currentState === 'active');
@@ -320,6 +322,7 @@ export function RecordApp(props: RecordAppProps) {
    * the first layout, so nothing moves at launch and nothing is covered afterwards.
    */
   const [edgeHeight, setEdgeHeight] = useState<number>(frame.bottom);
+  const [topStripHeight, setTopStripHeight] = useState<number>(frame.pullStripHeight);
 
   /** Shown until the pull has worked once. See `record/pullHint.ts`. */
   const [showPullHint, setShowPullHint] = useState(false);
@@ -648,38 +651,46 @@ export function RecordApp(props: RecordAppProps) {
         them on screen at once. So this says only the thing iOS cannot: where in the record
         you are standing, and how to come back.
       */}
-      {record.anchor && !record.quietReading ? (
+      {!record.focus ? (
         <View
+          testID="record-top-strip"
+          onLayout={(event) => {
+            const height = Math.ceil(event.nativeEvent.layout.height);
+            if (Number.isFinite(height) && height > 0) setTopStripHeight(height);
+          }}
           style={{
             position: 'absolute',
-            left: 24,
-            right: 24,
+            left: 0,
+            right: 0,
             top: frame.statusBarHeight,
-            alignItems: 'flex-end',
+            flexDirection: fontScale >= 1.3 ? 'column' : 'row',
+            minHeight: frame.pullStripHeight,
             zIndex: 3,
           }}
           pointerEvents="box-none"
         >
-          <Text
-            onPress={record.clearAnchor}
-            accessibilityRole="button"
-            style={type({ size: 12, width: 90, color: ink.meta })}
-          >
-            {`▲ today · you are in ${record.anchorLabelFor(record.anchor)}`}
-          </Text>
+          <PullStrip
+            onOpen={() => {
+              setShowPullHint(false);
+              void rememberFoundSettings();
+              props.onOpenSettings();
+            }}
+            hint={showPullHint}
+            reducedMotion={reducedMotion}
+          />
+          {record.anchor && !record.quietReading ? (
+            <View style={{ flexGrow: 1, flexShrink: 1, paddingHorizontal: frame.side, paddingVertical: 7 }}>
+              <Text
+                onPress={record.clearAnchor}
+                accessibilityRole="button"
+                style={[type({ size: 12, width: 90, color: ink.meta }), { textAlign: 'right' }]}
+              >
+                {`▲ today · you are in ${record.anchorLabelFor(record.anchor)}`}
+              </Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
-
-      {/* pull down for the instrument's own register */}
-      {!record.focus ? <PullStrip
-        onOpen={() => {
-          setShowPullHint(false);
-          void rememberFoundSettings();
-          props.onOpenSettings();
-        }}
-        hint={showPullHint}
-        reducedMotion={reducedMotion}
-      /> : null}
 
       {props.privacy && !record.ready ? (
         <Animated.View style={{ flex: 1, justifyContent: 'center', paddingBottom: keyboardInset }}>
@@ -690,6 +701,7 @@ export function RecordApp(props: RecordAppProps) {
         keyboardInset={keyboardInset}
         voice={capabilities.voice}
         edgeHeight={edgeHeight}
+        topInset={frame.statusBarHeight + topStripHeight}
         rows={record.rows}
         now={record.now}
         highlight={record.highlight}
@@ -995,12 +1007,10 @@ function PullStrip({
   return (
     <View
       style={{
-        position: 'absolute',
-        left: 0,
-        width: hint ? 200 : 64,
-        top: frame.statusBarHeight,
-        height: frame.pullStripHeight,
-        zIndex: 3,
+        ...(hint || stage !== 'idle' ? { flexGrow: 1, flexShrink: 1 } : { width: 64 }),
+        minHeight: frame.pullStripHeight,
+        paddingHorizontal: frame.side,
+        paddingVertical: 7,
       }}
       testID="pull-strip"
       accessible
@@ -1031,10 +1041,6 @@ function PullStrip({
     >
       <Animated.View
         style={{
-          position: 'absolute',
-          left: 24,
-          top: 0,
-          height: frame.pullStripHeight,
           flexDirection: 'row',
           alignItems: 'center',
           gap: 11,
@@ -1045,7 +1051,7 @@ function PullStrip({
         <Mark size={stage === 'idle' ? 20 : 24} color={stage === 'idle' ? LIVE : agency.ink} />
         {stage !== 'idle' || hint ? (
           <Text
-            style={type({ size: 14, width: 90, color: ink.meta })}
+            style={[type({ size: 14, width: 90, color: ink.meta }), { flexShrink: 1 }]}
           >
             {stage === 'ready' ? 'release for settings' : 'tap or pull for settings'}
           </Text>

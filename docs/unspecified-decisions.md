@@ -248,6 +248,11 @@ inventing an order.
 | 8.19 | ~~A thought could be cut off mid-line at the bottom of the record~~ — **fixed.** The record reserved `frame.bottom` for the edge, a constant, and the edge is not one height: it grows with every notice stacked over the capture row and again with every line the field gains. It is opaque and in front, so anything taller than the constant simply covered the newest material — which is what the first device report showed, a moment cut through its second line with the undo notice sitting under the cut. The edge now reports its own height and the record stops there, never above the design's figure. |
 | 8.20 | ~~Settings could not be found~~ — **fixed, and it needed a frame correction to fit.** Pulling down from the top edge is decision 10 of the handoff and is not revised; what was missing is that the strip drew nothing at all until it was already being pulled, so sync, the account and the devices were unreachable unless somebody told you the gesture existed. The mark now rests there as the handle and the words stay beside it until the pull has worked once. Drawing anything there exposed a second thing: `frame.top` was 64, which is above the bottom of the grab strip (54 + 34), so the record ran under both the new affordance and the standing bar. It is now the sum it was always described as. |
 
+The top strip follows the same measurement rule as the capture edge: 34 points is its
+minimum, not a cap on scaled text. Settings copy wraps within the screen, and the Record
+viewport begins below the strip's measured height. At larger Dynamic Type sizes the
+standing label sits below Settings so both remain readable and independently reachable.
+
 ---
 
 ## 9. Where mobile deliberately differs from desktop

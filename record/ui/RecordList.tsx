@@ -85,6 +85,8 @@ export type RecordListProps = {
    * the cut. Measuring it is the whole fix; nothing here scrolls or jumps.
    */
   edgeHeight?: number;
+  /** Clear the measured settings hint when Dynamic Type makes it wrap. */
+  topInset?: number;
 };
 
 export type ScrollFocus = {
@@ -338,7 +340,8 @@ export function RecordList(props: RecordListProps) {
         // Inside the padding it has somewhere to bleed into.
         left: 0,
         right: 0,
-        top: frame.top,
+        top: Math.max(frame.top, props.topInset ?? frame.top),
+        overflow: 'hidden',
         bottom: Animated.add(
           props.keyboardInset,
           new Animated.Value(Math.max(frame.bottom, props.edgeHeight ?? frame.bottom))

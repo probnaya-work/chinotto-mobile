@@ -12,6 +12,7 @@
 
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { openTestDb } from '../__testsupport__/nodeSqliteDb';
@@ -120,6 +121,26 @@ describe('finding settings', () => {
     // The record used to start at 64, which is above the bottom of the grab strip, so
     // whatever the strip drew landed on top of the oldest visible material.
     expect(frame.top).toBeGreaterThanOrEqual(frame.statusBarHeight + frame.pullStripHeight);
+  });
+
+  it('keeps scrolling material below the hint as its measured height grows and shrinks', async () => {
+    const h = await mount();
+    await screen.findByText('tap or pull for settings');
+    const strip = screen.getByTestId('record-top-strip');
+    const viewportTop = () => StyleSheet.flatten(screen.getByTestId('record-viewport').props.style).top;
+    const measure = (height: number) => fireEvent(strip, 'layout', {
+      nativeEvent: { layout: { x: 0, y: frame.statusBarHeight, width: 320, height } },
+    });
+
+    // Native text layout wraps at accessibility sizes and on narrower screens. The
+    // viewport must follow its real height, including when that preference changes live.
+    measure(128.4);
+    expect(viewportTop()).toBe(frame.statusBarHeight + 129);
+    measure(frame.pullStripHeight);
+    expect(viewportTop()).toBe(frame.top);
+    measure(Number.NaN);
+    expect(viewportTop()).toBe(frame.top);
+    h.db.close();
   });
 
   it('opens the same Settings surface through standard accessibility activation', async () => {
