@@ -95,7 +95,8 @@ export type FocusProps = {
   onSubmitContinue: () => void;
 
   reminder?: { label: string; onOpen: () => void; notice: string | null };
-  reminderEditorOpen: boolean;
+  actionSheetOpen: boolean;
+  onAskWithAi?: () => void;
   fromReminder?: boolean;
   positionAtMoment?: boolean;
   returnContext?: RecordReturn | null;
@@ -198,10 +199,11 @@ export function Focus(props: FocusProps) {
   }
 
   const actions: ThoughtAction[] = [];
-  if (useMenu && !quietReading && !props.continuing && !props.editingId && !props.reminderEditorOpen) {
+  if (useMenu && !quietReading && !props.continuing && !props.editingId && !props.actionSheetOpen) {
     if (props.reminder) actions.push({ id: 'reminder', label: props.reminder.label, onPress: props.reminder.onOpen });
     if (canReadQuietly) actions.push({ id: 'quiet', label: 'quiet reading', onPress: readQuietly });
     if (canCompare) actions.push({ id: 'connection', label: 'look for a connection', onPress: lookForConnection });
+    if (props.onAskWithAi) actions.push({ id: 'ai', label: 'ask with AI', onPress: props.onAskWithAi });
   }
 
   const menu = actions.length ? <ThoughtActionsMenu actions={actions} /> : null;
@@ -240,6 +242,8 @@ export function Focus(props: FocusProps) {
   return (
     <Animated.View
       accessibilityViewIsModal={quietReading}
+      accessibilityElementsHidden={props.actionSheetOpen}
+      importantForAccessibility={props.actionSheetOpen ? 'no-hide-descendants' : 'auto'}
       style={{
         position: 'absolute',
         top: 0,
@@ -678,7 +682,7 @@ function Moment({
           {returnContext ? <ReturnContext value={returnContext} now={props.now} /> : null}
 
           {isFocus && !quietReading && !props.continuing &&
-            (props.reminder?.notice || (showInlineActions && (props.reminder || onQuiet))) ? (
+            (props.reminder?.notice || (showInlineActions && (props.reminder || onQuiet || props.onAskWithAi))) ? (
             <View>
               {showInlineActions ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, alignItems: 'flex-start' }}>
@@ -694,6 +698,12 @@ function Moment({
                     <Pressable accessibilityRole="button" onPress={onQuiet}
                       style={({ pressed }) => ({ minHeight: 48, minWidth: 48, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
                       <Text style={type({ size: 14, width: 94, color: ink.far })}>quiet reading</Text>
+                    </Pressable>
+                  ) : null}
+                  {props.onAskWithAi ? (
+                    <Pressable accessibilityRole="button" onPress={props.onAskWithAi}
+                      style={{ minHeight: 48, minWidth: 48, justifyContent: 'center' }}>
+                      <Text style={type({ size: 14, width: 94, color: ink.far })}>ask with AI</Text>
                     </Pressable>
                   ) : null}
                 </View>

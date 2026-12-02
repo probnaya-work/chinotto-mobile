@@ -31,7 +31,7 @@ import { motion } from './ui/tokens';
 import { thoughtLanded } from './feedback';
 import { NO_PLAYBACK, type AudioPlaybackPort } from './playback';
 import type { RecordBridge } from './bridge';
-import { HoldLimitReached, MAX_HELD, RECORD_CAP, type RecordStore } from './store';
+import { HoldLimitReached, MAX_HELD, RECORD_CAP, type CaptureInput, type RecordStore } from './store';
 
 /** How long after launch the Return is allowed to arrive. Capture comes first. */
 const RETURN_DELAY_MS = 1600;
@@ -559,14 +559,29 @@ export function useRecord(
 
   /* ------------------------------------------------------------------- continue */
 
+  const writeContinuation = useCallback(async (parentId: string, input: CaptureInput) => {
+    if (savingContinue.current) return null;
+    savingContinue.current = true;
+    try { return await store.continueFrom(parentId, input); }
+    finally { savingContinue.current = false; }
+  }, [store]);
+
+  const showContinuation = useCallback((parentId: string, created: Material) => {
+    thoughtLanded();
+    // The write already committed. Keep the saved moment reachable even if a refresh fails.
+    setMaterial((rows) => mergeContinuation(rows, created, parentId));
+    setFocusTarget((target) => target?.id === parentId
+      ? { id: created.id, quietReading: target.quietReading } : target);
+    if (!subscribeToFragments) void bridge.mirrorFragment(created.id);
+  }, [bridge, subscribeToFragments]);
+
   const submitContinue = useCallback(async () => {
     const text = continueNow.current.trim();
     if (!text || !focusId || savingContinue.current) return;
-    savingContinue.current = true;
     const revision = continueRevision.current;
     setContinueError(false);
     try {
-      const created = await store.continueFrom(focusId, { body: text, origin: 'mobile' });
+      const created = await writeContinuation(focusId, { body: text, origin: 'mobile' });
       if (!created) {
         setContinueError(true);
         return;
@@ -575,18 +590,23 @@ export function useRecord(
         setContinueText('');
         setContinuing(false);
       }
-      thoughtLanded();
-      // The write already committed. Keep the saved moment reachable even if a refresh fails.
-      setMaterial((rows) => mergeContinuation(rows, created, focusId));
-      setFocusTarget((target) => target?.id === focusId
-        ? { id: created.id, quietReading: target.quietReading } : target);
-      if (!subscribeToFragments) void bridge.mirrorFragment(created.id);
+      showContinuation(focusId, created);
     } catch {
       setContinueError(true);
-    } finally {
-      savingContinue.current = false;
     }
-  }, [focusId, store, bridge, setContinueText, subscribeToFragments]);
+  }, [focusId, setContinueText, showContinuation, writeContinuation]);
+
+  const saveAiReply = useCallback(async (parentId: string, replyId: string, text: string, sourceUrl: string | null) => {
+    const body = text.trim();
+    if (!body || parentId !== focusId || !readNow.current) return false;
+    const created = await writeContinuation(parentId, {
+      id: replyId, body, method: 'shared', origin: 'ai-reply',
+      encounter: sourceUrl ? { urlRaw: sourceUrl } : null,
+    });
+    if (!created) return false;
+    showContinuation(parentId, created);
+    return true;
+  }, [focusId, showContinuation, writeContinuation]);
 
   /* --------------------------------------------------------------------- traces */
 
@@ -759,6 +779,7 @@ export function useRecord(
     setContinueText,
     startContinue: () => { setContinueError(false); setContinuing(true); },
     submitContinue,
+    saveAiReply,
     stopContinue: () => setContinuing(false),
 
     justSavedId: justSaved?.id ?? null,

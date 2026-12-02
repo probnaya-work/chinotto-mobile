@@ -153,6 +153,21 @@ describe('correction', () => {
 });
 
 describe('Continue and the Line', () => {
+  it('replays a saved AI reply by ID after a lost acknowledgement', async () => {
+    const { db, store } = await fresh();
+    try {
+      const original = await store.capture({ body: 'original' });
+      const input = {
+        id: 'ai-reply-draft', body: 'response', method: 'shared' as const, origin: 'ai-reply' as const,
+        encounter: { urlRaw: 'https://example.com/conversation#reply' },
+      };
+      const first = await store.continueFrom(original.id, input);
+      await expect(store.continueFrom(original.id, input)).resolves.toEqual(first);
+      await expect(store.continueFrom(original.id, { ...input, body: 'revised response' })).rejects.toThrow();
+      expect((await store.loadRecord()).filter((thought) => thought.origin === 'ai-reply')).toEqual([first]);
+    } finally { db.close(); }
+  });
+
   it('rolls back the new moment when the Line update fails', async () => {
     const { db, store } = await fresh();
     try {

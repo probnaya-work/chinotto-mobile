@@ -776,3 +776,22 @@ Continue keeps the draft in the reader until the new moment and its Line
 commit together. If the write fails, the draft stays editable for another
 attempt. The new moment has its own date and the Line keeps the shared
 quotation, its note and source on the original.
+
+## Asking with AI
+
+The reader offers **ask with AI** for the focused thought. The question and
+the preview form one plain-text prompt. The selected quotation and its note
+have separate labels. Each context field is limited to 8,000 UTF-16 units with
+a visible truncation marker. A saved source link is opt-in when there is
+wording and starts included for a link-only thought. Share opens the system
+text share sheet. Copy uses the current device's clipboard on iPhone.
+[React Native Share](https://reactnative.dev/docs/share)
+
+In the same reader, **save a reply** accepts pasted text and an optional
+conversation URL. **Save as continuation** writes a new dated AI reply and
+its link to the original in one local transaction. The original keeps its
+wording and source. Saving failures keep the reply in the field for retry.
+One draft ID stays with the reply if the Record relocks during a save.
+The composer draft lives in memory and follows Record protection. The
+destination app is chosen by the user, and replies are added by explicit paste.
+The AI label and reply source URL are local Record metadata.

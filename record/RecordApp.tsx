@@ -13,6 +13,7 @@
 
 import { useRecordStatusBar, useRecordTheme } from './ui/appearance';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { randomUUID } from 'expo-crypto';
 import {
   Animated,
   AppState,
@@ -58,6 +59,8 @@ import type { Reminders, ThoughtReminder } from './reminders';
 import type { ReturnAlerts } from './returnAlerts';
 import { reminderDate, reminderTime } from './reminderTime';
 import { ReminderSheet, reminderDraft, type ReminderDraft } from './ui/ReminderSheet';
+import { AiHandoffSheet } from './ui/AiHandoffSheet';
+import { aiHandoffDraft, canAskWithAi, type AiHandoffDraft } from './aiHandoff';
 
 export type ReminderOpenRequest = { id: string; source: 'notification' | 'scheduled' | 'return-alert' | 'widget' };
 
@@ -146,6 +149,7 @@ export function RecordApp(props: RecordAppProps) {
 
   const { reminders, returnAlerts, reminderRequest, onReminderHandled } = props;
   const [editor, setEditor] = useState<ReminderDraft | null>(null);
+  const [aiDraft, setAiDraft] = useState<AiHandoffDraft | null>(null);
   const [editingFromScheduled, setEditingFromScheduled] = useState(false);
   const [scheduledReminder, setScheduledReminder] = useState<ThoughtReminder | null>(null);
   const [reminderNotice, setReminderNotice] = useState<{ text: string; fragmentId: string | null } | null>(null);
@@ -153,7 +157,8 @@ export function RecordApp(props: RecordAppProps) {
   const focusedId = record.focus?.id;
   const locked = props.privacy?.locked ?? false;
   const { openExisting, clearReturn } = record;
-  const isAuthoring = Boolean(record.editingId || record.continuing || props.voice.state);
+  const aiOpen = !!aiDraft && aiDraft.fragmentId === focusedId;
+  const isAuthoring = Boolean(record.editingId || record.continuing || props.voice.state || aiOpen);
   const editorOpen = Boolean(editor && editor.fragmentId === focusedId);
   const quietPosition = useRef<QuietScrollPosition>({ normal: 0, quiet: 0, restore: null });
 
@@ -254,9 +259,15 @@ export function RecordApp(props: RecordAppProps) {
     props.onReturnToScheduled?.();
   };
 
+  const closeAiHandoff = (replyId: string) => {
+    dismissKeyboard();
+    setAiDraft((current) => current?.replyId === replyId ? null : current);
+  };
+
   if (props.backRef) {
     props.backRef.current = () => {
       if (locked) return false;
+      if (aiDraft && aiOpen) { closeAiHandoff(aiDraft.replyId); return true; }
       if (editorOpen) { closeReminder(); return true; }
       const step = recordBackStep({
         yearsOpen: record.yearsOpen,
@@ -339,6 +350,7 @@ export function RecordApp(props: RecordAppProps) {
     record.setFocusId(null);
     record.setSelectedId(null);
     record.setYearsOpen(false);
+    setAiDraft(null);
     // Reset navigation once per explicit capture request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.captureRequest]);
@@ -674,7 +686,7 @@ export function RecordApp(props: RecordAppProps) {
           <RecordOpening reducedMotion={reducedMotion} />
         </Animated.View>
       ) : <RecordList
-        accessibilityHidden={record.quietReading}
+        accessibilityHidden={record.quietReading || aiOpen}
         keyboardInset={keyboardInset}
         voice={capabilities.voice}
         edgeHeight={edgeHeight}
@@ -789,7 +801,7 @@ export function RecordApp(props: RecordAppProps) {
       />}
 
       <Edge
-        accessibilityHidden={record.quietReading}
+        accessibilityHidden={record.quietReading || aiOpen}
         input={record.input}
         onChangeInput={(value) => {
           props.onCaptureInputActivity?.();
@@ -848,7 +860,10 @@ export function RecordApp(props: RecordAppProps) {
           quietPosition={quietPosition}
           onEnterQuietReading={enterQuietReading}
           onExitQuietReading={exitQuietReading}
-          reminderEditorOpen={editorOpen}
+          actionSheetOpen={editorOpen || aiOpen}
+          onAskWithAi={!editorOpen && !aiOpen && !record.editingId && canAskWithAi(record.focus) ? () => {
+            if (record.focus) setAiDraft(aiHandoffDraft(record.focus, randomUUID()));
+          } : undefined}
           reminder={reminders ? {
             label: scheduledReminder?.fragmentId === record.focus.id
               ? `reminder · ${reminderDate(scheduledReminder.at)} · ${reminderTime(scheduledReminder.at)}` : 'remind me',
@@ -866,7 +881,7 @@ export function RecordApp(props: RecordAppProps) {
           onPlay={(m) => void record.togglePlay(m)}
           traces={record.focusTraces}
           onOpenTrace={(m) => record.setFocusId(m.id)}
-          connections={record.ready && !editorOpen ? {
+          connections={record.ready && !editorOpen && !aiOpen ? {
             material: record.material,
             rejections: props.store.connectionRejections,
             dismiss: (source, related) => props.store.judgeTrace(source, related, 'connection', 'rejected'),
@@ -899,6 +914,19 @@ export function RecordApp(props: RecordAppProps) {
             closeReminder();
           }}
           openSettings={props.voice.openSystemSettings}
+        />
+      ) : null}
+
+      {aiDraft && aiOpen && record.focus ? (
+        <AiHandoffSheet
+          key={aiDraft.replyId}
+          thought={record.focus}
+          draft={aiDraft}
+          edit={(changes) => setAiDraft((current) => current?.replyId === aiDraft.replyId
+            ? { ...current, ...changes } : current)}
+          close={() => closeAiHandoff(aiDraft.replyId)}
+          saveReply={(body, url) => record.saveAiReply(aiDraft.fragmentId, aiDraft.replyId, body, url)}
+          keyboardInset={keyboardInset}
         />
       ) : null}
 

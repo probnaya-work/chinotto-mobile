@@ -15,7 +15,7 @@
  */
 
 export type CaptureMethod = 'typed' | 'voice' | 'url' | 'shared' | 'imported';
-export type CaptureOrigin = 'mobile' | 'widget' | 'share' | 'desktop' | 'legacy' | (string & {});
+export type CaptureOrigin = 'mobile' | 'widget' | 'share' | 'desktop' | 'legacy' | 'ai-reply' | (string & {});
 export type DerivedState = 'pending' | 'ok' | 'failed';
 
 export type Material = {
@@ -117,6 +117,7 @@ export const hay = (m: Material): string =>
 export const sourceOf = (m: Material): string => {
   if (m.origin === 'watch' && isVoice(m)) return 'watch';
   if (isVoice(m)) return 'voice';
+  if (m.origin === 'ai-reply') return 'AI reply';
   if (m.origin === 'widget') return 'widget';
   if (m.origin === 'share' || m.method === 'shared') return 'shared';
   if (m.method === 'imported') return m.origin === 'desktop' ? 'the mac' : 'carried over';

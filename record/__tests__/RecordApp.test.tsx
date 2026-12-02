@@ -8,8 +8,9 @@
  */
 
 import React from 'react';
-import { AppState, Appearance, Dimensions, Platform, ScrollView, StatusBar, StyleSheet } from 'react-native';
+import { AppState, Appearance, Dimensions, Platform, ScrollView, Share, StatusBar, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { setStringAsync } from 'expo-clipboard';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { openTestDb } from '../__testsupport__/nodeSqliteDb';
@@ -29,6 +30,7 @@ import { scoreMeaning } from '../nativeConnections';
 import { createShareIntake } from '../shareIntake';
 
 jest.mock('../nativeConnections', () => ({ scoreMeaning: jest.fn(async () => null) }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 
 const T0 = new Date('2026-09-19T17:10:00.000Z').getTime();
 
@@ -1032,6 +1034,102 @@ describe('the record surface', () => {
     } finally { view.unmount(); AppState.currentState = previousState; version.mockRestore(); h.db.close(); }
   });
 
+  it('only shares the selected context and saves an AI reply as a dated, linked continuation', async () => {
+    const h = harness();
+    await migrate(h.db);
+    await h.store.capture({ body: 'private material outside this handoff', at: T0 - 20 * MS_DAY });
+    const source = 'https://example.com/conversation#original';
+    const original = await h.store.capture({
+      body: 'note for review', method: 'shared', origin: 'share', at: T0 - MS_DAY,
+      encounter: { urlRaw: source, selectedText: 'Leave room for the first thought.' },
+    });
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.dismissedAction, activityType: undefined });
+    jest.mocked(setStringAsync).mockClear();
+    const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue('18.0');
+    const view = await mount(h);
+    try {
+      await act(async () => { fireEvent.press(screen.getByText(original.body)); });
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'ask with AI' })); });
+      expect(share).not.toHaveBeenCalled();
+      expect(setStringAsync).not.toHaveBeenCalled();
+      const question = 'How would this work on a small screen?';
+      await act(async () => { fireEvent.changeText(screen.getByLabelText('question for AI'), question); });
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'share prompt' })); });
+      expect(share).toHaveBeenCalledWith({ message:
+        `My question:\n${question}\n\nContext for reference:\nSaved quotation:\nLeave room for the first thought.\n\nMy note:\n${original.body}`,
+      });
+      expect(await h.store.loadRecord()).toHaveLength(2);
+      expect(screen.getByDisplayValue(question)).toBeTruthy();
+
+      await act(async () => { fireEvent.press(screen.getByRole('checkbox', { name: 'include source link' })); });
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'copy prompt' })); });
+      expect(setStringAsync).toHaveBeenCalledWith(expect.stringContaining(`Source link:\n${source}`), { ios: { localOnly: true } });
+      expect(screen.getByText('prompt copied. paste it into your AI app.')).toBeTruthy();
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'save a reply' })); });
+      const reply = 'Keep the capture edge visible. Put secondary tools in the reader.';
+      const replyUrl = 'https://chat.example.com/c/42?ref=share#answer-2';
+      await act(async () => {
+        fireEvent.changeText(screen.getByLabelText('AI reply'), reply);
+        fireEvent.changeText(screen.getByLabelText('reply source link'), 'javascript:alert(1)');
+      });
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'save as continuation' })); });
+      expect(screen.getByRole('alert')).toHaveTextContent('enter a full http or https source link.');
+      expect(await h.store.loadRecord()).toHaveLength(2);
+      await act(async () => { fireEvent.changeText(screen.getByLabelText('reply source link'), replyUrl); });
+      await h.db.execAsync("CREATE TEMP TRIGGER fail_ai_link BEFORE INSERT ON continuations BEGIN SELECT RAISE(ABORT, 'write failed'); END;");
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'save as continuation' })); });
+      expect(screen.getByDisplayValue(reply)).toBeTruthy();
+      expect(screen.getByRole('alert')).toHaveTextContent('could not save the reply. your words are still here.');
+      expect(await h.store.loadRecord()).toHaveLength(2);
+
+      await h.db.execAsync('DROP TRIGGER fail_ai_link');
+      await act(async () => {
+        const save = screen.getByRole('button', { name: 'save as continuation' });
+        fireEvent.press(save);
+        fireEvent.press(save);
+      });
+      const replies = (await h.store.loadRecord()).filter((thought) => thought.origin === 'ai-reply');
+      expect(replies).toHaveLength(1);
+      const [saved] = replies;
+      expect(saved).toMatchObject({ body: reply, method: 'shared', at: T0, url: replyUrl, lineId: original.id });
+      expect(await h.db.getFirstAsync('SELECT continues_id FROM continuations WHERE fragment_id = ?', saved.id))
+        .toEqual({ continues_id: original.id });
+      expect(await h.store.getFragment(original.id)).toMatchObject({ body: original.body, url: source });
+      expect(screen.getByText(/today.*AI reply/)).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'open source · chat.example.com' })).toBeTruthy();
+    } finally { view.unmount(); share.mockRestore(); version.mockRestore(); h.db.close(); }
+  });
+
+  it('conceals the AI composer during relock and restores its draft after unlock', async () => {
+    const h = harness();
+    await migrate(h.db);
+    const moment = await h.store.capture({ body: 'a private original', at: T0 - MS_DAY });
+    let allowed = true;
+    const store = protectRecordStore(h.store, () => allowed);
+    const privacy = { locked: false, busy: false, error: null, onUnlock: jest.fn() };
+    const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue('18.0');
+    const view = await mount(h, { store, privacy });
+    try {
+      await act(async () => { fireEvent.press(screen.getByText(moment.body)); });
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'ask with AI' })); });
+      const question = 'what can I do with this next?';
+      await act(async () => { fireEvent.changeText(screen.getByLabelText('question for AI'), question); });
+      allowed = false;
+      await act(async () => {
+        view.rerender(<RecordApp {...defaults} store={store} bridge={h.bridge} privacy={{ ...privacy, locked: true }} />);
+      });
+      expect(screen.queryByDisplayValue(question)).toBeNull();
+      expect(screen.queryByText(moment.body)).toBeNull();
+
+      allowed = true;
+      await act(async () => {
+        view.rerender(<RecordApp {...defaults} store={store} bridge={h.bridge} privacy={privacy} />);
+      });
+      await waitFor(() => expect(screen.getByDisplayValue(question)).toBeTruthy());
+      expect(await h.store.loadRecord()).toHaveLength(1);
+    } finally { view.unmount(); version.mockRestore(); h.db.close(); }
+  });
+
   it('leaves an unrelated search empty instead of presenting arbitrary private material', async () => {
     const h = harness();
     await migrate(h.db);
@@ -1602,11 +1700,12 @@ describe('thought actions menu', () => {
     expect(screen.queryByRole('button', { name: 'thought actions' })).toBeNull();
     await act(async () => { fireEvent.press(screen.getByText(thought.body)); });
     await act(async () => { fireEvent.press(screen.getByText(thought.body)); });
-    for (const name of ['remind me', 'quiet reading', 'look for a connection']) {
+    for (const name of ['remind me', 'quiet reading', 'look for a connection', 'ask with AI']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
 
     fireEvent.press(menu());
+    expect(screen.getByRole('button', { name: 'ask with AI' })).toBeTruthy();
     await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'remind me' })); });
     expect(screen.queryByRole('button', { name: 'thought actions' })).toBeNull();
     await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'set reminder' })); });

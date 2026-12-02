@@ -415,6 +415,20 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
     input: CaptureInput,
     origin: 'explicit' | 'accepted_suggestion' = 'explicit'
   ): Promise<Material | null> {
+    if (input.id && input.origin === 'ai-reply') {
+      // The write may have landed just before Record relocked. Recognize this draft on retry.
+      const saved = await db.getFirstAsync(
+        `SELECT f.id FROM fragments f JOIN continuations c ON c.fragment_id = f.id
+          WHERE f.id = ? AND c.continues_id = ? AND f.capture_origin = 'ai-reply' AND f.removed_at IS NULL`,
+        input.id, continuesId
+      );
+      if (saved) {
+        const reply = await getFragment(input.id);
+        const url = input.encounter?.urlRaw ?? soleUrlIn(input.body);
+        if (reply?.body === input.body && reply.url === url) return reply;
+        throw new Error('This AI reply ID already belongs to a different draft.');
+      }
+    }
     const target = await db.getFirstAsync<{ id: string }>(
       'SELECT id FROM fragments WHERE id = ? AND removed_at IS NULL',
       continuesId

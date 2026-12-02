@@ -1,5 +1,5 @@
 export type ThoughtAction = {
-  id: 'reminder' | 'quiet' | 'connection';
+  id: 'reminder' | 'quiet' | 'connection' | 'ai';
   label: string;
   onPress: () => void;
 };
