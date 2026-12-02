@@ -26,6 +26,7 @@ import { fullDate, MS_DAY } from '../model/time';
 import { postponeReminder, reminderPresets, reminderTime } from '../reminderTime';
 import { testReminderNotifications } from '../__testsupport__/reminderNotifications';
 import { scoreMeaning } from '../nativeConnections';
+import { createShareIntake } from '../shareIntake';
 
 jest.mock('../nativeConnections', () => ({ scoreMeaning: jest.fn(async () => null) }));
 
@@ -948,6 +949,87 @@ describe('the record surface', () => {
     await waitFor(() => expect(screen.queryByText('not this')).toBeNull());
     expect(screen.getByText('nothing with those words.')).toBeTruthy();
     h.db.close();
+  });
+
+  it('finds the original shared quotation and keeps a failed continuation available to retry', async () => {
+    const h = harness();
+    await migrate(h.db);
+    const quote = {
+      id: 'quiet-quote',
+      capturedAtMs: T0 - 8 * MS_DAY,
+      texts: ['A quieter interface helps a person keep their train of thought.'],
+      url: 'https://example.com/conversation#answer-2',
+      note: 'for the next review',
+    };
+    await createShareIntake({ pending: async () => [quote], complete: async () => {} }, h.store).run();
+    const view = await mount(h);
+    try {
+      await act(async () => { fireEvent.changeText(screen.getByLabelText('capture'), '/quiet interface'); });
+      await act(async () => { fireEvent.press(screen.getByText(quote.texts[0])); });
+      expect(screen.getByText(`“${quote.texts[0]}”`)).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'open source · example.com' })).toBeTruthy();
+      expect(screen.getByText(`a fragment · ${fullDate(quote.capturedAtMs)}`)).toBeTruthy();
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'continue' })); });
+      const field = screen.getByLabelText('a new moment, dated now');
+      const draft = 'keep capture on one surface';
+      await h.db.execAsync("CREATE TEMP TRIGGER fail_link BEFORE INSERT ON continuations BEGIN SELECT RAISE(ABORT, 'write failed'); END;");
+      await act(async () => { fireEvent.changeText(field, draft); fireEvent(field, 'submitEditing'); });
+      expect(screen.getByDisplayValue(draft)).toBeTruthy();
+      expect(screen.getByRole('alert')).toHaveTextContent('could not save the continuation. your words are still here.');
+      expect((await h.store.loadRecord()).map((thought) => thought.id)).toEqual([quote.id]);
+
+      await h.db.execAsync('DROP TRIGGER fail_link');
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'leave it' })); });
+      const [continued, original] = await h.store.loadRecord();
+      expect(continued).toMatchObject({ body: draft, at: T0, lineId: original.id });
+      expect(original).toMatchObject({ selectedText: quote.texts[0], url: quote.url, body: quote.note });
+      expect(await h.db.getFirstAsync('SELECT continues_id FROM continuations WHERE fragment_id = ?', continued.id))
+        .toEqual({ continues_id: quote.id });
+      expect(screen.getByText(`“${quote.texts[0]}”`)).toBeTruthy();
+    } finally { view.unmount(); h.db.close(); }
+  });
+
+  it('compares shared originals by meaning only on request and shows the dated source', async () => {
+    const h = harness();
+    await migrate(h.db);
+    const quote = 'Пусть экран оставляет паузы и не требует лишних действий.';
+    const at = T0 - 900 * MS_DAY;
+    await h.store.capture({
+      body: 'на ревью',
+      method: 'shared',
+      origin: 'share',
+      at,
+      encounter: { urlRaw: 'https://example.com/discussion', selectedText: quote },
+    });
+    await h.store.capture({ body: 'частная запись о другом проекте' });
+    let finish!: (value: { scores: number[] }) => void;
+    const pending = new Promise<{ scores: number[] }>((resolve) => { finish = resolve; });
+    const score = jest.mocked(scoreMeaning).mockClear()
+      .mockResolvedValueOnce({ preparing: true })
+      .mockReturnValueOnce(pending)
+      .mockResolvedValueOnce({ scores: [0.96] });
+    const previousState = AppState.currentState;
+    AppState.currentState = 'active';
+    const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue('18.0');
+    const view = await mount(h);
+    try {
+      await act(async () => { fireEvent.changeText(screen.getByLabelText('capture'), '/идея про тихий интерфейс'); });
+      const label = 'look in shared thoughts by meaning';
+      expect(score).not.toHaveBeenCalled();
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: label })); });
+      expect(screen.getByText(/meaning search is preparing on this device/)).toBeTruthy();
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: label })); });
+      await act(async () => { fireEvent.changeText(screen.getByLabelText('capture'), '/оранжевый велосипед'); });
+      await act(async () => { finish({ scores: [0.96] }); });
+      expect(screen.queryByText(/possible match by meaning/)).toBeNull();
+      await act(async () => { fireEvent.changeText(screen.getByLabelText('capture'), '/идея про тихий интерфейс'); });
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: label })); });
+      expect(score).toHaveBeenLastCalledWith('идея про тихий интерфейс', [quote]);
+      expect(screen.getByText(`${fullDate(at)} · example.com · possible match by meaning`)).toBeTruthy();
+      await act(async () => { fireEvent.press(screen.getByText(quote)); });
+      expect(screen.getByText(`“${quote}”`)).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'open source · example.com' })).toBeTruthy();
+    } finally { view.unmount(); AppState.currentState = previousState; version.mockRestore(); h.db.close(); }
   });
 
   it('leaves an unrelated search empty instead of presenting arbitrary private material', async () => {

@@ -11,7 +11,9 @@
 
 import { displayText, hay, type Material } from './material';
 import { dayLabel, monthLabel, MS_DAY } from './time';
-import { sharedCount, tokens } from './words';
+import { substantiveToken, tokens } from './words';
+
+import { MEANING_CANDIDATES, meaningTextExcerpt, sampleAcrossRecord } from './connections';
 
 /** Find is a mode of the capture field, entered with a leading slash. */
 export const FIND_PREFIX = '/';
@@ -41,6 +43,7 @@ export type Guess = {
   material: Material;
   /** How many distinct substantial words it shares with the query. */
   overlap: number;
+  excerpt: string;
   when: string;
 };
 
@@ -57,20 +60,63 @@ export function guessFor(
   now: number,
   rejected: Record<string, boolean> = {}
 ): Guess[] {
-  const tq = tokens(query);
-  const live = material.filter((m) => m.removedAt === null && !rejected[m.id]);
+  const queryStems = new Set(tokens(query).filter(substantiveToken).map((token) => token.s));
+  if (queryStems.size === 0) return [];
+  const best: Guess[] = [];
+  for (const thought of material) {
+    if (thought.removedAt !== null || rejected[thought.id]) continue;
+    const body = displayText(thought);
+    const quote = thought.selectedText ?? '';
+    const bodyOverlap = overlapWithQuery(body, queryStems);
+    const quoteOverlap = overlapWithQuery(quote, queryStems);
+    const overlap = Math.max(bodyOverlap, quoteOverlap);
+    if (!overlap) continue;
+    const last = best[MAX_GUESSES - 1];
+    if (last && (overlap < last.overlap || (overlap === last.overlap && thought.at <= last.material.at))) continue;
+    const text = quoteOverlap >= bodyOverlap ? quote : body;
+    best.push({
+      material: thought,
+      overlap,
+      excerpt: guessExcerpt(text, queryStems),
+      when: now - thought.at < 7 * MS_DAY ? dayLabel(thought.at, now) : monthLabel(thought.at, now),
+    });
+    best.sort((a, b) => b.overlap - a.overlap || b.material.at - a.material.at);
+    if (best.length > MAX_GUESSES) best.pop();
+  }
+  return best;
+}
 
-  const scored = live
-    .filter((m) => displayText(m))
-    .map((m) => ({ material: m, overlap: sharedCount(tq, tokens(displayText(m))) }))
-    .filter((x) => x.overlap > 0)
-    .sort((a, b) => b.overlap - a.overlap || b.material.at - a.material.at);
+function overlapWithQuery(text: string, queryStems: ReadonlySet<string>) {
+  if (!text) return 0;
+  return new Set(tokens(text).filter((token) => substantiveToken(token) && queryStems.has(token.s))
+    .map((token) => token.s)).size;
+}
 
-  return scored.slice(0, MAX_GUESSES).map(({ material: m, overlap }) => ({
-    material: m,
-    overlap,
-    when: now - m.at < 7 * MS_DAY ? dayLabel(m.at, now) : monthLabel(m.at, now),
-  }));
+function guessExcerpt(value: string, queryStems: ReadonlySet<string>) {
+  const text = value.trim();
+  const first = tokens(text).find((token) => substantiveToken(token) && queryStems.has(token.s));
+  const offset = first ? text.toLowerCase().indexOf(first.w) : 0;
+  const start = Math.max(0, offset - 30);
+  const end = start + 120;
+  return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`;
+}
+
+export function meaningQuery(query: string) {
+  return tokens(query).filter(substantiveToken).length >= 2 ? meaningTextExcerpt(query, 0) : null;
+}
+
+export function sharedMeaningExcerpt(thought: Material) {
+  if (thought.method !== 'shared' || thought.removedAt !== null) return null;
+  return meaningTextExcerpt(thought.selectedText ?? '') ?? meaningTextExcerpt(thought.body);
+}
+
+export function sharedMeaningCandidates(newestFirst: Material[]) {
+  const eligible = newestFirst.filter((thought) => thought.method === 'shared' && thought.removedAt === null &&
+    (thought.selectedText || thought.body));
+  return sampleAcrossRecord(eligible, MEANING_CANDIDATES).flatMap((thought) => {
+    const excerpt = sharedMeaningExcerpt(thought);
+    return excerpt ? [{ id: thought.id, excerpt }] : [];
+  });
 }
 
 /** The count always describes the literal matches actually shown in the record. */

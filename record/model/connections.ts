@@ -5,7 +5,7 @@ const MAX_EXCERPT = 240;
 // Sample across the whole loaded Record when a library is larger than the local search budget.
 const MAX_CANDIDATES = 1600;
 const MIN_SHARED = 3;
-const MEANING_CANDIDATES = 48;
+export const MEANING_CANDIDATES = 48;
 const MIN_MEANING_SCORE = 0.82;
 const MIN_SINGLE_MEANING_SCORE = 0.90;
 const MIN_MEANING_LEAD = 0.05;
@@ -91,7 +91,7 @@ export function possibleConnection(
   return best?.id ?? null;
 }
 
-function sampleAcrossRecord<T>(newestFirst: T[], limit: number): T[] {
+export function sampleAcrossRecord<T>(newestFirst: T[], limit: number): T[] {
   if (newestFirst.length <= limit) return newestFirst;
   const recent = limit / 2;
   const older = newestFirst.length - recent;
@@ -105,11 +105,15 @@ function sampleAcrossRecord<T>(newestFirst: T[], limit: number): T[] {
 export type MeaningCandidate = { id: string; excerpt: string };
 export type MeaningMatch = { sourceExcerpt: string; candidate: MeaningCandidate };
 
-export function meaningExcerpt(thought: Material): string | null {
-  const text = excerpt(thought.body, false);
+export function meaningTextExcerpt(value: string, minimumLetters = 22): string | null {
+  const text = excerpt(value, false);
   // Short fragments and bare links do not provide enough evidence for a meaning comparison.
-  if (/https?:\/\//iu.test(text) || (text.match(/\p{L}/gu)?.length ?? 0) < 22) return null;
+  if (/https?:\/\//iu.test(text) || (text.match(/\p{L}/gu)?.length ?? 0) < minimumLetters) return null;
   return text;
+}
+
+export function meaningExcerpt(thought: Material): string | null {
+  return meaningTextExcerpt(thought.body);
 }
 
 export function meaningCandidates(

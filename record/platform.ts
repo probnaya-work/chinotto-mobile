@@ -122,3 +122,7 @@ export function capabilitiesFor(os: string): PlatformCapabilities {
 export function supportsLiquidGlassMenu(os: string, version: string | number) {
   return os === 'ios' && Number.parseInt(String(version), 10) >= 26;
 }
+
+export function supportsMeaningSearch(os: string, version: string | number) {
+  return os === 'ios' && Number.parseInt(String(version), 10) >= 17;
+}

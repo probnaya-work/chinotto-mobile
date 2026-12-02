@@ -8,7 +8,7 @@ import type { Material } from '../model/material';
 import { MS_DAY } from '../model/time';
 import { MAX_TRACES, traces, tracesHeading } from '../model/traces';
 import { foldLine, lineHeading, lineMeta, lineOf } from '../model/lines';
-import { findInWords, findSummary, guessFor, readField } from '../model/find';
+import { findInWords, findSummary, guessFor, readField, sharedMeaningCandidates } from '../model/find';
 
 const NOW = PROTOTYPE_NOW;
 
@@ -253,5 +253,21 @@ describe('Find', () => {
   it('counts literal matches without claiming semantic search', () => {
     expect(findSummary(12)).toBe('12 · in words');
     expect(findSummary(0)).toBe('0 · in words');
+  });
+
+  it('keeps the meaning budget and samples older shared originals', () => {
+    const shared = Array.from({ length: 300 }, (_, index) => material({
+      id: `share-${index}`, at: NOW - index * MS_DAY, method: 'shared',
+      selectedText: 'A source passage about slowing down and listening. '.repeat(12),
+      body: 'A note about the selection.',
+    }));
+    const privateThought = material({ id: 'private', at: NOW, body: 'Private wording outside the share inbox.' });
+    const removed = { ...shared[0], removedAt: NOW };
+    const candidates = sharedMeaningCandidates([privateThought, removed, ...shared.slice(1)]);
+    expect(candidates).toHaveLength(48);
+    expect(candidates.every(({ excerpt }) => excerpt.startsWith('A source passage') && excerpt.length <= 240)).toBe(true);
+    expect(candidates.map(({ id }) => id)).not.toContain('private');
+    expect(candidates.map(({ id }) => id)).not.toContain(removed.id);
+    expect(candidates.map(({ id }) => id)).toContain('share-299');
   });
 });

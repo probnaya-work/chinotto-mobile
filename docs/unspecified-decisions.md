@@ -758,3 +758,21 @@ On iPhone, verify ChatGPT and Safari payloads, saving twice before opening
 Chinotto, cancel, airplane mode, and a protected Record. Verify that long shares
 retain their last line and that a source URL returns to the available conversation
 or page when tapped. The URL and title reflect the fields the host supplied.
+
+## Finding and continuing shared material
+
+When Find has no literal match, its shared-word suggestions compare the
+quotation and the note separately. A suggestion shows an excerpt from the
+field that supplied the evidence. Find on iOS 17 and later can also compare a
+query of two substantial words or more with up to 48 excerpts from shared
+thoughts across the loaded Record. This comparison only runs on request while
+the Record is available to read. It reuses the reader's on-device model and
+confidence thresholds. A match shows the compared excerpt, capture date and
+available source. A changed query or loss of access clears the result.
+The first request may prepare language model assets.
+[Apple Natural Language](https://developer.apple.com/documentation/naturallanguage/nlcontextualembedding)
+
+Continue keeps the draft in the reader until the new moment and its Line
+commit together. If the write fails, the draft stays editable for another
+attempt. The new moment has its own date and the Line keeps the shared
+quotation, its note and source on the original.

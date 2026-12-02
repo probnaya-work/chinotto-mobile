@@ -12,7 +12,7 @@
  */
 
 import { useRecordStatusBar, useRecordTheme } from './ui/appearance';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   AppState,
@@ -45,9 +45,11 @@ import { useRecord, type SubscribeToFragments } from './useRecord';
 import { LockedCapture } from './ui/LockedCapture';
 import { RecordOpening } from './ui/record-opening';
 import { recordBackStep } from './back';
-import { capabilitiesFor, type PlatformCapabilities } from './platform';
+import { capabilitiesFor, supportsMeaningSearch, type PlatformCapabilities } from './platform';
+import { meaningQuery } from './model/find';
 import { displayText, firstLine, type Material } from './model/material';
-import { dayLabel, fmtTime, monthLabel } from './model/time';
+import { dayLabel, fmtTime, fullDate, monthLabel } from './model/time';
+import { useSharedMeaningSearch } from './useSharedMeaningSearch';
 import type { RecordBridge } from './bridge';
 import type { AudioPlaybackPort } from './playback';
 import type { RecordStore } from './store';
@@ -135,6 +137,12 @@ export function RecordApp(props: RecordAppProps) {
   const record = useRecord(props.store, props.bridge, undefined, props.audio, !props.privacy?.locked,
     returnCovered, props.subscribeToFragments);
   const capabilities = props.capabilities ?? capabilitiesFor(Platform.OS);
+  const hasSharedThoughts = useMemo(() => record.material.some((thought) => thought.method === 'shared'),
+    [record.material]);
+  const sharedQuery = record.ready && !returnCovered && !props.privacy?.locked && hasSharedThoughts &&
+    record.query && record.findCount === 0 && capabilities.systemName === 'ios' &&
+    supportsMeaningSearch(Platform.OS, Platform.Version) ? meaningQuery(record.query) : null;
+  const sharedSearch = useSharedMeaningSearch(sharedQuery, record.material);
 
   const { reminders, returnAlerts, reminderRequest, onReminderHandled } = props;
   const [editor, setEditor] = useState<ReminderDraft | null>(null);
@@ -725,12 +733,13 @@ export function RecordApp(props: RecordAppProps) {
                       color: ink.near,
                     })}
                   >
-                    {firstLine(g.material)}
+                    {g.excerpt}
                   </Text>
                   <Text
                     style={[type({ size: 12, width: 90, color: ink.meta }), { marginTop: 2 }]}
                   >
-                    {g.when} · {g.overlap} shared {g.overlap === 1 ? 'word' : 'words'}
+                    {[g.when, g.material.domain, `${g.overlap} shared ${g.overlap === 1 ? 'word' : 'words'}`]
+                      .filter(Boolean).join(' · ')}
                   </Text>
                 </Pressable>
                 <Text
@@ -741,6 +750,40 @@ export function RecordApp(props: RecordAppProps) {
                 </Text>
               </View>
             ))}
+            {sharedQuery ? (
+              sharedSearch.match ? (
+                <Pressable
+                  accessibilityRole="button"
+                  style={{ minHeight: 44, justifyContent: 'center', gap: 4 }}
+                  onPress={() => record.setFocusId(sharedSearch.match!.thought.id)}
+                >
+                  <Text style={type({ size: 16, width: 88, lineHeight: 1.3, italic: true, color: ink.near })}>
+                    {sharedSearch.match.excerpt}
+                  </Text>
+                  <Text style={type({ size: 12, width: 90, color: ink.meta })}>
+                    {[fullDate(sharedSearch.match.thought.at), sharedSearch.match.thought.domain, 'possible match by meaning']
+                      .filter(Boolean).join(' · ')}
+                  </Text>
+                </Pressable>
+              ) : (
+                <View>
+                  <Pressable accessibilityRole="button" disabled={sharedSearch.status === 'searching'}
+                    style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
+                    onPress={() => void sharedSearch.search()}>
+                    <Text style={type({ size: 14, width: 94, color: ink.near })}>
+                      {sharedSearch.status === 'searching' ? 'looking in shared thoughts…' : 'look in shared thoughts by meaning'}
+                    </Text>
+                  </Pressable>
+                  {sharedSearch.status === 'preparing' || sharedSearch.status === 'empty' ? (
+                    <Text accessibilityLiveRegion="polite" style={type({ size: 12, width: 90, color: ink.meta })}>
+                      {sharedSearch.status === 'preparing'
+                        ? 'meaning search is preparing on this device. try again in a moment.'
+                        : 'no clear match in shared thoughts.'}
+                    </Text>
+                  ) : null}
+                </View>
+              )
+            ) : null}
           </View>
         )}
       />}
