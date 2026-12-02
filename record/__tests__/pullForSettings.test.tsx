@@ -51,12 +51,16 @@ async function mount(onOpenSettings = jest.fn()) {
 }
 
 /** One pull, far enough to cross the threshold. */
-function pullDown(from = frame.statusBarHeight + 8) {
+function beginPull() {
   const strip = screen.getByTestId('pull-strip');
-  fireEvent(strip, 'responderGrant', { nativeEvent: { pageY: from } });
-  fireEvent(strip, 'responderMove', {
-    nativeEvent: { pageY: from + frame.pullThreshold + 10 },
-  });
+  const y = frame.statusBarHeight + 8;
+  const touch = (dx = 0, dy = 0) => ({ nativeEvent: { pageX: 24 + dx, pageY: y + dy } });
+  fireEvent(strip, 'responderGrant', touch());
+  return {
+    move: (dx: number, dy: number) => fireEvent(strip, 'responderMove', touch(dx, dy)),
+    release: (dx = 0, dy = 0) => fireEvent(strip, 'responderRelease', touch(dx, dy)),
+    cancel: () => fireEvent(strip, 'responderTerminate', touch()),
+  };
 }
 
 describe('finding settings', () => {
@@ -66,13 +70,17 @@ describe('finding settings', () => {
 
   it('says how, until it has been done once', async () => {
     const h = await mount();
-    await waitFor(() => expect(screen.getByText('pull for settings')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('tap or pull for settings')).toBeTruthy());
 
-    act(() => pullDown());
+    const pull = beginPull();
+    act(() => pull.move(0, frame.pullThreshold + 10));
+    expect(screen.getByText('release for settings')).toBeTruthy();
+    expect(h.onOpenSettings).not.toHaveBeenCalled();
+    act(() => pull.release(0, frame.pullThreshold + 10));
     expect(h.onOpenSettings).toHaveBeenCalled();
 
     // Having worked once, it stops saying so.
-    await waitFor(() => expect(screen.queryByText('pull for settings')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('tap or pull for settings')).toBeNull());
     await waitFor(async () => expect(await AsyncStorage.getItem(KEY)).toBe('1'));
     h.db.close();
   });
@@ -83,10 +91,28 @@ describe('finding settings', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(screen.queryByText('pull for settings')).toBeNull();
+    expect(screen.queryByText('tap or pull for settings')).toBeNull();
     // The strip is still there, and still works.
-    act(() => pullDown());
+    act(() => beginPull().release());
     expect(h.onOpenSettings).toHaveBeenCalled();
+    h.db.close();
+  });
+
+  it('leaves settings closed when a pull reverses, is interrupted, or moves sideways', async () => {
+    const h = await mount();
+    act(() => {
+      const reversed = beginPull();
+      reversed.move(0, frame.pullThreshold + 10);
+      reversed.release();
+      const interrupted = beginPull();
+      interrupted.move(0, frame.pullThreshold + 10);
+      interrupted.cancel();
+      const sideways = beginPull();
+      sideways.move(160, frame.pullThreshold + 10);
+      sideways.release(160, frame.pullThreshold + 10);
+    });
+    expect(h.onOpenSettings).not.toHaveBeenCalled();
+    expect(screen.queryByText('release for settings')).toBeNull();
     h.db.close();
   });
 

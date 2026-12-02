@@ -21,6 +21,7 @@ import {
   Text,
   TextInput,
   View,
+  type GestureResponderEvent,
   type TextInputInstance,
 } from 'react-native';
 
@@ -648,15 +649,15 @@ export function RecordApp(props: RecordAppProps) {
       ) : null}
 
       {/* pull down for the instrument's own register */}
-      <PullStrip
+      {!record.focus ? <PullStrip
         onOpen={() => {
           setShowPullHint(false);
           void rememberFoundSettings();
           props.onOpenSettings();
         }}
         hint={showPullHint}
-        disabled={Boolean(record.focus)}
-      />
+        reducedMotion={reducedMotion}
+      /> : null}
 
       {props.privacy && !record.ready ? (
         <Animated.View style={{ flex: 1, justifyContent: 'center', paddingBottom: keyboardInset }}>
@@ -875,45 +876,52 @@ export function RecordApp(props: RecordAppProps) {
   );
 }
 
-/**
- * Settings has one way in: a pull from just under the status bar.
- *
- * The strip starts at 54pt rather than at 0 so it never competes with the system's own
- * pull-down, and it is the only chrome the record carries.
- */
-/**
- * The grab strip at the top, and the one thing on screen that says it is there.
- *
- * It used to draw nothing until it was already being pulled, which made settings — and so
- * sync, the account, the devices, everything behind it — unreachable for anybody who had
- * not been told. The mark rests there quietly as the handle; the words stay beside it only
- * until the pull has worked once.
- */
+/** Tap the mark or pull down and release. Touches elsewhere belong to the Record. */
 function PullStrip({
   onOpen,
-  disabled,
   hint,
+  reducedMotion,
 }: {
   onOpen: () => void;
-  disabled: boolean;
-  /** Whether this person has yet to find settings. */
   hint: boolean;
+  reducedMotion: boolean;
 }) {
   const { ink, agency, LIVE } = useRecordTheme();
+  const [stage, setStage] = useState<'idle' | 'pulling' | 'ready'>('idle');
+  const lastStage = useRef(stage);
+  const lift = useRef(new Animated.Value(0)).current;
+  const touch = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
-  const [pull, setPull] = useState(0);
-  const start = useRef(0);
+  useEffect(() => () => lift.stopAnimation(), [lift]);
 
-  if (disabled) return null;
+  function show(next: typeof stage) {
+    if (lastStage.current === next) return;
+    lastStage.current = next;
+    setStage(next);
+  }
 
-  const pulling = pull > frame.pullReveal;
+  function measure({ nativeEvent: { pageX, pageY } }: GestureResponderEvent) {
+    if (!touch.current) return 0;
+    const dx = Math.abs(pageX - touch.current.x);
+    const dy = pageY - touch.current.y;
+    if (Math.max(dx, Math.abs(dy)) > frame.pullReveal) touch.current.moved = true;
+    return dy > dx ? dy : 0;
+  }
+
+  function settle() {
+    touch.current = null;
+    const lifted = lastStage.current !== 'idle';
+    show('idle');
+    if (reducedMotion || !lifted) lift.setValue(0);
+    else Animated.timing(lift, { toValue: 0, duration: 150, useNativeDriver: true }).start();
+  }
 
   return (
     <View
       style={{
         position: 'absolute',
         left: 0,
-        right: 0,
+        width: hint ? 200 : 64,
         top: frame.statusBarHeight,
         height: frame.pullStripHeight,
         zIndex: 3,
@@ -922,53 +930,51 @@ function PullStrip({
       accessible
       accessibilityRole="button"
       accessibilityLabel="Settings"
-      accessibilityHint="Pull down or activate to open Settings"
+      accessibilityHint="Tap or pull down and release to open Settings"
       accessibilityActions={[{ name: 'activate', label: 'Open Settings' }]}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === 'activate') onOpen();
       }}
       onStartShouldSetResponder={() => true}
-      onMoveShouldSetResponder={() => true}
       onResponderGrant={(e) => {
-        start.current = e.nativeEvent.pageY;
-        setPull(0);
+        touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, moved: false };
+        lift.setValue(0);
       }}
       onResponderMove={(e) => {
-        const dy = Math.max(0, e.nativeEvent.pageY - start.current);
-        setPull(dy);
-        if (dy > frame.pullThreshold) {
-          setPull(0);
-          onOpen();
-        }
+        const distance = measure(e);
+        if (!reducedMotion) lift.setValue(Math.min(32, distance / 3));
+        show(distance >= frame.pullThreshold ? 'ready' : distance > frame.pullReveal ? 'pulling' : 'idle');
       }}
-      onResponderRelease={() => setPull(0)}
-      onResponderTerminate={() => setPull(0)}
+      onResponderRelease={(e) => {
+        const distance = measure(e);
+        const open = touch.current && (!touch.current.moved || distance >= frame.pullThreshold);
+        settle();
+        if (open) onOpen();
+      }}
+      onResponderTerminate={settle}
     >
-      <View
+      <Animated.View
         style={{
           position: 'absolute',
           left: 24,
-          right: 24,
           top: 0,
-          height: pulling ? Math.min(96, pull) : frame.pullStripHeight,
+          height: frame.pullStripHeight,
           flexDirection: 'row',
           alignItems: 'center',
           gap: 11,
-          // The mark is a quiet cream landmark; the instructional copy stays subdued.
-          // Under the finger the mark comes up one final step.
-          opacity: pulling ? Math.min(1, pull / 40) : 1,
+          transform: [{ translateY: lift }],
         }}
         pointerEvents="none"
       >
-        <Mark size={pulling ? 24 : 20} color={pulling ? agency.ink : LIVE} />
-        {pulling || hint ? (
+        <Mark size={stage === 'idle' ? 20 : 24} color={stage === 'idle' ? LIVE : agency.ink} />
+        {stage !== 'idle' || hint ? (
           <Text
             style={type({ size: 14, width: 90, color: ink.meta })}
           >
-            {pull > frame.pullThreshold ? 'settings' : 'pull for settings'}
+            {stage === 'ready' ? 'release for settings' : 'tap or pull for settings'}
           </Text>
         ) : null}
-      </View>
+      </Animated.View>
     </View>
   );
 }

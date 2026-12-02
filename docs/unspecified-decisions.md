@@ -699,3 +699,12 @@ and activation callbacks resume the drain after suspension; restarting the app
 rebuilds delivery from the durable outbox and resets the in-memory delay. These
 intervals are implementation choices, not a delivery-time promise. Only a phone
 receipt permits removal of the original.
+
+## Settings entry on iPhone
+
+The mark opens Settings on tap. To use the pull gesture, start at the mark and release
+after a downward pull of at least 92 points. Moving back below the threshold,
+ending with predominantly sideways movement, or losing the touch leaves Settings
+closed. The gesture follows the mark's hit area so the rest of the header does
+not capture touches. VoiceOver can activate Settings directly. Reduce Motion
+keeps the mark stationary while retaining the gesture's status text.
