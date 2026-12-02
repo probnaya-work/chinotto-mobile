@@ -17,7 +17,7 @@
  */
 
 import { RETURN_COOLDOWN_MS, type SavedReturn } from './model/returns';
-import { rebuildLineIndex } from './lineIndex';
+import { rebuildLineContaining } from './lineIndex';
 import { NOT_BLANK } from './migrate';
 import { domainOf, soleUrlIn, urlKey } from './urlKey';
 import { READBACK_QUEUED } from './transcripts';
@@ -371,7 +371,7 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
         iso(now()),
         origin
       );
-      await rebuildLineIndex(db);
+      await rebuildLineContaining(db, created.id);
     });
 
     changed(created.id);
@@ -411,7 +411,7 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
         earlier.id,
         iso(now())
       );
-      await rebuildLineIndex(db);
+      await rebuildLineContaining(db, later.id);
     });
 
     changed(later.id);
