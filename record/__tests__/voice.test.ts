@@ -257,6 +257,17 @@ describe('voice capture', () => {
     h.db.close();
   });
 
+  it('keeps a short phrase when the live recogniser already provided words', async () => {
+    const h = harness();
+    await migrate(h.db);
+    const { id, audioPath } = await h.voice.start();
+    expect(await h.voice.settle('yes', { path: audioPath, durationMs: 550 }, undefined, 'on_device'))
+      .toMatchObject({ kind: 'kept' });
+    expect((await h.store.getFragment(id))?.body).toBe('yes');
+    expect(h.deleted).toEqual([]);
+    h.db.close();
+  });
+
   it('keeps what was heard even when the recording could not be written', async () => {
     const h = harness({ filesPresent: false });
     await migrate(h.db);

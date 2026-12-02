@@ -306,6 +306,26 @@ describe('once, and never twice at the same time', () => {
     h.db.close();
   });
 
+  it('picks up a completed capture that arrives after the active pass read its batch', async () => {
+    const h = await harness();
+    const first = await h.waiting();
+    const release = h.hold();
+    const running = h.retry.run();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(h.read).toEqual([first.audioPath]);
+
+    const audioPath = 'chinotto/audio/new.m4a';
+    const second = await h.store.capture({ body: '', method: 'voice',
+      voice: { audioPath, durationMs: 1200, queueReadback: true } });
+    h.retry.wake();
+    release();
+    await running;
+
+    expect(h.read).toEqual([first.audioPath, audioPath]);
+    expect(await h.transcript(second.id)).toMatchObject({ state: 'ok', model: ON_DEVICE_MODEL });
+    h.db.close();
+  });
+
   it('a moment removed while its file was being read does not get the words written back', async () => {
     const h = await harness();
     const { id } = await h.waiting();

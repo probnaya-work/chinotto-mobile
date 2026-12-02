@@ -15,6 +15,7 @@ import {
   TRANSCRIPT_DENIED,
   TRANSCRIPT_NOTHING_HEARD,
   TRANSCRIPT_UNAVAILABLE,
+  createTranscriptRetry,
   retryCandidates,
 } from '../transcripts';
 import { createVoiceCapture, type VoiceEngine, type VoiceRecognition } from '../voice';
@@ -122,16 +123,34 @@ describe('speech recognition refused', () => {
 });
 
 describe('a local recogniser that heard nothing', () => {
-  it('retries the finished audio file before giving up on a fast second tap', async () => {
-    const transcribeFile = jest.fn(async () => ({
-      status: 'ok' as const,
-      text: 'olá, isto ficou guardado',
-    }));
-    const h = await harness({ transcribeFile });
-    const { id, audioPath } = await h.record('', 'on_device');
+  it('commits audio before readback and lets a second capture finish while readback waits', async () => {
+    let finishReadback!: (value: { status: 'ok'; text: string }) => void;
+    const readback = new Promise<{ status: 'ok'; text: string }>((resolve) => { finishReadback = resolve; });
+    let readbackStarted!: () => void;
+    const started = new Promise<void>((resolve) => { readbackStarted = resolve; });
+    const transcribeFile = jest.fn(() => { readbackStarted(); return readback; });
+    const localStatus = async () => 'available' as const;
+    const h = await harness({ transcribeFile, localStatus });
+    const first = await h.record('', 'on_device');
 
-    expect(transcribeFile).toHaveBeenCalledWith(audioPath);
-    expect(await h.transcript(id)).toMatchObject({
+    expect(first.outcome).toMatchObject({ kind: 'kept', readbackQueued: true });
+    expect(await h.store.audioPathOf(first.id)).toBe(first.audioPath);
+    expect(await h.transcript(first.id)).toMatchObject({ state: 'pending', machine_transcript: null });
+    expect(transcribeFile).not.toHaveBeenCalled();
+
+    // A fresh worker can find the pending recording using only what was committed to SQLite.
+    const retry = createTranscriptRetry({ db: h.db, store: h.store, now: () => T0,
+      status: localStatus, transcribe: transcribeFile, fileExists: () => true });
+    const running = retry.run();
+    await started;
+    const second = await h.record('second recording', 'on_device');
+    expect(await h.transcript(second.id)).toMatchObject({ machine_transcript: 'second recording' });
+
+    finishReadback({ status: 'ok', text: 'olá, isto ficou guardado' });
+    await running;
+    expect(transcribeFile).toHaveBeenCalledTimes(1);
+    expect(transcribeFile).toHaveBeenCalledWith(first.audioPath);
+    expect(await h.transcript(first.id)).toMatchObject({
       state: 'ok',
       model: ON_DEVICE_MODEL,
       machine_transcript: 'olá, isto ficou guardado',

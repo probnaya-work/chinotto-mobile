@@ -20,6 +20,7 @@ import { RETURN_COOLDOWN_MS, type SavedReturn } from './model/returns';
 import { rebuildLineIndex } from './lineIndex';
 import { NOT_BLANK } from './migrate';
 import { domainOf, soleUrlIn, urlKey } from './urlKey';
+import { READBACK_QUEUED } from './transcripts';
 import { serializeRecordWrite, type RecordDb } from './db';
 import type {
   CaptureMethod,
@@ -68,6 +69,9 @@ export type CaptureInput = {
   voice?: {
     audioPath: string;
     durationMs: number;
+    audioMissing?: boolean;
+    audioIncomplete?: boolean;
+    queueReadback?: boolean;
   } | null;
 };
 
@@ -276,16 +280,19 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
         // The audio is already on disk by the time this runs — see `voice.ts`. The row is
         // written whether or not a transcript ever exists.
         await db.runAsync(
-          `INSERT INTO voice_captures (fragment_id, audio_path, duration_ms, recorded_at)
-           VALUES (?, ?, ?, ?)`,
+          `INSERT INTO voice_captures (fragment_id, audio_path, duration_ms, recorded_at, audio_missing, audio_incomplete)
+           VALUES (?, ?, ?, ?, ?, ?)`,
           id,
           input.voice.audioPath,
           input.voice.durationMs,
-          iso(at)
+          iso(at),
+          input.voice.audioMissing ? 1 : 0,
+          input.voice.audioIncomplete ? 1 : 0
         );
         await db.runAsync(
-          `INSERT INTO voice_transcripts (fragment_id, state) VALUES (?, 'pending')`,
-          id
+          `INSERT INTO voice_transcripts (fragment_id, state, failure) VALUES (?, 'pending', ?)`,
+          id,
+          input.voice.queueReadback ? READBACK_QUEUED : null
         );
       }
     });

@@ -19,17 +19,24 @@ import { ChinottoApp, type Services } from '../ChinottoApp';
 import type { VoiceEngine } from '../voice';
 import type { RecordDb } from '../db';
 
+jest.mock('../files', () => ({
+  ...jest.requireActual('../files'),
+  recordFileExists: () => true,
+  recordFileSize: () => 1024,
+}));
+
 type FinalHandler = (
   text: string,
   reason: string,
   audio: { path: string; durationMs: number } | null,
-  audioFailure?: string
+  audioFailure?: string,
+  recognition?: 'on_device'
 ) => void;
 
 type PartialHandler = (text: string) => void;
 type StateHandler = (state: 'idle' | 'listening') => void;
 
-function harness() {
+function harness(readback: Pick<VoiceEngine, 'localStatus' | 'transcribeFile'> = {}) {
   const db = openTestDb();
   let seq = 0;
   const started: { audioFileName: string }[] = [];
@@ -38,6 +45,7 @@ function harness() {
   let onState: StateHandler | null = null;
 
   const engine: VoiceEngine = {
+    ...readback,
     start: async (opts) => {
       started.push(opts);
     },
@@ -121,6 +129,31 @@ function harness() {
 }
 
 describe('a recording in flight', () => {
+  it('reopens the record control while the previous transcript is still pending', async () => {
+    let finish!: (value: { status: 'ok'; text: string }) => void;
+    const pending = new Promise<{ status: 'ok'; text: string }>((resolve) => { finish = resolve; });
+    const transcribeFile = jest.fn(() => pending);
+    const h = harness({ localStatus: async () => 'available', transcribeFile });
+    await migrate(h.db);
+    const view = render(<ChinottoApp services={h.services('granted')} />);
+
+    await act(async () => { fireEvent.press(screen.getByLabelText('start recording')); });
+    const { audioFileName: path } = h.started[0];
+    await act(async () => { h.final('', 'manual', { path, durationMs: 1800 }, undefined, 'on_device'); });
+    await waitFor(() => expect(transcribeFile).toHaveBeenCalledWith(path));
+    expect(await h.store.loadRecord()).toEqual([expect.objectContaining({ transcriptState: 'pending', audioMissing: false })]);
+
+    await act(async () => { fireEvent.press(screen.getByLabelText('start recording')); });
+    expect(h.started).toHaveLength(2);
+    expect(h.started[1].audioFileName).not.toBe(path);
+
+    await act(async () => { finish({ status: 'ok', text: 'first recording' }); });
+    await waitFor(async () => expect((await h.store.loadRecord())[0]?.body).toBe('first recording'));
+    expect(screen.getByLabelText('stop and save recording')).toBeTruthy();
+    view.unmount();
+    h.db.close();
+  });
+
   it('never lets an empty phrase boundary erase words already heard', async () => {
     const h = harness();
     await migrate(h.db);

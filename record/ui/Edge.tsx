@@ -569,7 +569,7 @@ function SpeakingVeil({
             {recording.phase === 'starting'
               ? 'discard if you changed your mind'
               : recording.phase === 'saving'
-                ? 'audio is safe first'
+                ? ''
                 : recording.phase === 'discarding'
                   ? 'nothing will be kept'
                 : micHeld

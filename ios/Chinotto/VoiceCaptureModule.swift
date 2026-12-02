@@ -61,6 +61,7 @@ final class VoiceCaptureModule: RCTEventEmitter {
 
   /// A retained recording being read back as words (`transcribeFile`). One at a time.
   private var fileTask: SFSpeechRecognitionTask?
+  private var cancelFileReadback: (() -> Void)?
 
   private var maxTimer: DispatchSourceTimer?
   private var didEmitFinal = false
@@ -171,6 +172,9 @@ final class VoiceCaptureModule: RCTEventEmitter {
         return
       }
 
+      // Only a deliberate, authorized recording takes priority over background readback.
+      self.cancelFileReadback?()
+
       let localeIdentifier = options?["locale"] as? String
       let locale = localeIdentifier.map { Locale(identifier: $0) } ?? Locale.current
       self.resolveRecognizer(locale: locale, mayAsk: false) { speechRec, status in
@@ -253,7 +257,7 @@ final class VoiceCaptureModule: RCTEventEmitter {
       }
 
       // A live recording owns the recogniser and the audio session; a retry can wait.
-      if self.isListening || self.fileTask != nil {
+      if self.isStarting || self.isListening || self.isFinalizing || self.fileTask != nil {
         answer("busy", nil)
         return
       }
@@ -268,7 +272,7 @@ final class VoiceCaptureModule: RCTEventEmitter {
             answer(status == .denied ? "denied" : "unavailable", nil)
             return
           }
-          if self.isListening || self.fileTask != nil {
+          if self.isStarting || self.isListening || self.isFinalizing || self.fileTask != nil {
             answer("busy", nil)
             return
           }
@@ -281,8 +285,10 @@ final class VoiceCaptureModule: RCTEventEmitter {
             // Called on `workQueue` only.
             guard !settled else { return }
             settled = true
-            self.fileTask?.cancel()
+            let finishedTask = self.fileTask
             self.fileTask = nil
+            self.cancelFileReadback = nil
+            finishedTask?.cancel()
             answer(status, text)
           }
 
@@ -310,6 +316,7 @@ final class VoiceCaptureModule: RCTEventEmitter {
             return
           }
           self.fileTask = task
+          self.cancelFileReadback = { settle("busy", nil) }
 
           // A recogniser that never answers must not hold the next retry hostage.
           self.workQueue.asyncAfter(deadline: .now() + 8) {

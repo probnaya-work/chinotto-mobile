@@ -303,8 +303,7 @@ export function ChinottoApp({ services }: { services: Services }) {
    * replaced underneath the recording it was holding, the replacement had no pending id,
    * and when the audio finished it settled into nothing: a file on disk, and no moment.
    *
-   * `bridge` is reached lazily instead, the same way `onChanged` above reaches it, because
-   * it cannot be called before there is something to mirror.
+   * Mirroring happens through the store's `onChanged` callback.
    */
   const voice = useMemo(
     () =>
@@ -312,9 +311,7 @@ export function ChinottoApp({ services }: { services: Services }) {
         store,
         engine: services.voiceEngine,
         newId: services.newId,
-        onCaptured: (m) => void bridge.mirrorFragment(m.id),
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [store, services.voiceEngine, services.newId]
   );
 
@@ -549,6 +546,7 @@ export function ChinottoApp({ services }: { services: Services }) {
       },
       onTranscriptFinal: (text, reason, audio, failure, recognition) => {
         const retainedText = text.trim() ? text : recordingTranscript.current;
+        const audioFailure = finalAudioFailure(reason, failure);
         recordingTranscript.current = '';
         setRecording((current) =>
           current && current.phase !== 'discarding'
@@ -556,23 +554,24 @@ export function ChinottoApp({ services }: { services: Services }) {
             : current
         );
         void voice
-          .settle(retainedText, audio, finalAudioFailure(reason, failure), recognition ?? null)
+          .settle(retainedText, audio, audioFailure, recognition ?? null)
           .then((outcome) => {
             if (outcome.kind === 'kept') {
               thoughtLanded();
               if (outcome.audioIncomplete && !outcome.material.audioMissing) {
                 setVoiceIssue('The recording stopped before it was complete. The audio saved so far was kept; check it before relying on these words.');
               } else if (outcome.material.audioMissing) {
-                setVoiceIssue('The words were kept, but the original audio could not be saved on this phone.');
+                setVoiceIssue(outcome.transcriptWriteFailed
+                  ? 'Neither the audio nor the words could be saved. Check free storage and try again.'
+                  : 'The words were kept, but the original audio could not be saved on this phone.');
               } else if (outcome.transcriptWriteFailed) {
                 setVoiceIssue('The original audio was kept, but its words could not be saved. They can be read from the recording later.');
               }
-            } else if (outcome.kind === 'nothing' && failure) {
+            } else if (outcome.kind === 'nothing' && (audioFailure || audio)) {
               setVoiceIssue('The recording could not be kept. Check free storage and try again.');
             }
-            if (recognition === 'on_device' && transcripts) {
-              transcripts.reset();
-              void transcripts.run();
+            if (recognition === 'on_device' || (outcome.kind === 'kept' && outcome.readbackQueued)) {
+              transcripts?.wake();
             }
           })
           .catch(() => setVoiceIssue('The recording could not be finished. Check the Record before trying again.'))

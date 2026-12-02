@@ -11,8 +11,7 @@
  *      if that is all there is — and only then is the transcript applied;
  *   4. a transcript that never arrives, or fails, changes nothing about 1–3.
  *
- * The one thing that is thrown away is a recording under 0.8 seconds: an immediate second
- * tap is not a thought, and asking about it would be worse than losing it.
+ * An immediate second tap under 0.8 seconds is ignored if no words were recognised.
  *
  * Recognition runs on this iPhone or not at all (see `VoiceCaptureModule.swift`). The native
  * side says which happened, and a transcript is labelled `ios-on-device` only when it did.
@@ -74,8 +73,6 @@ export type VoiceDeps = {
   engine: VoiceEngine;
   newId: () => string;
   now?: () => number;
-  /** Called once the fragment exists, so the legacy bridge and the surface can catch up. */
-  onCaptured?: (material: Material) => void;
   ensureDirectory?: () => boolean;
   fileExists?: (path: string) => boolean;
   fileSize?: (path: string) => number | null;
@@ -90,10 +87,10 @@ export class LowStorageWarning extends Error {
 }
 
 export type VoiceOutcome =
-  | { kind: 'kept'; material: Material; transcriptWriteFailed?: boolean; audioIncomplete: boolean }
+  | { kind: 'kept'; material: Material; transcriptWriteFailed?: boolean; audioIncomplete: boolean; readbackQueued?: boolean }
   /** Explicitly discarded before it could become a fragment. */
   | { kind: 'cancelled' }
-  /** Under 0.8s. Dropped without comment, as the prototype does. */
+  /** Under 0.8s with no words. Dropped without comment. */
   | { kind: 'too-short' }
   /** Nothing reached disk and nothing was heard: there is nothing to keep. */
   | { kind: 'nothing' };
@@ -190,12 +187,11 @@ export function createVoiceCapture(deps: VoiceDeps) {
       return { kind: 'cancelled' };
     }
 
-    let spoken = text.trim();
-    let recognitionResult = recognition;
+    const spoken = text.trim();
     const durationMs = audio?.durationMs ?? 0;
 
-    // Too short to be a thought. The file goes with it; nothing is recorded anywhere.
-    if (!audioFailure && durationMs > 0 && durationMs < motion.minRecordingMs) {
+    // Keep brief speech when the recogniser already provided words.
+    if (!spoken && !audioFailure && durationMs > 0 && durationMs < motion.minRecordingMs) {
       if (path) removeFile(path);
       return { kind: 'too-short' };
     }
@@ -206,25 +202,16 @@ export function createVoiceCapture(deps: VoiceDeps) {
       return { kind: 'nothing' };
     }
 
-    // A quick second tap can close the live recognition task before it has emitted even a
-    // partial, while the complete audio file is already safe. Give that finished file one
-    // immediate local pass before showing a permanent-looking transcription failure. This
-    // is the same on-device recogniser, not a network fallback, and only runs when one was
-    // available for the live session.
-    if (
-      !spoken &&
-      audio &&
-      deps.engine.transcribeFile &&
-      (recognitionResult === 'on_device' || recognitionResult === 'failed')
-    ) {
-      const retried = await deps.engine
-        .transcribeFile(audio.path)
-        .catch((): FileResult => ({ status: 'failed' }));
-      if (retried.status === 'ok') {
-        spoken = retried.text.trim();
-        recognitionResult = 'on_device';
-      }
+    const audioPath = audio?.path ?? path ?? audioPathFor(id);
+    const audioMissing = !hasAudioBytes(audioPath);
+    const audioIncomplete = Boolean(audioFailure);
+    if (audioMissing && !spoken) {
+      removeFile(audioPath);
+      return { kind: 'nothing' };
     }
+    const local = recognition === 'on_device' || recognition === 'failed';
+    const readbackQueued = !spoken && !audioMissing && local &&
+      Boolean(deps.engine.localStatus && deps.engine.transcribeFile);
 
     // The fragment is created FROM the audio. The body starts empty and the transcript is
     // applied afterwards, so the order on disk matches the order of the claim: this is a
@@ -235,13 +222,14 @@ export function createVoiceCapture(deps: VoiceDeps) {
       method: 'voice',
       origin: 'mobile',
       at: now(),
-      voice: { audioPath: audio?.path ?? path ?? audioPathFor(id), durationMs: audio?.durationMs ?? 0 },
+      voice: { audioPath, durationMs, audioMissing, audioIncomplete, queueReadback: readbackQueued },
     });
-    if (audioFailure) await deps.store.markAudioIncomplete(id);
+    if (readbackQueued) {
+      return { kind: 'kept', material, audioIncomplete, readbackQueued };
+    }
 
     // Words only ever come from a local recogniser, but the label is not inferred from
     // that: it is applied when the native side said so, and left off when it did not.
-    const local = recognitionResult === 'on_device' || recognitionResult === 'failed';
     let transcriptWriteFailed = false;
     try {
       if (spoken) {
@@ -250,11 +238,11 @@ export function createVoiceCapture(deps: VoiceDeps) {
           text: spoken,
           ...(local ? { model: ON_DEVICE_MODEL } : {}),
         });
-      } else if (recognitionResult === 'unavailable' || recognitionResult === 'denied') {
+      } else if (recognition === 'unavailable' || recognition === 'denied') {
         // No recogniser ran. Left without a model, which is what keeps it retryable.
         await deps.store.setTranscript(id, {
           state: 'failed',
-          failure: recognitionResult === 'denied' ? TRANSCRIPT_DENIED : TRANSCRIPT_UNAVAILABLE,
+          failure: recognition === 'denied' ? TRANSCRIPT_DENIED : TRANSCRIPT_UNAVAILABLE,
         });
       } else {
         await deps.store.setTranscript(id, {
@@ -262,7 +250,7 @@ export function createVoiceCapture(deps: VoiceDeps) {
           failure: audioFailure ?? TRANSCRIPT_NOTHING_HEARD,
           // A local recogniser listened to all of it and heard nothing: an answer, not a
           // failure to ask. A recogniser that broke partway is left retryable.
-          ...(recognitionResult === 'on_device' ? { model: ON_DEVICE_MODEL } : {}),
+          ...(recognition === 'on_device' ? { model: ON_DEVICE_MODEL } : {}),
         });
       }
     } catch {
@@ -271,15 +259,8 @@ export function createVoiceCapture(deps: VoiceDeps) {
       transcriptWriteFailed = true;
     }
 
-    // A recording the file system claims to have and does not is said out loud rather than
-    // discovered later by a play button that does nothing.
-    if (!hasAudioBytes(audio?.path ?? path ?? audioPathFor(id))) {
-      await deps.store.markAudioMissing(id);
-    }
-
     const settled = (await deps.store.getFragment(id)) ?? material;
-    deps.onCaptured?.(settled);
-    return { kind: 'kept', material: settled, transcriptWriteFailed, audioIncomplete: Boolean(audioFailure) };
+    return { kind: 'kept', material: settled, transcriptWriteFailed, audioIncomplete };
   }
 
   /** Checks retained audio is where the database says it is, and records the truth if not. */

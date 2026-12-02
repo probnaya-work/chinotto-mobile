@@ -47,6 +47,10 @@ export const TRANSCRIPT_DENIED = 'not transcribed · speech recognition is not a
 export const TRANSCRIPT_NOTHING_HEARD = 'nothing was recognised';
 export const TRANSCRIPT_RECOGNISER_FAILED = 'the on-device recogniser stopped';
 
+/** A completed recording with no live words. Pending rows use this marker to distinguish
+ * work ready for readback from older captures whose live transcript write may still be in flight. */
+export const READBACK_QUEUED = 'awaiting local readback';
+
 /** A `pending` transcript older than this was orphaned by a kill between capture and settle. */
 export const PENDING_STALE_MS = 10 * 60_000;
 /** First wait after a pass that found no local recognition, then doubling. */
@@ -97,10 +101,11 @@ export async function retryCandidates(
       WHERE f.removed_at IS NULL
         AND v.audio_missing = 0
         AND (t.model IS NULL OR t.model <> ?)
-        AND (t.state = 'failed' OR (t.state = 'pending' AND v.recorded_at <= ?))
+        AND (t.state = 'failed' OR (t.state = 'pending' AND (t.failure = ? OR v.recorded_at <= ?)))
       ORDER BY f.captured_at DESC
       LIMIT ?`,
     ON_DEVICE_MODEL,
+    READBACK_QUEUED,
     new Date(now - PENDING_STALE_MS).toISOString(),
     limit
   );
@@ -109,6 +114,7 @@ export async function retryCandidates(
 export function createTranscriptRetry(deps: TranscriptRetryDeps) {
   const now = deps.now ?? (() => Date.now());
   let running: Promise<RetryPass> | null = null;
+  let wakeRequested = false;
   let backoffMs = 0;
   let notBefore = 0;
 
@@ -200,7 +206,15 @@ export function createTranscriptRetry(deps: TranscriptRetryDeps) {
   /** Runs a pass, or joins the one already running. Never throws. */
   function run(): Promise<RetryPass> {
     if (running) return running;
-    running = pass()
+    running = (async () => {
+      let result: RetryPass;
+      do {
+        if (wakeRequested) reset();
+        wakeRequested = false;
+        result = await pass();
+      } while (wakeRequested);
+      return result;
+    })()
       .catch((): RetryPass => ({ ran: false, why: 'unavailable' }))
       .finally(() => {
         running = null;
@@ -208,7 +222,13 @@ export function createTranscriptRetry(deps: TranscriptRetryDeps) {
     return running;
   }
 
-  return { run, reset };
+  /** A capture completed. Pick it up even if the current pass already read its batch. */
+  function wake(): void {
+    wakeRequested = true;
+    void run();
+  }
+
+  return { run, reset, wake };
 }
 
 export type TranscriptRetry = ReturnType<typeof createTranscriptRetry>;
