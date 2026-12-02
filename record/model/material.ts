@@ -115,6 +115,7 @@ export const hay = (m: Material): string =>
  * have been typed, including whatever they spoke.
  */
 export const sourceOf = (m: Material): string => {
+  if (m.origin === 'watch' && isVoice(m)) return 'watch';
   if (isVoice(m)) return 'voice';
   if (m.origin === 'widget') return 'widget';
   if (m.origin === 'share' || m.method === 'shared') return 'shared';

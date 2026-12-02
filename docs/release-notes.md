@@ -1,10 +1,24 @@
+# iPhone and Apple Watch 3.1.1 (build 52) — released December 1, 2026
+
+Chinotto on Apple Watch records a thought with one tap. During capture, the screen shows the waveform, elapsed time, and a stop control. A circular complication starts recording from a compatible watch face. The watch keeps the original until the paired iPhone confirms it has saved the recording in the Record. Cloud sync is independent of Watch delivery.
+
+This release includes the iPhone changes shipped in 3.0.1. See the [English store copy](store-description.txt) and [App Review steps](app-store-review-notes.txt). Physical Watch-to-iPhone delivery is still awaiting verification.
+
+## Build 52 verification
+
+Xcode 27.2 archived the Release configuration. Apple validated the signed distribution IPA. The iPhone app, Home Screen widget, share extension, Apple Watch app and watch face complication all use version 3.1.1 (52).
+
+TypeScript passed. Jest passed 947 tests across 138 suites with one skipped test. All nine native Watch tests passed.
+
+Build 52 passed App Review and became available on December 1, 2026. The [App Store listing](https://apps.apple.com/us/app/chinotto/id6761345307) includes the English release notes and two Apple Watch screenshots.
+
 # iPhone 3.0.1 — Chinotto Quiet
 
 Add the medium or large Chinotto Quiet widget to a Home Screen page. Tap **What arrived?** to open the text editor or the sage disc to record a thought. Both save to the local Record. The widget shows the date and capture controls, keeping past thoughts private.
 
 For an optional Quiet page, follow **Chinotto Settings → Quiet Home Screen**. Select a Home Screen page for Personal Focus in iPhone Settings. Turn Personal on in Control Center, open Messages from that page and swipe Home to return to it. Turn Personal off to bring back the usual pages. The same widget works on an ordinary page.
 
-This iPhone update also restores the **Widgets → preview** entry in Settings and dismisses the capture keyboard while Settings or the launch animation is visible. [Quiet setup and device checks](quiet.md) cover the physical iPhone and simulator scenarios. The [English store copy](store-description.txt) and [App Review instructions](app-store-review-notes.txt) correspond to this version.
+This iPhone update also restores the **Widgets → preview** entry in Settings and dismisses the capture keyboard while Settings or the launch animation is visible. [Quiet setup and device checks](quiet.md) cover the physical iPhone and simulator scenarios.
 
 ## Build 51 verification
 

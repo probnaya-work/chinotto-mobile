@@ -1,6 +1,6 @@
 {
   "name": "chinotto-mobile",
-  "version": "3.0.1",
+  "version": "3.1.1",
   "private": true,
   "description": "A pocket for thoughts, encounters, and what comes back.",
   "license": "SEE LICENSE IN LICENSE",
@@ -22,6 +22,7 @@
     "web": "expo start --web",
     "test": "jest",
     "test:watch": "jest --watch",
+    "test:watch-native": "swift test --package-path ios/WatchCapture",
     "typecheck": "tsc --noEmit",
     "generate:icons": "node scripts/generate-app-icons.mjs",
     "generate:fonts": "python3 scripts/generate-archivo-instances.py"
