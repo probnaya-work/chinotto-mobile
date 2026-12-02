@@ -15,7 +15,7 @@
 
 import { useRecordTheme, AppearanceProvider } from './record/ui/appearance';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { Linking, NativeModules, Platform, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import Constants from 'expo-constants';
 import { useIncomingShare } from 'expo-sharing';
@@ -422,6 +422,7 @@ function RecordRootContent() {
       onPickIcon: chooseIcon,
       voiceOnOpen,
       onVoiceOnOpenHandled: () => setVoiceOnOpen(false),
+      shareInbox: NativeModules.ChinottoShareInbox,
 
       // An empty list is not a share. It is what the hook holds from the moment it mounts,
       // and passing it on as one was enough to lose every share the app ever received:

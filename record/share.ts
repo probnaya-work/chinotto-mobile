@@ -36,7 +36,7 @@ export type ShareIntake = {
 
 const isUrl = (s: string): boolean => {
   const t = s.trim();
-  if (!/^https?:\/\//i.test(t)) return false;
+  if (!/^https?:\/\/\S+$/i.test(t)) return false;
   try {
     const u = new URL(t);
     return u.protocol === 'http:' || u.protocol === 'https:';
@@ -148,13 +148,34 @@ export function readShare(payloads: SharePayloadLike[]): ShareIntake | null {
     return { url: null, title: null, selectedText: null, text: unique.join('\n\n') };
   }
 
-  // The longest remaining passage is the selection; a short leftover is far more likely to
-  // be a heading the sharing app threw in than something a person highlighted.
+  // The legacy adapter does not say which strings are titles and which are selections.
   const selected = unique.sort((a, b) => b.length - a.length)[0] ?? null;
   const selectedText = selected && selected.length > 40 ? selected : null;
-
-  // A short leftover that is not a selection is the best title we have, if we have none.
   if (!title && selected && !selectedText) title = selected;
-
   return { url, title, selectedText, text: null };
+}
+
+export type ShareDelivery = {
+  id: string;
+  capturedAtMs: number;
+  url?: string;
+  title?: string;
+  texts: string[];
+  note?: string;
+};
+
+export function readShareDelivery(delivery: ShareDelivery): ShareIntake | null {
+  const text = [...new Set(delivery.texts.map((value) => value.trim()))]
+    .filter((value) => value && value !== delivery.url).join('\n\n');
+  if (delivery.url && isUrl(delivery.url)) {
+    const title = delivery.title?.trim();
+    return {
+      url: delivery.url,
+      title: title && !isFilenameArtifact(title) && !echoesTheUrl(title, delivery.url) ? title : null,
+      selectedText: text || null,
+      text: null,
+    };
+  }
+  if (isUrl(text)) return { url: text, title: null, selectedText: null, text: null };
+  return text ? { url: null, title: null, selectedText: null, text } : null;
 }

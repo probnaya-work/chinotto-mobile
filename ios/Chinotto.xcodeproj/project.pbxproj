@@ -7,12 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		126C873E4AD44C1A9A75A178 /* ShareInboxBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 451026D6C74647F993EB715C /* ShareInboxBridge.m */; };
+		6583CEDB46CC404CB98EF0D2 /* ShareInboxBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C986FA634844918974CADF1 /* ShareInboxBridge.swift */; };
+		2BE69A462B234A809028C396 /* ShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D288FD75E63481F9F1FB7D6 /* ShareInbox.swift */; };
+		CB09006BF81D499B8861DCBA /* ShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D288FD75E63481F9F1FB7D6 /* ShareInbox.swift */; };
 		063FA1FAE834031987BEED33 /* QuietApps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D0A8C57B17D302FE1E58BD2 /* QuietApps.swift */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		177A9555BBC69FF3D42840AF /* MessageUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6DD4CE7CFED46E69AF731A3E /* MessageUI.framework */; };
 		18E79BF99FF8378BD583438A /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05DDAC40003F391888702C4B /* ExpoModulesProvider.swift */; };
 		22D75DA24839D588CD26652E /* SetQuietAppsIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = CABF5DD81ADEBB4314300E02 /* SetQuietAppsIntent.swift */; };
-		24F1C58181D9451EBBB8DC31 /* ShareProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = D098A7AF9A6D4ED89C669D5E /* ShareProtocol.swift */; };
 		255CACB4D6A3015A80A2980A /* QuietAppsModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 8031B4EAFD3C431519313358 /* QuietAppsModule.m */; };
 		32A24D1BC965A85F480D3CFA /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E51C14F264D9937F8A5FF259 /* PrivacyInfo.xcprivacy */; };
 		3D14414CA395094D9653186B /* QuietApps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D0A8C57B17D302FE1E58BD2 /* QuietApps.swift */; };
@@ -49,13 +52,11 @@
 		A1B2C3F02F00112233445566 /* AudioPlaybackModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3F12F00112233445566 /* AudioPlaybackModule.swift */; };
 		A1B2C3F22F00112233445566 /* AudioPlaybackModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3F32F00112233445566 /* AudioPlaybackModule.m */; };
 		A373A022CAE36CDC62903664 /* ChinottoWatchComplication.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B11E586D62D0D020C7EF20C7 /* ChinottoWatchComplication.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		A56C9ADE7C9B4DBAAD1A4369 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7386FB1F3F524E5A95E847F0 /* Constants.swift */; };
 		B4E24EB576884A62888C349F /* ThoughtMeaning.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F973F8D32944C2B473C898 /* ThoughtMeaning.swift */; };
 		B8424F7C89EE483B8A001E42 /* ExpoWidgetsTarget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 83D5F7D606124199A7566CEC /* ExpoWidgetsTarget.appex */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
 		BC5C028C12CB470BA506BD7E /* ThoughtMeaning.m in Sources */ = {isa = PBXBuildFile; fileRef = 473E7647F22C47BE95550838 /* ThoughtMeaning.m */; };
 		C83769A8937B559C0A68F18B /* Pods_Chinotto.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F7FDDC1ECABE2AB3C6675D98 /* Pods_Chinotto.framework */; };
-		CA57C1756E5148F48DFCB0F0 /* ShareIntoFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA57F17E24934552AB3529EE /* ShareIntoFileStore.swift */; };
 		DEE5D5D69D5AA8CCD89257DC /* QuietMessageModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11E2A811B9C9640BF83C9124 /* QuietMessageModule.swift */; };
 		D1728FC3E79D01C327DD685A /* WatchMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B286DD4BD770D381C96E48D /* WatchMark.swift */; };
 		E045AC0031C6377281433DB9 /* WatchMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B286DD4BD770D381C96E48D /* WatchMark.swift */; };
@@ -146,6 +147,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		451026D6C74647F993EB715C /* ShareInboxBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ShareInboxBridge.m; path = Chinotto/ShareInboxBridge.m; sourceTree = SOURCE_ROOT; };
+		8C986FA634844918974CADF1 /* ShareInboxBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShareInboxBridge.swift; path = Chinotto/ShareInboxBridge.swift; sourceTree = SOURCE_ROOT; };
+		1D288FD75E63481F9F1FB7D6 /* ShareInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShareInbox.swift; path = Chinotto/ShareInbox.swift; sourceTree = SOURCE_ROOT; };
 		05DDAC40003F391888702C4B /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-Chinotto/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		11E2A811B9C9640BF83C9124 /* QuietMessageModule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Chinotto/QuietMessageModule.swift; sourceTree = "<group>"; };
 		0B286DD4BD770D381C96E48D /* WatchMark.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchMark.swift; sourceTree = "<group>"; };
@@ -172,7 +176,6 @@
 		6C76B1C7789A437AAA0EFD07 /* ExpoWidgetsTarget.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = ExpoWidgetsTarget.entitlements; path = ExpoWidgetsTarget.entitlements; sourceTree = "<group>"; };
 		6DD4CE7CFED46E69AF731A3E /* MessageUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MessageUI.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/MessageUI.framework; sourceTree = DEVELOPER_DIR; };
 		6EE49FA31CA5544BB158A5B6 /* Archivo-540-94.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = "Archivo-540-94.ttf"; path = "../assets/fonts/Archivo-540-94.ttf"; sourceTree = SOURCE_ROOT; };
-		7386FB1F3F524E5A95E847F0 /* Constants.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = Constants.swift; path = "../../../node_modules/expo-sharing/ios/shared/Constants.swift"; sourceTree = "<group>"; };
 		7D0A8C57B17D302FE1E58BD2 /* QuietApps.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QuietApps.swift; path = Quiet/QuietApps.swift; sourceTree = "<group>"; };
 		8031B4EAFD3C431519313358 /* QuietAppsModule.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = QuietAppsModule.m; path = Chinotto/QuietAppsModule.m; sourceTree = "<group>"; };
 		83D5F7D606124199A7566CEC /* ExpoWidgetsTarget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = undefined; name = ExpoWidgetsTarget.appex; path = ExpoWidgetsTarget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -197,9 +200,7 @@
 		C5391F1CAFEF0A8053F412E6 /* Archivo-540-94.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = "Archivo-540-94.ttf"; path = "../assets/fonts/android/Archivo-540-94.ttf"; sourceTree = "<group>"; };
 		BEA018AE0CA433003D526A91 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS11.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		C9668DBF06D143258D522D10 /* ExpoWidgetsTarget.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = ExpoWidgetsTarget.entitlements; path = ExpoWidgetsTarget.entitlements; sourceTree = "<group>"; };
-		CA57F17E24934552AB3529EE /* ShareIntoFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShareIntoFileStore.swift; path = "../../../node_modules/expo-sharing/ios/shared/ShareIntoFileStore.swift"; sourceTree = "<group>"; };
 		CABF5DD81ADEBB4314300E02 /* SetQuietAppsIntent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SetQuietAppsIntent.swift; path = Quiet/SetQuietAppsIntent.swift; sourceTree = "<group>"; };
-		D098A7AF9A6D4ED89C669D5E /* ShareProtocol.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ShareProtocol.swift; path = "../../../node_modules/expo-sharing/ios/shared/ShareProtocol.swift"; sourceTree = "<group>"; };
 		D60DF4252F9141BA8F6DE4A8 /* expo-sharing-extension.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = "expo-sharing-extension.entitlements"; path = "expo-sharing-extension.entitlements"; sourceTree = "<group>"; };
 		D7F973F8D32944C2B473C898 /* ThoughtMeaning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ThoughtMeaning.swift; path = Chinotto/ThoughtMeaning.swift; sourceTree = "<group>"; };
 		DA453F0E754AEF7BC0B587F6 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -279,6 +280,9 @@
 				A1B2C3F12F00112233445566 /* AudioPlaybackModule.swift */,
 				A1B2C3E32F00112233445566 /* WidgetThoughtsBridge.m */,
 				A1B2C3E12F00112233445566 /* WidgetThoughtsBridge.swift */,
+				451026D6C74647F993EB715C /* ShareInboxBridge.m */,
+				8C986FA634844918974CADF1 /* ShareInboxBridge.swift */,
+				1D288FD75E63481F9F1FB7D6 /* ShareInbox.swift */,
 				D7F973F8D32944C2B473C898 /* ThoughtMeaning.swift */,
 				473E7647F22C47BE95550838 /* ThoughtMeaning.m */,
 				F11748442D0722820044C1D9 /* Chinotto-Bridging-Header.h */,
@@ -464,21 +468,9 @@
 				474C8E5FE7F24A6785F5EC5E /* ShareIntoViewController.swift */,
 				D60DF4252F9141BA8F6DE4A8 /* expo-sharing-extension.entitlements */,
 				FD61FE850E0C42E6BB78C024 /* Info.plist */,
-				F7A4AB31B74142F091D9E541 /* shared */,
 			);
 			name = "expo-sharing-extension";
 			path = "expo-sharing-extension";
-			sourceTree = "<group>";
-		};
-		F7A4AB31B74142F091D9E541 /* shared */ = {
-			isa = PBXGroup;
-			children = (
-				7386FB1F3F524E5A95E847F0 /* Constants.swift */,
-				D098A7AF9A6D4ED89C669D5E /* ShareProtocol.swift */,
-				CA57F17E24934552AB3529EE /* ShareIntoFileStore.swift */,
-			);
-			name = shared;
-			path = shared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -951,6 +943,9 @@
 				A1B2C3F02F00112233445566 /* AudioPlaybackModule.swift in Sources */,
 				A1B2C3F22F00112233445566 /* AudioPlaybackModule.m in Sources */,
 				A1B2C3E02F00112233445566 /* WidgetThoughtsBridge.swift in Sources */,
+				126C873E4AD44C1A9A75A178 /* ShareInboxBridge.m in Sources */,
+				6583CEDB46CC404CB98EF0D2 /* ShareInboxBridge.swift in Sources */,
+				CB09006BF81D499B8861DCBA /* ShareInbox.swift in Sources */,
 				A1B2C3E22F00112233445566 /* WidgetThoughtsBridge.m in Sources */,
 				B4E24EB576884A62888C349F /* ThoughtMeaning.swift in Sources */,
 				BC5C028C12CB470BA506BD7E /* ThoughtMeaning.m in Sources */,
@@ -986,9 +981,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				746E5E8B2E164054B57BD439 /* ShareIntoViewController.swift in Sources */,
-				A56C9ADE7C9B4DBAAD1A4369 /* Constants.swift in Sources */,
-				24F1C58181D9451EBBB8DC31 /* ShareProtocol.swift in Sources */,
-				CA57C1756E5148F48DFCB0F0 /* ShareIntoFileStore.swift in Sources */,
+				2BE69A462B234A809028C396 /* ShareInbox.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1174,6 +1167,7 @@
 				CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = "expo-sharing-extension/expo-sharing-extension.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -1183,7 +1177,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "expo-sharing-extension/Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "expo-sharing-extension";
+				INFOPLIST_KEY_CFBundleDisplayName = Chinotto;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1243,6 +1237,7 @@
 				CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = "expo-sharing-extension/expo-sharing-extension.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -1253,7 +1248,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "expo-sharing-extension/Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "expo-sharing-extension";
+				INFOPLIST_KEY_CFBundleDisplayName = Chinotto;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				LD_RUNPATH_SEARCH_PATHS = (

@@ -68,6 +68,7 @@ export type CaptureInput = {
     urlRaw: string;
     sourceApp?: string | null;
     selectedText?: string | null;
+    title?: string | null;
   } | null;
   voice?: {
     audioPath: string;
@@ -278,12 +279,13 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
           id
         );
         if (row) {
-          // Enrichment is derived and may never arrive. The domain is the one thing that can
-          // be read from the string itself, so it is filled in offline and the rest waits.
+          // Keep the title supplied with the share in the same commit as the encounter.
           await db.runAsync(
-            `INSERT INTO encounter_enrichment (encounter_id, domain, state) VALUES (?, ?, 'pending')`,
+            `INSERT INTO encounter_enrichment (encounter_id, domain, title, state) VALUES (?, ?, ?, ?)`,
             row.id,
-            domainOf(encounter.urlRaw)
+            domainOf(encounter.urlRaw),
+            encounter.title ?? null,
+            encounter.title ? 'ok' : 'pending'
           );
         }
       }
@@ -337,6 +339,12 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
       voice: { audioPath: receipt.path, durationMs: receipt.durationMs,
         audioIncomplete: receipt.incomplete, queueReadback: true } });
     return 'saved';
+  }
+
+  async function captureShare(input: CaptureInput & { id: string }) {
+    // A replay of this delivery must stay consumed even after removal of its thought.
+    if (await db.getFirstAsync('SELECT id FROM fragments WHERE id = ?', input.id)) return;
+    await capture(input);
   }
 
   /* --------------------------------------------------------------- correction */
@@ -766,6 +774,7 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
     writeCaptureDraft: serializeRecordWrite(writeCaptureDraft),
     // write
     capture: serializeRecordWrite(capture),
+    captureShare: serializeRecordWrite(captureShare),
     recoverCompletedVoice: serializeRecordWrite(recoverCompletedVoice),
     correct: serializeRecordWrite(correct),
     continueFrom: serializeRecordWrite(continueFrom),

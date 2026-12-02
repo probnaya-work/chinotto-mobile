@@ -51,6 +51,7 @@ import type { AudioPlaybackPort } from './playback';
 import { createRecordStore, type RecordStore } from './store';
 import { createVoiceCapture, finalAudioFailure, type VoiceEngine } from './voice';
 import { readShare, type ShareIntake, type SharePayloadLike } from './share';
+import { createShareIntake, type ShareInboxPort } from './shareIntake';
 import { useSyncSurface, type SyncPorts } from './useSyncSurface';
 import { initAnalyticsOptIn, isOptIn, setOptIn, setUmami } from '../analytics/analytics';
 import { loadFeedbackPreference, thoughtLanded } from './feedback';
@@ -118,6 +119,7 @@ export type Services = {
   /** Payloads from the share extension, or null when the app was not opened by one. */
   incomingShare: SharePayloadLike[] | null;
   onShareHandled: () => void;
+  shareInbox?: ShareInboxPort;
   /** What this phone can do. Defaults to the platform's own answer. */
   capabilities?: PlatformCapabilities;
   /** The legacy sync hooks the bridge needs. Omitted when sync is not configured. */
@@ -692,6 +694,22 @@ export function ChinottoApp({ services }: { services: Services }) {
 
   /* --------------------------------------------------------------------- share */
 
+  const shareInbox = services.shareInbox;
+  useEffect(() => {
+    if (!shareInbox) return;
+    const intake = createShareIntake(shareInbox, store);
+    const run = () => {
+      void intake.run().catch(() => { /* The inbox will be read again on foreground. */ });
+    };
+    const first = setTimeout(() => {
+      if (!AppState.currentState || AppState.currentState === 'active') run();
+    }, 1200);
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') run();
+    });
+    return () => { clearTimeout(first); foreground.remove(); };
+  }, [shareInbox, store]);
+
   useEffect(() => {
     // Nothing arrived is not something to handle. Saying it was handled is how a share
     // gets marked taken before it is made.
@@ -720,19 +738,14 @@ export function ChinottoApp({ services }: { services: Services }) {
   const leaveShare = useCallback(async () => {
     if (!share) return;
     const words = shareWords.trim();
-    const created = await store.capture({
+    await store.capture({
       body: share.url ? words : (share.text ?? words),
       method: 'shared',
       origin: 'share',
       encounter: share.url
-        ? { urlRaw: share.url, sourceApp: 'share', selectedText: share.selectedText }
+        ? { urlRaw: share.url, sourceApp: 'share', selectedText: share.selectedText, title: share.title }
         : null,
     });
-    // The sharing app's title is enrichment, not the person's words, so it goes where
-    // enrichment goes rather than into the body.
-    if (share.url && share.title) {
-      await store.setEnrichment(created.id, { state: 'ok', title: share.title });
-    }
     thoughtLanded();
     setShare(null);
     setShareWords('');

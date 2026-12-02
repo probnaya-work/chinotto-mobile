@@ -16,8 +16,10 @@
 import { useRecordTheme } from './appearance';
 import React, { useCallback, useEffect, useRef } from 'react';
 import {
+  Alert,
   Animated,
   Easing,
+  Linking,
   Platform,
   Pressable,
   Text,
@@ -601,7 +603,7 @@ function Moment({
         </>
       ) : (
         <React.Fragment key={`body:${fontScale}`}>
-          {isQuoteOnly(m) ? (
+          {m.selectedText?.trim() ? (
             <Text
               style={[
                 type({ size: 15, width: 100, lineHeight: 1.35, color: ink.far }),
@@ -698,9 +700,24 @@ function Moment({
             </View>
           ) : null}
           {m.url ? (
-            <Text style={[type({ size: 12, width: 90, color: ink.meta }), { marginTop: 4 }]}>
-              {m.title ? `${m.domain ?? ''} · ${m.title}` : (m.domain ?? m.url)}
-            </Text>
+            m.method === 'shared' && /^https?:\/\/\S+$/i.test(m.url) ? (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`open source · ${m.title ?? m.domain ?? m.url}`}
+                onPress={() => {
+                  if (m.url) void Linking.openURL(m.url).catch(() => Alert.alert('Could not open source'));
+                }}
+                style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
+              >
+                <Text style={type({ size: 12, width: 90, color: agency.ink })}>
+                  {[m.title, m.domain ?? m.url].filter(Boolean).join(' · ')} ↗
+                </Text>
+              </Pressable>
+            ) : (
+              <Text style={[type({ size: 12, width: 90, color: ink.meta }), { marginTop: 4 }]}>
+                {m.title ? `${m.domain ?? ''} · ${m.title}` : (m.domain ?? m.url)}
+              </Text>
+            )
           ) : null}
 
           {!quietReading && props.shownPrevious[m.id] && m.previousBody ? (

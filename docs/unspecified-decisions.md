@@ -737,3 +737,24 @@ replay outstanding receipts using their original IDs. Explicit discard drops
 the receipt, and an existing ID is acknowledged without inserting another
 thought. Audio still open when the process is killed falls outside this recovery
 path. File closure, replay and discard across interruptions require iPhone acceptance.
+
+## Saving from the iPhone share sheet
+
+The Chinotto share extension accepts text and web links. Save confirms the
+preview inside the source app. For a linked share the note field is optional
+and stays separate from the quotation. A text-only share lands as text and can
+be continued in Record. The preview shows at most 400 characters. Record keeps
+the whole delivered text and the web URL supplied by the source, including its
+query and fragment. The date comes from confirmation in the share sheet.
+
+The extension writes a protected file in the existing App Group and completes
+the system request after the file is written. Each confirmation has its own ID.
+Record imports from the inbox on foreground and checks again 1.2 seconds into
+a cold launch to give capture priority. Acknowledgement follows the local
+transaction. Failed imports stay queued and replay uses the same ID. Record
+protection applies when opening the saved material.
+
+On iPhone, verify ChatGPT and Safari payloads, saving twice before opening
+Chinotto, cancel, airplane mode, and a protected Record. Verify that long shares
+retain their last line and that a source URL returns to the available conversation
+or page when tapped. The URL and title reflect the fields the host supplied.

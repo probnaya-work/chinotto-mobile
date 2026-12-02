@@ -1,293 +1,180 @@
 import UIKit
-import Social
-import MobileCoreServices
 import UniformTypeIdentifiers
-import AVFoundation
 
-class ShareIntoViewController: SLComposeServiceViewController {
-  // Only the following two properties cause a hard-crash of the share extension, because the failure originates from
-  // plugin misconfiguration. Other errors should be handled in the view controller and preferrably print a message, because it
-  // is not possible for our users to handle them at runtime.
-  private var hostAppScheme: String {
-    guard let _hostAppScheme = Bundle.main.object(forInfoDictionaryKey: "MainTargetUrlScheme") as? String else {
-      fatalError("Expo-sharing has failed to to load the app scheme from `Info.plist`. Make sure the `expo-sharing` config plugin is configured correctly.")
-    }
-    return _hostAppScheme
+final class ShareIntoViewController: UIViewController {
+  private struct Content {
+    var url: String?
+    var title: String?
+    var texts: [String] = []
   }
 
-  nonisolated private var appGroupId: String {
-    guard let _appGroupId = Bundle.main.object(forInfoDictionaryKey: "AppGroupId") as? String else {
-      fatalError("Expo-sharing has failed to load the app group ID from `Info.plist`. Make sure the `expo-sharing` config plugin is configured correctly.")
-    }
-    return _appGroupId
-  }
+  private let deliveryID = UUID().uuidString.lowercased()
+  private var content: Content?
+  private let preview = UILabel()
+  private let source = UILabel()
+  private let note = UITextField()
+  private let saveButton = UIButton(type: .system)
+  private let cancelButton = UIButton(type: .system)
 
-  // MARK: - Lifecycle
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = .systemBackground
+    buildView()
 
-  override func didSelectPost() {
-    // This is called if the standard Apple UI "Post" button is pressed.
-    // Since we are redirecting immediately in viewWillAppear, should never be reached,
-    // but good to have.
-    handleShare()
-  }
-
-  override func viewWillAppear(_ animated: Bool) {
-    // Immediately start processing when view appears
-    handleShare()
-    super.viewWillAppear(animated)
-  }
-
-  // MARK: - Core Logic
-
-  private func handleShare() {
-    guard let items = extensionContext?.inputItems as? [NSExtensionItem] else {
-      self.extensionContext?.completeRequest(returningItems: nil)
-      return
-    }
-
+    let items = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
     Task {
-      let payload = await Task.detached(priority: .userInitiated) {
-        return await self.processInputItems(items)
-      }.value
+      let loaded = await read(items)
+      guard loaded.url != nil || !loaded.texts.isEmpty else {
+        preview.text = "This item has no text or web link to save."
+        return
+      }
+      content = loaded
+      let text = loaded.texts.joined(separator: "\n\n")
+      let excerpt = text.prefix(401)
+      preview.text = excerpt.isEmpty ? (loaded.title ?? loaded.url) : String(excerpt.prefix(400))
+      if excerpt.count > 400 { preview.text?.append("…") }
+      source.text = loaded.url
+      source.isHidden = loaded.url == nil || loaded.url == preview.text
+      // The note belongs to a linked encounter. A text-only share can be continued in Record.
+      note.isHidden = loaded.url == nil
+      saveButton.isEnabled = true
+    }
+  }
 
-      if !payload.isEmpty {
-        saveToUserDefaults(payload)
-        openParentApp()
-      } else {
-        self.extensionContext?.completeRequest(returningItems: nil, completionHandler: nil)
+  private func buildView() {
+    preview.font = .preferredFont(forTextStyle: .body)
+    preview.adjustsFontForContentSizeCategory = true
+    preview.numberOfLines = 0
+    preview.text = "Preparing…"
+
+    source.font = .preferredFont(forTextStyle: .footnote)
+    source.adjustsFontForContentSizeCategory = true
+    source.textColor = .secondaryLabel
+    source.lineBreakMode = .byTruncatingMiddle
+    source.isHidden = true
+
+    note.placeholder = "Why keep it? (optional)"
+    note.accessibilityLabel = "Why keep it? (optional)"
+    note.font = .preferredFont(forTextStyle: .body)
+    note.adjustsFontForContentSizeCategory = true
+    note.borderStyle = .roundedRect
+    note.isHidden = true
+
+    saveButton.configuration = .filled()
+    saveButton.configuration?.title = "Save to Chinotto"
+    saveButton.isEnabled = false
+    saveButton.addTarget(self, action: #selector(save), for: .touchUpInside)
+
+    cancelButton.configuration = .plain()
+    cancelButton.configuration?.title = "Cancel"
+    cancelButton.addTarget(self, action: #selector(cancel), for: .touchUpInside)
+
+    let actions = UIStackView(arrangedSubviews: [saveButton, cancelButton])
+    actions.axis = .vertical
+    actions.spacing = 4
+    actions.translatesAutoresizingMaskIntoConstraints = false
+    let fields = UIStackView(arrangedSubviews: [preview, source, note])
+    fields.axis = .vertical
+    fields.spacing = 12
+    fields.translatesAutoresizingMaskIntoConstraints = false
+    let scroll = UIScrollView()
+    scroll.keyboardDismissMode = .interactive
+    scroll.translatesAutoresizingMaskIntoConstraints = false
+    scroll.addSubview(fields)
+    view.addSubview(scroll)
+    view.addSubview(actions)
+    let safe = view.safeAreaLayoutGuide
+    NSLayoutConstraint.activate([
+      scroll.topAnchor.constraint(equalTo: safe.topAnchor, constant: 24),
+      scroll.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 24),
+      scroll.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -24),
+      scroll.bottomAnchor.constraint(equalTo: actions.topAnchor, constant: -12),
+      fields.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+      fields.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+      fields.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+      fields.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+      fields.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+      actions.leadingAnchor.constraint(equalTo: scroll.leadingAnchor),
+      actions.trailingAnchor.constraint(equalTo: scroll.trailingAnchor),
+      actions.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor, constant: -12),
+      saveButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+      cancelButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+    ])
+  }
+
+  @objc private func save() {
+    guard let content, saveButton.isEnabled else { return }
+    saveButton.isEnabled = false
+    saveButton.configuration?.showsActivityIndicator = true
+    cancelButton.isEnabled = false
+    let delivery = ShareDelivery(
+      id: deliveryID, capturedAtMs: Date().timeIntervalSince1970 * 1000,
+      url: content.url, title: content.title, texts: content.texts,
+      note: content.url == nil ? nil : note.text?.trimmingCharacters(in: .whitespacesAndNewlines)
+    )
+    Task {
+      do {
+        try await Task.detached(priority: .userInitiated) { try ShareInbox.save(delivery) }.value
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        extensionContext?.completeRequest(returningItems: nil)
+      } catch {
+        saveButton.configuration?.showsActivityIndicator = false
+        saveButton.isEnabled = true
+        cancelButton.isEnabled = true
+        let alert = UIAlertController(title: "Could not save to Chinotto", message: "The share is still here. Try saving again.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
       }
     }
   }
 
-  nonisolated private func processInputItems(_ items: [NSExtensionItem]) async -> [SharePayload] {
-    var results: [SharePayload] = []
-    ShareIntoFileStore(appGroupId: appGroupId)?.removeStaleFiles()
+  @objc private func cancel() {
+    extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
+  }
 
+  private func read(_ items: [NSExtensionItem]) async -> Content {
+    var content = Content()
     for item in items {
-      guard let attachments = item.attachments else { continue }
-
-      for provider in attachments {
-        if let payload = await parseProvider(provider) {
-          results.append(payload)
+      var texts: [String] = []
+      for provider in item.attachments ?? [] {
+        if content.url == nil,
+           !provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
+           let url = await Self.load(provider, type: .url), Self.isWebURL(url) {
+          content.url = url
+          content.title = item.attributedTitle?.string
         }
+        if let text = await Self.load(provider, type: .text) { texts.append(text) }
+      }
+      if let text = item.attributedContentText?.string { texts.append(text) }
+      for text in texts {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty, !content.texts.contains(trimmed) { content.texts.append(trimmed) }
       }
     }
-
-    return results
+    if content.url == nil, content.texts.count == 1, let text = content.texts.first, Self.isWebURL(text) {
+      content.url = text
+      content.texts.removeAll()
+    }
+    return content
   }
 
-  private func saveToUserDefaults(_ payload: [SharePayload]) {
-    guard let userDefaults = UserDefaults(suiteName: appGroupId) else {
-      print("Error: Expo-sharing could not initialize UserDefaults with group: \(appGroupId)")
-      return
-    }
-
-    if let encoded = try? JSONEncoder().encode(payload) {
-      userDefaults.set(encoded, forKey: SHARE_INTO_DEFAULTS_KEY)
-      userDefaults.synchronize()
-    } else {
-      print("Error: Expo-sharing has failed to serialize shared data to JSON")
-    }
+  private static func isWebURL(_ text: String) -> Bool {
+    guard text.rangeOfCharacter(from: .whitespacesAndNewlines) == nil,
+          let url = URL(string: text), let scheme = url.scheme?.lowercased()
+    else { return false }
+    return (scheme == "http" || scheme == "https") && !(url.host?.isEmpty ?? true)
   }
 
-  // MARK: - Provider Parsing
-
-  private func parseProvider(_ provider: NSItemProvider) async -> SharePayload? {
-    if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) &&
-    !provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-      return await handleWebURL(provider)
-    }
-
-    if provider.hasItemConformingToTypeIdentifier(UTType.audio.identifier) {
-      return await handleFile(provider, type: .audio, utType: .audio)
-    }
-
-    if provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) {
-      return await handleFile(provider, type: .video, utType: .movie)
-    }
-
-    if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
-      return await handleFile(provider, type: .image, utType: .image)
-    }
-
-    if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) ||
-    provider.hasItemConformingToTypeIdentifier(UTType.pdf.identifier) {
-      return await handleFile(provider, type: .file, utType: .data)
-    }
-
-    if provider.hasItemConformingToTypeIdentifier(UTType.text.identifier) {
-      return await handleText(provider)
-    }
-
-    return nil
-  }
-
-  // MARK: - Handlers
-
-  private func handleText(_ provider: NSItemProvider) async -> SharePayload? {
+  private static func load(_ provider: NSItemProvider, type: UTType) async -> String? {
+    guard provider.hasItemConformingToTypeIdentifier(type.identifier) else { return nil }
     return await withCheckedContinuation { continuation in
-      provider.loadItem(forTypeIdentifier: UTType.text.identifier, options: nil) { item, _ in
-        guard let text = item as? String else {
-          continuation.resume(returning: nil)
-          return
-        }
-
-        let payload = SharePayload(
-          type: .text,
-          value: text,
-          mimeType: "text/plain",
-          metadata: nil
-        )
-        continuation.resume(returning: payload)
+      provider.loadItem(forTypeIdentifier: type.identifier, options: nil) { value, _ in
+        if let url = value as? URL { continuation.resume(returning: url.absoluteString) }
+        else if let text = value as? String { continuation.resume(returning: text) }
+        else if let rich = value as? NSAttributedString { continuation.resume(returning: rich.string) }
+        else if let data = value as? Data { continuation.resume(returning: String(data: data, encoding: .utf8)) }
+        else { continuation.resume(returning: nil) }
       }
     }
-  }
-
-  private func handleWebURL(_ provider: NSItemProvider) async -> SharePayload? {
-    return await withCheckedContinuation { continuation in
-      provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { item, _ in
-        guard let url = item as? URL else {
-          continuation.resume(returning: nil)
-          return
-        }
-
-        let payload = SharePayload(
-          type: .url,
-          value: url.absoluteString,
-          mimeType: "text/html",
-          metadata: nil
-        )
-        continuation.resume(returning: payload)
-      }
-    }
-  }
-
-  private func handleFile(_ provider: NSItemProvider, type: ShareType, utType: UTType) async -> SharePayload? {
-    return await withCheckedContinuation { continuation in
-      let identifier = provider.registeredTypeIdentifiers.first { providerIdentifier in
-        UTType(providerIdentifier)?.conforms(to: utType) ?? false
-      } ?? utType.identifier
-
-      provider.loadItem(forTypeIdentifier: identifier, options: nil) { item, _ in
-        if let url = item as? URL {
-          let result = self.copyAndProcessFile(url: url, type: type)
-          continuation.resume(returning: result)
-          return
-        }
-
-        if let data = item as? Data {
-          let fileName = UUID().randomFilename(forTypeIdentifier: identifier)
-          let result = self.saveDataToAppGroup(
-            data: data,
-            fileName: fileName,
-            type: type,
-            mimeType: UTType(identifier)?.preferredMIMEType
-          )
-          continuation.resume(returning: result)
-          return
-        }
-
-        if type == .image, let image = item as? UIImage, let data = image.pngData() {
-          let fileName = UUID().uuidString + ".png"
-          let result = self.saveDataToAppGroup(data: data, fileName: fileName, type: .image, mimeType: "image/png")
-          continuation.resume(returning: result)
-          return
-        }
-
-        continuation.resume(returning: nil)
-      }
-    }
-  }
-
-  // MARK: - File Management
-
-  private func copyAndProcessFile(url: URL, type: ShareType) -> SharePayload? {
-    let fileName = safeShareFileName(url.lastPathComponent, fallback: UUID().uuidString)
-    guard let destinationURL = try? ShareIntoFileStore(appGroupId: appGroupId)?.makeDestination(fileName: fileName) else {
-      return nil
-    }
-
-    do {
-      try FileManager.default.copyItem(at: url, to: destinationURL)
-    } catch {
-      print("Error copying file: \(error)")
-      try? FileManager.default.removeItem(at: destinationURL.deletingLastPathComponent())
-      return nil
-    }
-
-    let size = try? FileManager.default.attributesOfItem(atPath: destinationURL.path)[.size] as? Int
-    let fileExt = destinationURL.pathExtension
-    let mimeType = UTType(filenameExtension: fileExt)?.preferredMIMEType ?? "application/octet-stream"
-
-    let metadata = ShareMetadata(
-      originalName: fileName,
-      size: size
-    )
-
-    return SharePayload(
-      type: type,
-      value: destinationURL.absoluteString,
-      mimeType: mimeType,
-      metadata: metadata
-    )
-  }
-
-  private func saveDataToAppGroup(data: Data, fileName: String, type: ShareType, mimeType: String?) -> SharePayload? {
-    guard let destinationURL = try? ShareIntoFileStore(appGroupId: appGroupId)?.makeDestination(fileName: fileName) else {
-      return nil
-    }
-
-    do {
-      try data.write(to: destinationURL)
-    } catch {
-      try? FileManager.default.removeItem(at: destinationURL.deletingLastPathComponent())
-      return nil
-    }
-
-    return SharePayload(
-      type: type,
-      value: destinationURL.absoluteString,
-      mimeType: mimeType ?? "application/octet-stream",
-      metadata: ShareMetadata(originalName: fileName, size: data.count)
-    )
-  }
-
-  // MARK: - Open main app
-
-  @MainActor
-  func openParentApp() {
-    guard let url = URL(string: "\(hostAppScheme)://expo-sharing") else {
-      fatalError("The app scheme \(hostAppScheme) is invalid - it is not possible to create a valid deep link URL with it")
-    }
-
-    openURL(url)
-    self.close()
-  }
-
-  // This is a hack that allows us to open the main app target from a share-extension target. Technically this is really
-  // discouraged by apple, but I've found that multiple apps exist that use this method and pass the App Store review.
-  // We should mention this as a possible future issue in the docs.
-  private func openURL(_ url: URL) {
-    var responder: UIResponder? = self
-    while responder != nil {
-      if let application = responder as? UIApplication {
-        application.open(url, options: [:], completionHandler: nil)
-      }
-      responder = responder?.next
-    }
-  }
-
-  private func close() {
-    self.extensionContext?.completeRequest(returningItems: nil, completionHandler: nil)
-  }
-}
-
-private extension UUID {
-  func randomFilename(forTypeIdentifier identifier: String) -> String {
-    var ext = ""
-    if let preferredExtension = UTType(identifier)?.preferredFilenameExtension {
-      ext = ".\(preferredExtension)"
-    }
-    return UUID().uuidString + ext
   }
 }
