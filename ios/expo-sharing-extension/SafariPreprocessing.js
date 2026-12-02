@@ -1,6 +1,6 @@
 /* Safari returns the selected range separately from its suggested share title. */
 var ExtensionPreprocessingJS = {
-  run: function (arguments) {
+  run: function (context) {
     var selected = window.getSelection();
     var text = selected ? selected.toString() : '';
     var field = document.activeElement;
@@ -9,7 +9,7 @@ var ExtensionPreprocessingJS = {
         typeof field.selectionStart === 'number' && typeof field.selectionEnd === 'number') {
       text = field.value.slice(field.selectionStart, field.selectionEnd);
     }
-    arguments.completionFunction({
+    context.completionFunction({
       url: document.URL,
       title: document.title,
       selectedText: text

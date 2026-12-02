@@ -12,7 +12,7 @@ function fromSafari(selection: string, field?: object) {
     window: { getSelection: () => ({ toString: () => selection }) },
     complete: (result: typeof page) => { page = result; },
   };
-  runInNewContext(source + '\nExtensionPreprocessingJS.run({ completionFunction: complete });', context);
+  runInNewContext('"use strict";\n' + source + '\nExtensionPreprocessingJS.run({ completionFunction: complete });', context);
   return readShareDelivery({ id: 'delivery', capturedAtMs: 1, url: page.url,
     title: page.title, texts: page.selectedText ? [page.selectedText] : [] });
 }
