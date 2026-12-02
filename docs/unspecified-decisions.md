@@ -720,3 +720,12 @@ Ending a short recording keeps audio reported by the recorder. If an ordinary St
 no audio or words, the capture surface explains that the attempt recorded nothing. Delayed
 audio and speech callbacks from an earlier session cannot update the current one. Timing,
 consecutive captures and the first words of each clip require physical iPhone acceptance.
+
+## Capture recovery
+
+The current text draft lives in the Record database on this device. Typing
+schedules a write after 180 ms of inactivity. Submit, backgrounding and unmount
+also flush the latest draft. The save transaction consumes the exact submitted
+draft. A failed save keeps the input available to retry, and a successful save
+leaves any newer edits in the field. Find queries stay out of the draft. With
+Record protection enabled, a persisted draft is read after unlock.

@@ -62,7 +62,8 @@ export function useRecord(
   const [judgements, setJudgements] = useState<Record<string, 'confirmed' | 'rejected'>>({});
   const [ready, setReady] = useState(false);
 
-  const { input, inputNow, setInput, startFind, leaveFind, finding, captureInput, setCaptureInput } = useFindInput();
+  const { input, inputNow, setInput, startFind, leaveFind, finding, captureInput, setCaptureInput,
+    captureNow, captureRevision, flushDraft } = useFindInput(store, readEnabled);
   const [inputFocused, setInputFocused] = useState(false);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
 
@@ -384,6 +385,30 @@ export function useRecord(
 
   /* -------------------------------------------------------------------- capture */
 
+  const savingCapture = useRef(false);
+  const [captureError, setCaptureError] = useState(false);
+  const saveCapture = useCallback(async (body: string) => {
+    if (savingCapture.current || !body.trim()) return null;
+    const raw = captureNow.current;
+    const revision = captureRevision.current;
+    savingCapture.current = true;
+    setCaptureError(false);
+    // Queue any last keystrokes before the transaction that consumes this exact draft.
+    flushDraft();
+    try {
+      const created = await store.capture({ body, origin: 'mobile', consumeDraft: raw });
+      if (captureRevision.current === revision) setCaptureInput('');
+      return created;
+    } catch {
+      setCaptureError(true);
+      return null;
+    } finally {
+      savingCapture.current = false;
+    }
+  }, [store, captureNow, captureRevision, flushDraft, setCaptureInput]);
+
+  const submitLocked = useCallback(async () => Boolean(await saveCapture(captureNow.current)), [saveCapture, captureNow]);
+
   const submit = useCallback(async () => {
     const text = inputNow.current.trim();
     if (!text || text.startsWith('/')) return;
@@ -399,9 +424,8 @@ export function useRecord(
       return;
     }
 
-    // Cleared before anything else happens: capture must never look like it is waiting.
-    setInput('');
-    const created = await store.capture({ body: text, origin: 'mobile' });
+    const created = await saveCapture(text);
+    if (!created) return;
 
     thoughtLanded();
     setJustSaved({ id: created.id, at: nowFn() });
@@ -411,7 +435,7 @@ export function useRecord(
       void bridge.mirrorFragment(created.id);
       await enqueueRead((isCurrent) => refreshFragments([created.id], isCurrent));
     }
-  }, [inputNow, material, store, bridge, subscribeToFragments, enqueueRead, refreshFragments, nowFn, setInput]);
+  }, [inputNow, material, saveCapture, bridge, subscribeToFragments, enqueueRead, refreshFragments, nowFn, setInput]);
 
   /** The twelve seconds close on their own. */
   useEffect(() => {
@@ -651,6 +675,8 @@ export function useRecord(
     inputFocused,
     setInputFocused,
     submit,
+    submitLocked,
+    captureError,
 
     anchor,
     setAnchor,

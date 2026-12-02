@@ -48,7 +48,7 @@ type MicGesture = {
 
 export type EdgeNotice =
   | { kind: 'mic'; text: string; action?: string; onAction?: () => void }
-  | { kind: 'held' | 'reminder'; text: string }
+  | { kind: 'held' | 'reminder' | 'capture'; text: string }
   | { kind: 'undo'; text: string; secondsLeft: number; onUndo: () => void }
   | { kind: 'sync'; text: string; urgent: boolean; onOpen: () => void }
   | { kind: 'update'; version: string; onUpdate: () => void; onLater: () => void };
@@ -669,6 +669,7 @@ function Notice({ notice }: { notice: EdgeNotice }) {
           {` · ${notice.secondsLeft}s`}
         </Text>
       );
+    case 'capture':
     case 'reminder':
       return <Text accessibilityRole="alert" style={base}>{notice.text}</Text>;
     case 'held':

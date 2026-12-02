@@ -18,7 +18,7 @@
 
 import { RETURN_COOLDOWN_MS, type SavedReturn } from './model/returns';
 import { rebuildLineContaining } from './lineIndex';
-import { NOT_BLANK } from './migrate';
+import { NOT_BLANK, setMeta } from './migrate';
 import { domainOf, soleUrlIn, urlKey } from './urlKey';
 import { READBACK_QUEUED } from './transcripts';
 import { serializeRecordWrite, type RecordDb } from './db';
@@ -35,6 +35,7 @@ export const MAX_HELD = 5;
 export const UNDO_WINDOW_MS = 8000;
 /** How much of the record is held in memory at once. A safety limit, not a design one. */
 export const RECORD_CAP = 50_000;
+const CAPTURE_DRAFT_KEY = 'capture.draft';
 
 export class HoldLimitReached extends Error {
   constructor() {
@@ -57,6 +58,8 @@ export type CaptureInput = {
    */
   id?: string;
   body: string;
+  /** Clear this exact local draft only if the thought commits. */
+  consumeDraft?: string;
   method?: CaptureMethod;
   origin?: CaptureOrigin;
   /** An explicit moment, for material that arrived from somewhere with its own timestamp. */
@@ -239,6 +242,7 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
     const method: CaptureMethod =
       input.method ?? (input.voice ? 'voice' : encounter ? 'url' : 'typed');
 
+    let captured: Material | null = null;
     await db.withTransactionAsync(async () => {
       await db.runAsync(
         `INSERT INTO fragments (id, body, captured_at, capture_method, capture_origin)
@@ -295,10 +299,26 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
           input.voice.queueReadback ? READBACK_QUEUED : null
         );
       }
+
+      if (input.consumeDraft !== undefined) {
+        await db.runAsync('DELETE FROM record_meta WHERE key = ? AND value = ?', CAPTURE_DRAFT_KEY, input.consumeDraft);
+      }
+      captured = await getFragment(id);
+      if (!captured) throw new Error('The saved thought could not be read.');
     });
 
     changed(id, 'fragment');
-    return (await getFragment(id))!;
+    return captured!;
+  }
+
+  async function readCaptureDraft(): Promise<string> {
+    const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM record_meta WHERE key = ?', CAPTURE_DRAFT_KEY);
+    return row?.value ?? '';
+  }
+
+  async function writeCaptureDraft(value: string): Promise<void> {
+    if (value) await setMeta(db, CAPTURE_DRAFT_KEY, value);
+    else await db.runAsync('DELETE FROM record_meta WHERE key = ?', CAPTURE_DRAFT_KEY);
   }
 
   /* --------------------------------------------------------------- correction */
@@ -724,6 +744,8 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
     traceJudgements,
     connectionRejections,
     encountersOf,
+    readCaptureDraft,
+    writeCaptureDraft: serializeRecordWrite(writeCaptureDraft),
     // write
     capture: serializeRecordWrite(capture),
     correct: serializeRecordWrite(correct),

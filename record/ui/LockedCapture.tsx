@@ -1,5 +1,5 @@
 import { useRecordTheme } from './appearance';
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Animated, Pressable, Text, View, type TextInputInstance } from 'react-native';
 import { Edge, useReducedMotion, type EdgeProps } from './Edge';
 import { RecordOpening } from './record-opening';
@@ -7,9 +7,10 @@ import { useKeyboardInset } from './useKeyboardInset';
 
 import { type } from './type';
 
-export function LockedCapture({ inputRef, capture, words, change, onInputActivity, onUnlock, busy, error, onSettings, voice }: {
+export function LockedCapture({ inputRef, capture, captureError, words, change, onInputActivity, onUnlock, busy, error, onSettings, voice }: {
   inputRef: React.RefObject<TextInputInstance | null>;
-  capture: (body: string) => Promise<unknown>;
+  capture: () => Promise<boolean>;
+  captureError: boolean;
   words: string;
   change: (text: string) => void;
   onInputActivity?: () => void;
@@ -21,22 +22,16 @@ export function LockedCapture({ inputRef, capture, words, change, onInputActivit
 }) {
   const { ink, SURFACE } = useRecordTheme();
 
-  const wordsNow = useRef(words);
-  wordsNow.current = words;
   const [message, setMessage] = useState('the record is locked. a new thought can still land.');
   const [focused, setFocused] = useState(false);
   const keyboardInset = useKeyboardInset();
   const reducedMotion = useReducedMotion();
   const save = async () => {
-    const text = wordsNow.current;
-    if (!text.trim()) return;
-    change('');
-    try { await capture(text); setMessage('saved on this phone.'); }
-    catch { change(text); setMessage('could not save. your words are still here.'); }
+    if (await capture()) setMessage('saved on this phone.');
   };
   return <View style={{ flex: 1, backgroundColor: SURFACE, paddingTop: 90 }}>
     <View style={{ paddingHorizontal: 24, gap: 18 }}>
-      <Text style={type({ size: 15, width: 90, color: ink.meta })}>{error ?? message}</Text>
+      <Text style={type({ size: 15, width: 90, color: ink.meta })}>{error ?? (captureError ? 'could not save. your words are still here.' : message)}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="open the record" disabled={busy} onPress={onUnlock}>
         <Text style={type({ size: 17, width: 90, color: ink.near })}>{busy ? 'authenticating…' : 'open the record ›'}</Text>
       </Pressable>
@@ -48,7 +43,7 @@ export function LockedCapture({ inputRef, capture, words, change, onInputActivit
       bottom: keyboardInset, justifyContent: 'center' }}>
       <RecordOpening reducedMotion={reducedMotion} />
     </Animated.View> : null}
-    <Edge captureOnly input={words} onChangeInput={(text) => { onInputActivity?.(); wordsNow.current = text; change(text); }} onSubmit={() => void save()} inputRef={inputRef}
+    <Edge captureOnly input={words} onChangeInput={(text) => { onInputActivity?.(); change(text); }} onSubmit={() => void save()} inputRef={inputRef}
       focused={focused} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onPressCaret={() => inputRef.current?.focus()}
       anchored={false} onClearAnchor={() => {}} findSummary={null} notices={[]}
       keyboardInset={keyboardInset} {...voice} />

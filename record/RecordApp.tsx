@@ -506,6 +506,7 @@ export function RecordApp(props: RecordAppProps) {
   /* ------------------------------------------------------------------ notices */
 
   const notices: EdgeNotice[] = [];
+  if (record.captureError) notices.push({ kind: 'capture', text: 'could not save. your words are still here.' });
   if (micNotice) {
     notices.push({
       kind: 'mic',
@@ -602,7 +603,8 @@ export function RecordApp(props: RecordAppProps) {
   if (props.privacy?.locked) return <LockedCapture
     inputRef={inputRef} words={record.captureInput} change={record.setCaptureInput}
     onInputActivity={props.onCaptureInputActivity}
-    capture={(body) => props.store.capture({ body, origin: 'mobile' })}
+    capture={record.submitLocked}
+    captureError={record.captureError}
     onUnlock={props.privacy.onUnlock} busy={props.privacy.busy} error={props.privacy.error}
     onSettings={props.onOpenSettings}
     voice={{ recording: props.voice.state, voice: capabilities.voice,
