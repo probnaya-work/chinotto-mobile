@@ -40,7 +40,7 @@ import { YearsOverlay } from './ui/YearsOverlay';
 import { frame } from './ui/tokens';
 import { hasFoundSettings, rememberFoundSettings } from './pullHint';
 import { type } from './ui/type';
-import { useRecord } from './useRecord';
+import { useRecord, type SubscribeToFragments } from './useRecord';
 import { LockedCapture } from './ui/LockedCapture';
 import { RecordOpening } from './ui/record-opening';
 import { recordBackStep } from './back';
@@ -98,11 +98,9 @@ export type RecordAppProps = {
    */
   voiceOnOpen?: boolean;
   onVoiceOnOpenHandled?: () => void;
-  /**
-   * Bumped by anything that writes to the record from outside this surface — a voice
-   * capture settling, a share landing. The record reads itself again when it moves.
-   */
+  /** Invalidates the whole Record after remote ingest, restore or a structural write. */
   changedAt?: number;
+  subscribeToFragments?: SubscribeToFragments;
   sync: {
     notice: { text: string; urgent: boolean } | null;
     onOpen: () => void;
@@ -132,7 +130,8 @@ export function RecordApp(props: RecordAppProps) {
   const [showLaunch, setShowLaunch] = useState(props.coldStart);
   const launchVisible = showLaunch && !captureInProgress;
   const returnCovered = Boolean(props.returnCovered || !active || launchVisible || props.voice.state || props.reminderRequest);
-  const record = useRecord(props.store, props.bridge, undefined, props.audio, !props.privacy?.locked, returnCovered);
+  const record = useRecord(props.store, props.bridge, undefined, props.audio, !props.privacy?.locked,
+    returnCovered, props.subscribeToFragments);
   const capabilities = props.capabilities ?? capabilitiesFor(Platform.OS);
 
   const { reminders, returnAlerts, reminderRequest, onReminderHandled } = props;

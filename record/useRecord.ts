@@ -31,7 +31,7 @@ import { motion } from './ui/tokens';
 import { thoughtLanded } from './feedback';
 import { NO_PLAYBACK, type AudioPlaybackPort } from './playback';
 import type { RecordBridge } from './bridge';
-import { HoldLimitReached, MAX_HELD, type RecordStore } from './store';
+import { HoldLimitReached, MAX_HELD, RECORD_CAP, type RecordStore } from './store';
 
 /** How long after launch the Return is allowed to arrive. Capture comes first. */
 const RETURN_DELAY_MS = 1600;
@@ -39,6 +39,7 @@ const RETURN_DELAY_MS = 1600;
 export type PendingRemoval = { material: Material; at: number };
 
 export type RecordState = ReturnType<typeof useRecord>;
+export type SubscribeToFragments = (listener: (id: string) => void) => () => void;
 
 type FocusTarget = {
   id: string;
@@ -53,7 +54,8 @@ export function useRecord(
   nowFn = Date.now,
   audio: AudioPlaybackPort = NO_PLAYBACK,
   readEnabled = true,
-  returnCovered = false
+  returnCovered = false,
+  subscribeToFragments?: SubscribeToFragments
 ) {
   const [material, setMaterial] = useState<Material[]>([]);
   const [heldIds, setHeldIds] = useState<Set<string>>(new Set());
@@ -155,25 +157,77 @@ export function useRecord(
 
   const readNow = useRef(readEnabled);
   readNow.current = readEnabled;
-  const readGeneration = useRef(0);
-  const previousRead = useRef(readEnabled);
-  if (previousRead.current !== readEnabled) { ++readGeneration.current; previousRead.current = readEnabled; }
+  const readQueue = useMemo(() => ({ tail: Promise.resolve() }), [store, readEnabled]);
+  const currentQueue = useRef(readQueue);
+  currentQueue.current = readQueue;
+  useEffect(() => {
+    readNow.current = readEnabled;
+    return () => { if (currentQueue.current === readQueue) readNow.current = false; };
+  }, [readEnabled, readQueue]);
 
-  const reload = useCallback(async () => {
-    if (!readNow.current) return;
-    const generation = readGeneration.current;
-    try {
-      const [rows, held, judged] = await Promise.all([
-        store.loadRecord(),
-        store.heldIds(),
-        store.traceJudgements(),
-      ]);
-      if (!readNow.current || generation !== readGeneration.current) return;
-      setMaterial(rows);
-      setHeldIds(new Set(held));
-      setJudgements(judged);
-    } catch (error) { if (!(error instanceof RecordLocked)) throw error; }
+  // Full snapshots and row updates are applied in request order. A result from before a
+  // relock or store change cannot replace the current surface.
+  const enqueueRead = useCallback((read: (isCurrent: () => boolean) => Promise<void>) => {
+    const isCurrent = () => readNow.current && currentQueue.current === readQueue;
+    const next = readQueue.tail.then(async () => {
+      if (!isCurrent()) return;
+      try { await read(isCurrent); }
+      catch (error) { if (!(error instanceof RecordLocked)) throw error; }
+    });
+    readQueue.tail = next.catch(() => {});
+    return next;
+  }, [readQueue]);
+
+  const reload = useCallback(() => enqueueRead(async (isCurrent) => {
+    const [rows, held, judged] = await Promise.all([
+      store.loadRecord(),
+      store.heldIds(),
+      store.traceJudgements(),
+    ]);
+    if (!isCurrent()) return;
+    setMaterial(rows);
+    setHeldIds(new Set(held));
+    setJudgements(judged);
+  }), [store, enqueueRead]);
+
+  const refreshFragments = useCallback(async (ids: string[], isCurrent: () => boolean) => {
+    const rows = await Promise.all(ids.map((id) => store.getFragment(id)));
+    if (!isCurrent()) return;
+    setMaterial((previous) => {
+      const updates = new Map(ids.map((id, i) => [id, rows[i]]));
+      const merged: Material[] = [];
+      for (const row of previous) {
+        const next = updates.get(row.id);
+        updates.delete(row.id);
+        if (next === undefined) { merged.push(row); continue; }
+        if (next?.removedAt === null) merged.push(next);
+      }
+      const existingCount = merged.length;
+      for (const row of updates.values()) {
+        if (row?.removedAt === null) merged.push(row);
+      }
+      if (merged.length !== existingCount) merged.sort((a, b) => b.at - a.at);
+      const limit = Math.max(RECORD_CAP, previous.length);
+      return merged.length > limit ? merged.slice(0, limit) : merged;
+    });
   }, [store]);
+
+  useEffect(() => {
+    if (!readEnabled || !subscribeToFragments) return;
+    const pending = new Set<string>();
+    let queued = false;
+    return subscribeToFragments((id) => {
+      pending.add(id);
+      if (queued) return;
+      queued = true;
+      void enqueueRead(async (isCurrent) => {
+        queued = false;
+        const ids = [...pending];
+        pending.clear();
+        await refreshFragments(ids, isCurrent);
+      }).catch(() => { void reload().catch(() => {}); });
+    });
+  }, [readEnabled, subscribeToFragments, enqueueRead, refreshFragments, reload]);
 
   /* ------------------------------------------------------------------- playback */
 
@@ -348,16 +402,16 @@ export function useRecord(
     // Cleared before anything else happens: capture must never look like it is waiting.
     setInput('');
     const created = await store.capture({ body: text, origin: 'mobile' });
-    await reload();
 
     thoughtLanded();
     setJustSaved({ id: created.id, at: nowFn() });
     setOffer(suggestContinuation(created, material, nowFn()));
     setSelectedId(null);
-    void bridge.mirrorFragment(created.id);
-    // `input` stays in the deps: the closure is still rebuilt as the field changes, and the
-    // ref is what guarantees the value is current even when it has not been yet.
-  }, [input, material, store, bridge, reload, nowFn, setInput]);
+    if (!subscribeToFragments) {
+      void bridge.mirrorFragment(created.id);
+      await enqueueRead((isCurrent) => refreshFragments([created.id], isCurrent));
+    }
+  }, [inputNow, material, store, bridge, subscribeToFragments, enqueueRead, refreshFragments, nowFn, setInput]);
 
   /** The twelve seconds close on their own. */
   useEffect(() => {

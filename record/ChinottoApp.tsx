@@ -228,29 +228,30 @@ export function ChinottoApp({ services }: { services: Services }) {
   // be blanked by that boundary.
   const recordingTranscript = useRef('');
 
-  /**
-   * Bumped whenever anything in the record changes, so the surface can read it again.
-   *
-   * Typed capture reloads itself, because it is the surface that did it. Nothing else is:
-   * a voice capture settles in `record/voice.ts`, a share lands in the intake, and both
-   * used to write a moment the record went on not showing until the app was restarted.
-   * `onChanged` is the one place every write already passes through.
-   */
+  // Remote ingest, restores and writes affecting multiple rows still refresh the full Record.
   const [changedAt, setChangedAt] = useState(0);
+  const [widgetChangedAt, setWidgetChangedAt] = useState(0);
+  const fragmentListeners = useMemo(() => new Set<(id: string) => void>(), [services.db]);
+  const subscribeToFragments = useCallback((listener: (id: string) => void) => {
+    fragmentListeners.add(listener);
+    return () => { fragmentListeners.delete(listener); };
+  }, [fragmentListeners]);
 
   const store: RecordStore = useMemo(
     () =>
       createRecordStore(services.db, {
         newId: services.newId,
-        onChanged: (id) => {
+        onChanged: (id, scope) => {
           void bridge.mirrorFragment(id);
-          setChangedAt((n) => n + 1);
+          if (scope === 'fragment') fragmentListeners.forEach((listen) => listen(id));
+          else setChangedAt((n) => n + 1);
+          setWidgetChangedAt((n) => n + 1);
         },
       }),
     // `bridge` is created below and referenced lazily inside the callback, which is safe
     // because `onChanged` cannot fire before the first write.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [services.db, services.newId]
+    [services.db, services.newId, fragmentListeners]
   );
 
   const surfaceStore = useMemo(() => services.privacy
@@ -517,7 +518,7 @@ export function ChinottoApp({ services }: { services: Services }) {
     // `sync.state === 'on'` and nothing else: the tile's dot says sync is live, not that a
     // push succeeded. Connecting, offline and error all leave it unlit.
     void refreshWidgetThoughtsFromLocalDb(sync.state === 'on').catch(() => {});
-  }, [changedAt, sync.state]);
+  }, [changedAt, widgetChangedAt, sync.state]);
 
   /* --------------------------------------------------------------------- voice */
 
@@ -670,10 +671,9 @@ export function ChinottoApp({ services }: { services: Services }) {
       await store.setEnrichment(created.id, { state: 'ok', title: share.title });
     }
     thoughtLanded();
-    void bridge.mirrorFragment(created.id);
     setShare(null);
     setShareWords('');
-  }, [share, shareWords, store, bridge]);
+  }, [share, shareWords, store]);
 
   /* --------------------------------------------------------------- deep links */
 
@@ -797,6 +797,7 @@ export function ChinottoApp({ services }: { services: Services }) {
         voiceOnOpen={services.voiceOnOpen && fontsReady}
         onVoiceOnOpenHandled={services.onVoiceOnOpenHandled}
         changedAt={changedAt}
+        subscribeToFragments={subscribeToFragments}
         capabilities={capabilities}
         backRef={recordBack}
         sync={{ notice: capabilities.syncSetup ? sync.notice : null, onOpen: openSync }}

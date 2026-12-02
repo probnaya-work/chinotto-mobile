@@ -47,7 +47,7 @@ export type StoreOptions = {
   now?: () => number;
   newId?: () => string;
   /** Called after any write that the legacy bridge should mirror. */
-  onChanged?: (fragmentId: string) => void;
+  onChanged?: (fragmentId: string, scope: 'fragment' | 'record') => void;
 };
 
 export type CaptureInput = {
@@ -105,7 +105,7 @@ const ms = (s: string | null): number | null => (s ? new Date(s).getTime() : nul
 export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
   const now = options.now ?? (() => Date.now());
   const newId = options.newId ?? defaultNewId;
-  const changed = (id: string) => options.onChanged?.(id);
+  const changed = (id: string, scope: 'fragment' | 'record' = 'record') => options.onChanged?.(id, scope);
 
   /* ------------------------------------------------------------------ reading */
 
@@ -297,7 +297,7 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
       }
     });
 
-    changed(id);
+    changed(id, 'fragment');
     return (await getFragment(id))!;
   }
 
@@ -647,7 +647,7 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
         );
       }
     });
-    changed(fragmentId);
+    changed(fragmentId, 'fragment');
   }
 
   /** The audio was looked for and was not there. Says so rather than pretending. */
@@ -657,7 +657,7 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
 
   async function markAudioIncomplete(fragmentId: string): Promise<void> {
     await db.runAsync('UPDATE voice_captures SET audio_incomplete = 1 WHERE fragment_id = ?', fragmentId);
-    changed(fragmentId);
+    changed(fragmentId, 'fragment');
   }
 
   async function audioPathOf(fragmentId: string): Promise<string | null> {
@@ -702,7 +702,7 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
         enc.id
       );
     }
-    changed(fragmentId);
+    changed(fragmentId, 'fragment');
   }
 
   /** Have we met this source before? Offline, from `url_key`. */
