@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A7F0259BAE984EA88462140A /* SafariPreprocessing.js in Resources */ = {isa = PBXBuildFile; fileRef = 1CEFC3C3906245979C4743E6 /* SafariPreprocessing.js */; };
 		126C873E4AD44C1A9A75A178 /* ShareInboxBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 451026D6C74647F993EB715C /* ShareInboxBridge.m */; };
 		6583CEDB46CC404CB98EF0D2 /* ShareInboxBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C986FA634844918974CADF1 /* ShareInboxBridge.swift */; };
 		2BE69A462B234A809028C396 /* ShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D288FD75E63481F9F1FB7D6 /* ShareInbox.swift */; };
@@ -147,6 +148,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		1CEFC3C3906245979C4743E6 /* SafariPreprocessing.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = SafariPreprocessing.js; sourceTree = "<group>"; };
 		451026D6C74647F993EB715C /* ShareInboxBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ShareInboxBridge.m; path = Chinotto/ShareInboxBridge.m; sourceTree = SOURCE_ROOT; };
 		8C986FA634844918974CADF1 /* ShareInboxBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShareInboxBridge.swift; path = Chinotto/ShareInboxBridge.swift; sourceTree = SOURCE_ROOT; };
 		1D288FD75E63481F9F1FB7D6 /* ShareInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShareInbox.swift; path = Chinotto/ShareInbox.swift; sourceTree = SOURCE_ROOT; };
@@ -465,6 +467,7 @@
 		EF492F18CFEA4542B280264E /* expo-sharing-extension */ = {
 			isa = PBXGroup;
 			children = (
+				1CEFC3C3906245979C4743E6 /* SafariPreprocessing.js */,
 				474C8E5FE7F24A6785F5EC5E /* ShareIntoViewController.swift */,
 				D60DF4252F9141BA8F6DE4A8 /* expo-sharing-extension.entitlements */,
 				FD61FE850E0C42E6BB78C024 /* Info.plist */,
@@ -675,6 +678,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A7F0259BAE984EA88462140A /* SafariPreprocessing.js in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -133,6 +133,13 @@ final class ShareIntoViewController: UIViewController {
   }
 
   private func read(_ items: [NSExtensionItem]) async -> Content {
+    // Safari's generic text attachment may be its page title, not a quotation.
+    // Its preprocessing result identifies the actual selected range, including no selection.
+    for item in items {
+      for provider in item.attachments ?? [] {
+        if let page = await Self.webpage(provider) { return page }
+      }
+    }
     var content = Content()
     for item in items {
       var texts: [String] = []
@@ -163,6 +170,23 @@ final class ShareIntoViewController: UIViewController {
           let url = URL(string: text), let scheme = url.scheme?.lowercased()
     else { return false }
     return (scheme == "http" || scheme == "https") && !(url.host?.isEmpty ?? true)
+  }
+
+  private static func webpage(_ provider: NSItemProvider) async -> Content? {
+    guard provider.hasItemConformingToTypeIdentifier(UTType.propertyList.identifier) else { return nil }
+    return await withCheckedContinuation { continuation in
+      provider.loadItem(forTypeIdentifier: UTType.propertyList.identifier, options: nil) { value, _ in
+        guard let item = value as? [String: Any],
+              let page = item[NSExtensionJavaScriptPreprocessingResultsKey] as? [String: Any],
+              let url = page["url"] as? String, Self.isWebURL(url),
+              let selected = page["selectedText"] as? String else {
+          continuation.resume(returning: nil)
+          return
+        }
+        continuation.resume(returning: Content(url: url, title: page["title"] as? String,
+          texts: selected.isEmpty ? [] : [selected]))
+      }
+    }
   }
 
   private static func load(_ provider: NSItemProvider, type: UTType) async -> String? {
