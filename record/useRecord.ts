@@ -143,13 +143,15 @@ export function useRecord(
     return () => clearInterval(id);
   }, [countingDown]);
 
-  /** And once a minute otherwise, so `today` becomes `yesterday` without a relaunch. */
+  // Keep the history clock stable across keystrokes, countdown ticks and microphone events.
+  // Age groups and their labels only need the existing 30-second refresh cadence.
+  const [now, setRecordNow] = useState(nowFn);
   useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 30_000);
+    const id = setInterval(() => setRecordNow(nowFn()), 30_000);
     return () => clearInterval(id);
-  }, []);
+  }, [nowFn]);
 
-  const now = nowFn();
+  const countdownNow = countingDown ? nowFn() : now;
 
   const readNow = useRef(readEnabled);
   readNow.current = readEnabled;
@@ -416,7 +418,7 @@ export function useRecord(
   }, [pendingRemoval, store, bridge, nowFn]);
 
   const undoSecondsLeft = pendingRemoval
-    ? Math.max(0, Math.ceil((motion.undoWindow - (now - pendingRemoval.at)) / 1000))
+    ? Math.max(0, Math.ceil((motion.undoWindow - (countdownNow - pendingRemoval.at)) / 1000))
     : 0;
 
   /* ------------------------------------------------------------- hold / correct */
@@ -650,7 +652,7 @@ export function useRecord(
 
     justSavedId: justSaved?.id ?? null,
     editSecondsLeft: justSaved
-      ? Math.max(0, Math.ceil((motion.editWindow - (now - justSaved.at)) / 1000))
+      ? Math.max(0, Math.ceil((motion.editWindow - (countdownNow - justSaved.at)) / 1000))
       : 0,
     offer,
     acceptOffer,
