@@ -133,19 +133,14 @@ export function MomentRow(props: MomentRowProps) {
 
   const body = wordless ? (
     <Text
-      style={[
-        textStyle,
-        {
-          fontStyle: 'normal',
-          color: props.focused ? palette.focused[3] : ink.meta,
-        },
-      ]}
+      style={type({ size: 13, width: 94, lineHeight: 1.35,
+        color: props.focused ? palette.focused[3] : ink.meta })}
     >
       {material.transcriptState === 'failed'
         ? material.audioMissing
-          ? 'couldn’t transcribe · the audio is not on this device'
-          : material.audioIncomplete ? 'couldn’t transcribe · partial audio was kept' : 'couldn’t transcribe · the audio is safe'
-        : 'listening back…'}
+          ? 'audio missing · no transcript'
+          : material.audioIncomplete ? 'partial audio kept · no transcript' : 'audio kept · no transcript'
+        : 'preparing transcript…'}
     </Text>
   ) : (
     <Marked

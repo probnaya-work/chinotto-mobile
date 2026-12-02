@@ -131,9 +131,7 @@ export function scrollFocusFromViewable(
 type ScrollFocusRole = 'none' | 'active' | 'above' | 'below';
 
 /**
- * The typographic wave belongs to reading, not to controls. Once a row is selected its
- * four verbs must use the viewport's real width; scaling their parent is what pushed the
- * remove button off narrow Android screens.
+ * Selected controls keep their normal positions while the surrounding material recedes.
  */
 export function scrollFocusRoleFor(
   key: string,
@@ -148,15 +146,11 @@ export function scrollFocusRoleFor(
 }
 
 /**
- * A typographic wave, not a selection treatment.
- *
- * The active thought gains roughly two visual points at the common D0/D1 sizes. Its two
- * neighbours carry a much smaller echo and move away just enough to give the enlarged words
- * air. Scaling from the leading edge keeps the record's left rhythm still while scrolling.
+ * Keep the row's measured width. Scaling its parent after text layout clipped the right
+ * edge; focus is carried by ink and vertical spacing instead.
  */
 export function scrollFocusMotionTarget(role: ScrollFocusRole) {
   return {
-    scale: role === 'active' ? 1.095 : role === 'above' || role === 'below' ? 1.025 : 1,
     translateY: role === 'above' ? -6 : role === 'below' ? 6 : 0,
   };
 }
@@ -169,7 +163,6 @@ function ScrollFocusMotion({
   children: React.ReactNode;
 }) {
   const initial = scrollFocusMotionTarget(role);
-  const scale = useRef(new Animated.Value(initial.scale)).current;
   const translateY = useRef(new Animated.Value(initial.translateY)).current;
 
   useEffect(() => {
@@ -181,24 +174,17 @@ function ScrollFocusMotion({
       useNativeDriver: true,
     } as const;
 
-    Animated.parallel([
-      Animated.spring(scale, {
-        ...spring,
-        toValue: target.scale,
-      }),
-      Animated.spring(translateY, {
-        ...spring,
-        toValue: target.translateY,
-      }),
-    ]).start();
-  }, [role, scale, translateY]);
+    Animated.spring(translateY, {
+      ...spring,
+      toValue: target.translateY,
+    }).start();
+  }, [role, translateY]);
 
   return (
     <Animated.View
       style={{
         zIndex: role === 'active' ? 1 : 0,
-        transformOrigin: 'left center',
-        transform: [{ translateY }, { scale }],
+        transform: [{ translateY }],
       }}
     >
       {children}

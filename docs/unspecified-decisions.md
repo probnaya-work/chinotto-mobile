@@ -58,6 +58,11 @@ computed and then flattened. The surface is identical; the tree is not.
 
 ## 4. Voice
 
+Simulator acceptance, 2 December 2026: a missing transcript is a service status, set in
+upright 13pt type rather than the voice material's italic face. Row focus uses ink and
+vertical spacing; it no longer scales the entire measured row beyond the viewport.
+The material type ladder and Dynamic Type remain unchanged.
+
 | # | Decision | Value | Where | Status |
 |---|---|---|---|---|
 | 4.1 | Audio is canonical; the transcript is derived | — | `record/voice.ts` | inherited (desktop schema) |

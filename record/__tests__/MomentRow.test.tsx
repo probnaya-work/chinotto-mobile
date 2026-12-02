@@ -1,0 +1,33 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import type { Material } from '../model/material';
+import { MomentRow } from '../ui/MomentRow';
+
+const recording: Material = {
+  id: 'voice', at: 0, body: '', method: 'voice', origin: 'mobile',
+  correctedAt: null, previousBody: null, correctionCount: 0, removedAt: null,
+  lineId: null, url: null, urlKey: null, sourceApp: null, selectedText: null,
+  domain: null, title: null, enrichmentState: null, durationMs: 2300,
+  audioMissing: false, transcriptState: 'failed',
+};
+
+it('keeps a failed transcript playable and replaces the status when words arrive', () => {
+  const play = jest.fn();
+  const props = { tier: 0 as const, gap: 18, now: 0, onTap: jest.fn(), onPlay: play };
+  const view = render(<MomentRow {...props} material={recording} />);
+  expect(screen.getByText('audio kept · no transcript')).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('play 0:02'));
+  expect(play).toHaveBeenCalledTimes(1);
+  view.rerender(<MomentRow {...props} material={{ ...recording, body: 'Words from the walk.', transcriptState: 'ok' }} />);
+  expect(screen.queryByText('audio kept · no transcript')).toBeNull();
+  expect(screen.getByText('Words from the walk.')).toBeTruthy();
+});
+
+it('does not promise retained audio when the file is missing or incomplete', () => {
+  const props = { tier: 0 as const, gap: 18, now: 0, onTap: jest.fn() };
+  const view = render(<MomentRow {...props} material={{ ...recording, audioMissing: true }} />);
+  expect(screen.getByText('audio missing · no transcript')).toBeTruthy();
+  expect(screen.queryByLabelText('play 0:02')).toBeNull();
+  view.rerender(<MomentRow {...props} material={{ ...recording, audioIncomplete: true }} />);
+  expect(screen.getByText('partial audio kept · no transcript')).toBeTruthy();
+});

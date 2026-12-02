@@ -44,18 +44,17 @@ describe('scrollFocusFromViewable', () => {
     ).toEqual({ activeKey: 'only', aboveKey: null, belowKey: null });
   });
 
-  it('forms a visible typographic wave without a background treatment', () => {
-    expect(scrollFocusMotionTarget('active')).toEqual({ scale: 1.095, translateY: 0 });
-    expect(scrollFocusMotionTarget('above')).toEqual({ scale: 1.025, translateY: -6 });
-    expect(scrollFocusMotionTarget('below')).toEqual({ scale: 1.025, translateY: 6 });
-    expect(scrollFocusMotionTarget('none')).toEqual({ scale: 1, translateY: 0 });
+  it('keeps focus spacing within the measured row width', () => {
+    expect(scrollFocusMotionTarget('active')).toEqual({ translateY: 0 });
+    expect(scrollFocusMotionTarget('above')).toEqual({ translateY: -6 });
+    expect(scrollFocusMotionTarget('below')).toEqual({ translateY: 6 });
+    expect(scrollFocusMotionTarget('none')).toEqual({ translateY: 0 });
   });
 
   it('does not scale a selected row and its action buttons past the viewport', () => {
     const focus = { activeKey: 'active', aboveKey: 'above', belowKey: 'below' };
     expect(scrollFocusRoleFor('active', 'active', focus)).toBe('none');
     expect(scrollFocusMotionTarget(scrollFocusRoleFor('active', 'active', focus))).toEqual({
-      scale: 1,
       translateY: 0,
     });
     expect(scrollFocusRoleFor('active', null, focus)).toBe('active');
