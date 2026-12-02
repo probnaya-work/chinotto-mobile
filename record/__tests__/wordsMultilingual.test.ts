@@ -48,6 +48,16 @@ describe('word evidence in multiple languages', () => {
     }
   });
 
+  it('keeps the first equal-length phrase with the original wording of each side', () => {
+    expect(sharedRun(tokens('creative practice before quiet thinking'),
+      tokens('quiet thinking after creative practices'))).toEqual({
+      len: 2, a: 'creative practice', b: 'creative practices',
+    });
+    expect(sharedRun(tokens('about this on that'), tokens('about this on that'))).toEqual({
+      len: 4, a: 'about this on that', b: 'about this on that',
+    });
+  });
+
   it('highlights punctuation-separated words without jumping over Cyrillic letters', () => {
     expect(parts('спокойное, внимание', ['спокойное внимание']).filter((p) => p.m))
       .toEqual([{ t: 'спокойное, внимание', m: true, n: false }]);

@@ -74,32 +74,39 @@ export type SharedRun = {
  * "these two moments share language" and "these two moments both contain the word 'the'".
  */
 export function sharedRun(ta: Token[], tb: Token[]): SharedRun | null {
-  let best: SharedRun | null = null;
+  if (ta.length < 2 || tb.length < 2) return null;
+  let bestLen = 0;
+  let endA = 0;
+  let endB = 0;
   const m = tb.length;
   let prev = new Array<number>(m + 1).fill(0);
+  let cur = new Array<number>(m + 1).fill(0);
+  const substantive = [0];
 
   for (let i = 1; i <= ta.length; i += 1) {
-    const cur = new Array<number>(m + 1).fill(0);
+    const token = ta[i - 1];
+    substantive[i] = substantive[i - 1] + Number(substantiveToken(token));
     for (let j = 1; j <= m; j += 1) {
-      if (ta[i - 1].s === tb[j - 1].s && ta[i - 1].s.length > 1) {
-        cur[j] = prev[j - 1] + 1;
-        if (cur[j] >= 2 && (!best || cur[j] > best.len)) {
-          const A = ta.slice(i - cur[j], i);
-          const B = tb.slice(j - cur[j], j);
-          const substantial = A.filter((t) => !STOP.has(t.w) && t.w.length > 2).length >= 2;
-          if (substantial || cur[j] >= 4) {
-            best = {
-              len: cur[j],
-              a: A.map((t) => t.w).join(' '),
-              b: B.map((t) => t.w).join(' '),
-            };
-          }
-        }
+      const length = token.s.length > 1 && token.s === tb[j - 1].s ? prev[j - 1] + 1 : 0;
+      cur[j] = length;
+      if (length >= 2 && length > bestLen &&
+        (length >= 4 || substantive[i] - substantive[i - length] >= 2)) {
+        bestLen = length;
+        endA = i;
+        endB = j;
       }
     }
+    // Keep the original row-major tie order and reuse storage between rows.
+    const swap = prev;
     prev = cur;
+    cur = swap;
   }
-  return best;
+  if (bestLen === 0) return null;
+  return {
+    len: bestLen,
+    a: ta.slice(endA - bestLen, endA).map((token) => token.w).join(' '),
+    b: tb.slice(endB - bestLen, endB).map((token) => token.w).join(' '),
+  };
 }
 
 /** How many distinct substantial stems the second text shares with the first. */
