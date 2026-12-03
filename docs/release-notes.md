@@ -1,3 +1,25 @@
+# iPhone 3.1.2 — TestFlight capture candidate
+
+Voice recordings without a transcript now show a compact upright status, and the Record
+keeps its measured width while scrolling. The Settings hint wraps above the Record at
+large accessibility text sizes. A failure to load the local meaning model is reported as
+unavailable. Safari page titles remain source metadata when no text was selected.
+Ask with AI can save a pasted answer as a separate continuation marked AI reply.
+
+## Build 53 verification
+
+Xcode 27.2 archived and exported the Release configuration with the existing production
+environment. The iPhone app, Home Screen widget, share extension, Apple Watch app and
+watch face complication all use version 3.1.2 (53). All five distribution signatures and
+native dSYM UUIDs were verified. Apple validated the IPA without errors and accepted the
+upload on December 3, 2026. App Store Connect confirmed `VALID` and `IN_BETA_TESTING`
+for the existing internal group, Team (Expo). What to Test is saved in English and Russian.
+
+TypeScript passed. Jest passed 999 tests across 146 suites with one skipped test.
+The normal and maximum Dynamic Type layouts were inspected on the iPhone 17 Pro simulator,
+iOS 27.2. Real speech playback, local transcription and meaning matching, and incoming
+ChatGPT sharing remain for physical iPhone testing. Release source: `516d55c`.
+
 # iPhone and Apple Watch 3.1.1 — release candidate
 
 Chinotto on Apple Watch records a thought with one tap. During capture, the screen shows the waveform, elapsed time, and a stop control. A circular complication starts recording from a compatible watch face. The watch keeps the original until the paired iPhone confirms it has saved the recording in the Record. Cloud sync is independent of Watch delivery.
