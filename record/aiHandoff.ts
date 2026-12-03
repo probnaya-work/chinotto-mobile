@@ -5,11 +5,9 @@ const CONTEXT_FIELD_LIMIT = 8000;
 export type AiHandoffDraft = {
   fragmentId: string;
   replyId: string;
-  mode: 'question' | 'reply';
   question: string;
   includeSource: boolean;
   reply: string;
-  replySource: string;
 };
 
 /** Keep the exact supplied URL, including a conversation's query and fragment. */
@@ -31,9 +29,9 @@ function thoughtWords(thought: Material) {
 
 export function aiHandoffDraft(thought: Material, replyId: string): AiHandoffDraft {
   return {
-    fragmentId: thought.id, replyId, mode: 'question', question: '',
+    fragmentId: thought.id, replyId, question: '',
     includeSource: !thoughtWords(thought) && !thought.selectedText?.trim(),
-    reply: '', replySource: '',
+    reply: '',
   };
 }
 

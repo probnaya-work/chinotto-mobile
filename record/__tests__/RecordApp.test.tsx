@@ -10,7 +10,7 @@
 import React from 'react';
 import { AppState, Appearance, Dimensions, Platform, ScrollView, Share, StatusBar, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { setStringAsync } from 'expo-clipboard';
+import { getStringAsync, setStringAsync } from 'expo-clipboard';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { openTestDb } from '../__testsupport__/nodeSqliteDb';
@@ -30,7 +30,12 @@ import { scoreMeaning } from '../nativeConnections';
 import { createShareIntake } from '../shareIntake';
 
 jest.mock('../nativeConnections', () => ({ scoreMeaning: jest.fn(async () => null) }));
-jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: jest.fn(async () => true),
+  getStringAsync: jest.fn(async () => ''),
+  isPasteButtonAvailable: true,
+  ClipboardPasteButton: (props: object) => require('react').createElement(require('react-native').View, props),
+}));
 
 const T0 = new Date('2026-09-19T17:10:00.000Z').getTime();
 
@@ -1076,6 +1081,9 @@ describe('the record surface', () => {
       await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'ask with AI' })); });
       expect(share).not.toHaveBeenCalled();
       expect(setStringAsync).not.toHaveBeenCalled();
+      expect(getStringAsync).not.toHaveBeenCalled();
+      expect(screen.queryByLabelText('AI reply')).toBeNull();
+      expect(screen.queryByLabelText('reply source link')).toBeNull();
       const question = 'How would this work on a small screen?';
       await act(async () => { fireEvent.changeText(screen.getByLabelText('question for AI'), question); });
       await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'share prompt' })); });
@@ -1089,38 +1097,28 @@ describe('the record surface', () => {
       await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'copy prompt' })); });
       expect(setStringAsync).toHaveBeenCalledWith(expect.stringContaining(`Source link:\n${source}`), { ios: { localOnly: true } });
       expect(screen.getByText('prompt copied. paste it into your AI app.')).toBeTruthy();
-      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'save a reply' })); });
-      const reply = 'Keep the capture edge visible. Put secondary tools in the reader.';
-      const replyUrl = 'https://chat.example.com/c/42?ref=share#answer-2';
-      await act(async () => {
-        fireEvent.changeText(screen.getByLabelText('AI reply'), reply);
-        fireEvent.changeText(screen.getByLabelText('reply source link'), 'javascript:alert(1)');
-      });
-      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'save as continuation' })); });
-      expect(screen.getByRole('alert')).toHaveTextContent('enter a full http or https source link.');
-      expect(await h.store.loadRecord()).toHaveLength(2);
-      await act(async () => { fireEvent.changeText(screen.getByLabelText('reply source link'), replyUrl); });
+      const reply = 'Keep the capture edge visible.\n' + 'A complete observation.\n'.repeat(500) + 'END REPLY';
       await h.db.execAsync("CREATE TEMP TRIGGER fail_ai_link BEFORE INSERT ON continuations BEGIN SELECT RAISE(ABORT, 'write failed'); END;");
-      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'save as continuation' })); });
-      expect(screen.getByDisplayValue(reply)).toBeTruthy();
-      expect(screen.getByRole('alert')).toHaveTextContent('could not save the reply. your words are still here.');
+      await act(async () => { fireEvent.press(screen.getByTestId('paste-ai-reply'), { type: 'text', text: reply }); });
+      expect(screen.getByText(reply)).toBeTruthy();
+      expect(screen.getByRole('alert')).toHaveTextContent('could not save the reply. try saving again.');
       expect(await h.store.loadRecord()).toHaveLength(2);
 
       await h.db.execAsync('DROP TRIGGER fail_ai_link');
       await act(async () => {
-        const save = screen.getByRole('button', { name: 'save as continuation' });
+        const save = screen.getByRole('button', { name: 'try saving again' });
         fireEvent.press(save);
         fireEvent.press(save);
       });
       const replies = (await h.store.loadRecord()).filter((thought) => thought.origin === 'ai-reply');
       expect(replies).toHaveLength(1);
       const [saved] = replies;
-      expect(saved).toMatchObject({ body: reply, method: 'shared', at: T0, url: replyUrl, lineId: original.id });
+      expect(saved).toMatchObject({ body: reply, method: 'shared', at: T0, url: null, lineId: original.id });
       expect(await h.db.getFirstAsync('SELECT continues_id FROM continuations WHERE fragment_id = ?', saved.id))
         .toEqual({ continues_id: original.id });
       expect(await h.store.getFragment(original.id)).toMatchObject({ body: original.body, url: source });
       expect(screen.getByText(/today.*AI reply/)).toBeTruthy();
-      expect(screen.getByRole('link', { name: 'open source · chat.example.com' })).toBeTruthy();
+      expect(getStringAsync).not.toHaveBeenCalled();
     } finally { view.unmount(); share.mockRestore(); version.mockRestore(); h.db.close(); }
   });
 
@@ -1138,19 +1136,30 @@ describe('the record surface', () => {
       await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'ask with AI' })); });
       const question = 'what can I do with this next?';
       await act(async () => { fireEvent.changeText(screen.getByLabelText('question for AI'), question); });
+      await h.db.execAsync("CREATE TEMP TRIGGER fail_ai_relock BEFORE INSERT ON continuations BEGIN SELECT RAISE(ABORT, 'write failed'); END;");
+      const reply = 'A reply retained while the Record is locked.';
+      await act(async () => { fireEvent.press(screen.getByTestId('paste-ai-reply'), { type: 'text', text: reply }); });
+      expect(screen.getByText(reply)).toBeTruthy();
       allowed = false;
       await act(async () => {
         view.rerender(<RecordApp {...defaults} store={store} bridge={h.bridge} privacy={{ ...privacy, locked: true }} />);
       });
       expect(screen.queryByDisplayValue(question)).toBeNull();
       expect(screen.queryByText(moment.body)).toBeNull();
+      expect(screen.queryByText(reply)).toBeNull();
 
       allowed = true;
       await act(async () => {
         view.rerender(<RecordApp {...defaults} store={store} bridge={h.bridge} privacy={privacy} />);
       });
       await waitFor(() => expect(screen.getByDisplayValue(question)).toBeTruthy());
+      expect(screen.getByText(reply)).toBeTruthy();
       expect(await h.store.loadRecord()).toHaveLength(1);
+      await h.db.execAsync('DROP TRIGGER fail_ai_relock');
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'try saving again' })); });
+      expect((await h.store.loadRecord()).filter((m) => m.origin === 'ai-reply')).toEqual([
+        expect.objectContaining({ body: reply, lineId: moment.id }),
+      ]);
     } finally { view.unmount(); version.mockRestore(); h.db.close(); }
   });
 

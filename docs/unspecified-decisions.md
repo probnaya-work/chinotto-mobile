@@ -797,11 +797,13 @@ wording and starts included for a link-only thought. Share opens the system
 text share sheet. Copy uses the current device's clipboard on iPhone.
 [React Native Share](https://reactnative.dev/docs/share)
 
-In the same reader, **save a reply** accepts pasted text and an optional
-conversation URL. **Save as continuation** writes a new dated AI reply and
-its link to the original in one local transaction. The original keeps its
-wording and source. Saving failures keep the reply in the field for retry.
+In the same reader, **save AI reply** offers a system Paste button. Pasting
+writes a new dated AI reply and its link to the original in one local transaction;
+there is no reply form, source-link field or second save action. The original
+keeps its wording and source. Saving failures keep the pasted reply for retry.
 One draft ID stays with the reply if the Record relocks during a save.
 The composer draft lives in memory and follows Record protection. The
 destination app is chosen by the user, and replies are added by explicit paste.
-The AI label and reply source URL are local Record metadata.
+On iPhone, `UIPasteControl` provides the text directly from the user's tap.
+Other platforms read the clipboard only when **paste reply** is pressed.
+The AI label is local Record metadata. A conversation URL is not required.
