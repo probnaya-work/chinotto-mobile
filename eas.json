@@ -18,6 +18,9 @@
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
+      },
+      "ios": {
+        "scheme": "Chinotto"
       }
     }
   },
