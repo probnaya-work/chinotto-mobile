@@ -412,6 +412,7 @@ export function useRecord(
     try {
       const created = await store.capture({ body, origin: 'mobile', consumeDraft: raw });
       if (captureRevision.current === revision) setCaptureInput('');
+      thoughtLanded();
       return created;
     } catch {
       setCaptureError(true);
@@ -441,7 +442,6 @@ export function useRecord(
     const created = await saveCapture(text);
     if (!created) return;
 
-    thoughtLanded();
     setJustSaved({ id: created.id, at: nowFn() });
     setOffer(suggestContinuation(created, material, nowFn()));
     setSelectedId(null);

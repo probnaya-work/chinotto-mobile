@@ -1,20 +1,14 @@
-/**
- * The one impact the record makes, and the two ways it could become a lie.
- *
- * It confirms that something was kept. So it must not fire when nothing was, and it must
- * honour the preference an upgrading install already has — which defaults to on, because
- * that is what v1 stored.
- */
-
 import * as Haptics from 'expo-haptics';
 
-import { setFeedbackPreferenceForTests, thoughtLanded, loadFeedbackPreference } from '../feedback';
+import { setFeedbackPreferenceForTests, thoughtLanded, loadFeedbackPreference, settingsPullReady } from '../feedback';
 
-const impact = Haptics.impactAsync as unknown as jest.Mock;
+const impact = jest.mocked(Haptics.impactAsync);
+const selection = jest.mocked(Haptics.selectionAsync);
 
 describe('what the record lets you feel', () => {
   beforeEach(() => {
     impact.mockClear();
+    selection.mockClear();
     setFeedbackPreferenceForTests(null);
   });
 
@@ -27,7 +21,9 @@ describe('what the record lets you feel', () => {
   it('says nothing when the preference says not to', () => {
     setFeedbackPreferenceForTests(false);
     thoughtLanded();
+    settingsPullReady();
     expect(impact).not.toHaveBeenCalled();
+    expect(selection).not.toHaveBeenCalled();
   });
 
   it('defaults to on, because that is what an upgrading install already has', async () => {

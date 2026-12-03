@@ -12,6 +12,7 @@
 
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { selectionAsync } from 'expo-haptics';
 import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
@@ -122,6 +123,33 @@ describe('finding settings', () => {
     });
     expect(h.onOpenSettings).not.toHaveBeenCalled();
     expect(screen.queryByText('release for settings')).toBeNull();
+    h.db.close();
+  });
+
+  it('ticks once per touch when the pull first becomes ready', async () => {
+    const h = await mount();
+    const tick = jest.mocked(selectionAsync);
+    tick.mockClear();
+    act(() => beginPull().release());
+    expect(tick).not.toHaveBeenCalled();
+
+    const pull = beginPull();
+    act(() => pull.move(160, frame.pullThreshold + 10));
+    act(() => pull.move(0, frame.pullThreshold - 1));
+    expect(tick).not.toHaveBeenCalled();
+    act(() => pull.move(0, frame.pullThreshold));
+    expect(screen.getByText('release for settings')).toBeTruthy();
+    expect(tick).toHaveBeenCalledTimes(1);
+    act(() => pull.move(0, frame.pullThreshold + 30));
+    act(() => pull.move(0, frame.pullThreshold - 1));
+    act(() => pull.move(0, frame.pullThreshold));
+    act(() => pull.cancel());
+    expect(tick).toHaveBeenCalledTimes(1);
+
+    const next = beginPull();
+    act(() => next.move(0, frame.pullThreshold));
+    act(() => next.release(0, frame.pullThreshold));
+    expect(tick).toHaveBeenCalledTimes(2);
     h.db.close();
   });
 

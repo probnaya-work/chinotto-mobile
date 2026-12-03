@@ -41,6 +41,7 @@ import { RecordList } from './ui/RecordList';
 import { ReturnBlock } from './ui/ReturnBlock';
 import { YearsOverlay } from './ui/YearsOverlay';
 import { frame } from './ui/tokens';
+import { settingsPullReady } from './feedback';
 import { hasFoundSettings, rememberFoundSettings } from './pullHint';
 import { type } from './ui/type';
 import { useRecord, type SubscribeToFragments } from './useRecord';
@@ -982,7 +983,7 @@ function PullStrip({
   const { ink, agency, LIVE } = useRecordTheme();
   const [stage, setStage] = useState<'idle' | 'pulling' | 'ready'>('idle');
   const lastStage = useRef(stage);
-  const touch = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const touch = useRef<{ x: number; y: number; moved: boolean; signalledReady: boolean } | null>(null);
 
   useEffect(() => () => offset.setValue(0), [offset]);
 
@@ -1027,13 +1028,20 @@ function PullStrip({
       }}
       onStartShouldSetResponder={() => true}
       onResponderGrant={(e) => {
-        touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, moved: false };
+        touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, moved: false, signalledReady: false };
         offset.setValue(0);
       }}
       onResponderMove={(e) => {
+        const gesture = touch.current;
+        if (!gesture) return;
         const distance = measure(e);
+        const ready = distance >= frame.pullThreshold;
         offset.setValue(reducedMotion ? 0 : Math.min(32, distance / 3));
-        show(distance >= frame.pullThreshold ? 'ready' : distance > frame.pullReveal ? 'pulling' : 'idle');
+        show(ready ? 'ready' : distance > frame.pullReveal ? 'pulling' : 'idle');
+        if (ready && !gesture.signalledReady) {
+          gesture.signalledReady = true;
+          settingsPullReady();
+        }
       }}
       onResponderRelease={(e) => {
         const distance = measure(e);

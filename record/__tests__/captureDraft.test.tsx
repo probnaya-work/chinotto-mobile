@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { ImpactFeedbackStyle, impactAsync } from 'expo-haptics';
 import { openTestDb } from '../__testsupport__/nodeSqliteDb';
 import { createBridge } from '../bridge';
 import { migrate } from '../migrate';
@@ -29,24 +30,32 @@ it('restores saved capture wording while leaving the search query out of storage
   } finally { next.unmount(); db.close(); }
 });
 
-it('keeps the original draft after SQLite rejects a capture and consumes it on retry', async () => {
+it.each([true, false])('keeps the draft on failure and confirms only a committed capture (unlocked: %s)', async (unlocked) => {
   const { db, store, bridge } = await setup();
-  const view = renderHook(() => useRecord(store, bridge, Date.now, undefined, true, true));
+  const view = renderHook(() => useRecord(store, bridge, Date.now, undefined, unlocked, true));
+  const feedback = jest.mocked(impactAsync);
+  feedback.mockClear();
+  const submit = () => unlocked ? view.result.current.submit() : view.result.current.submitLocked();
   try {
-    await waitFor(() => expect(view.result.current.ready).toBe(true));
+    if (unlocked) await waitFor(() => expect(view.result.current.ready).toBe(true));
     await db.execAsync("CREATE TEMP TRIGGER fail_capture BEFORE INSERT ON fragments BEGIN SELECT RAISE(ABORT, 'disk write failed'); END;");
-    act(() => view.result.current.setInput('  keep my exact draft  '));
-    await act(async () => { await view.result.current.submit(); });
-    expect(view.result.current.input).toBe('  keep my exact draft  ');
+    act(() => view.result.current.setCaptureInput('  keep my exact draft  '));
+    await act(async () => { await submit(); });
+    expect(feedback).not.toHaveBeenCalled();
+    expect(view.result.current.captureInput).toBe('  keep my exact draft  ');
     expect(view.result.current.captureError).toBe(true);
     expect(await store.readCaptureDraft()).toBe('  keep my exact draft  ');
     expect(await store.loadRecord()).toEqual([]);
 
     await db.execAsync('DROP TRIGGER fail_capture');
-    await act(async () => { await view.result.current.submit(); });
-    expect(view.result.current.input).toBe('');
+    await act(async () => { await submit(); });
+    expect(feedback).toHaveBeenCalledTimes(1);
+    expect(feedback).toHaveBeenCalledWith(ImpactFeedbackStyle.Light);
+    expect(view.result.current.captureInput).toBe('');
     expect(await store.readCaptureDraft()).toBe('');
-    expect((await store.loadRecord()).map((thought) => thought.body)).toEqual(['keep my exact draft']);
+    expect((await store.loadRecord()).map((thought) => thought.body)).toEqual([
+      unlocked ? 'keep my exact draft' : '  keep my exact draft  ',
+    ]);
   } finally { view.unmount(); db.close(); }
 });
 
