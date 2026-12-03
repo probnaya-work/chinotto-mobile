@@ -807,3 +807,13 @@ destination app is chosen by the user, and replies are added by explicit paste.
 On iPhone, `UIPasteControl` provides the text directly from the user's tap.
 Other platforms read the clipboard only when **paste reply** is pressed.
 The AI label is local Record metadata. A conversation URL is not required.
+
+The AI handoff uses the reader's typography rather than a separate form style:
+14pt/90 utility heading, 20pt/100 question, 15pt/100 context on the quotation
+rail, and 14pt/92 agency-weight text actions. Share and Copy stay visible below
+the scrolling context. Paste is the sole filled action, with the system's
+`labelOnly` presentation and no clipboard pictogram; its label and type remain
+owned by iOS. The header and reply row stack at the reader's 1.3 font-scale
+threshold. Touch targets stay at least 44pt and the native Paste frame grows
+with system text size. These are additions to the prototype's unspecified AI
+surface, using existing Record roles and fonts.

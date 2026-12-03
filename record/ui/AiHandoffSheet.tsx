@@ -19,6 +19,7 @@ type Props = {
 export function AiHandoffSheet({ thought, draft, edit, close, saveReply, keyboardInset }: Props) {
   const { SURFACE, ink, agency, rule, mode } = useRecordTheme();
   const { width, fontScale } = useWindowDimensions();
+  const stacked = fontScale >= 1.3;
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const saved = useRef(false);
@@ -89,83 +90,92 @@ export function AiHandoffSheet({ thought, draft, edit, close, saveReply, keyboar
       await saveText(text);
     }, 'could not save the reply. try saving again.');
   }
-  const action = (label: string, press: () => void, filled = false, disabled = busy) => (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={press}
-      style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: filled ? 14 : 4,
-        backgroundColor: filled ? agency.ink : undefined, opacity: disabled ? 0.45 : 1 }}>
-      <Text style={type({ size: 15, width: 94, weight: agency.weight, color: filled ? agency.ground : agency.ink })}>
+  const action = (label: string, press: () => void, disabled = busy, quiet = false) => (
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={press}
+      style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', opacity: disabled ? 0.45 : 1 }}>
+      <Text style={type({ size: 14, width: 92, weight: agency.weight, color: quiet ? agency.quiet : agency.ink })}>
         {label}
       </Text>
     </Pressable>
   );
   const fieldStyle = [
-    type({ size: 18, width: 100, lineHeight: 1.4, color: ink.ink }),
-    { minHeight: 44, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: rule.line },
+    type({ size: 20, width: 100, lineHeight: 1.3, tracking: -0.01, color: ink.ink }),
+    { minHeight: 44, paddingVertical: 8, paddingHorizontal: 0 },
   ];
 
   return (
-    <Animated.View accessibilityViewIsModal style={{
+    <Animated.View accessibilityViewIsModal onAccessibilityEscape={busy ? undefined : close} style={{
       position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 6,
       backgroundColor: SURFACE, paddingTop: 54, paddingHorizontal: 24, paddingBottom: keyboardInset,
     }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-        <Text accessibilityRole="header" style={[type({ size: 23, width: 100, color: ink.ink }), { flexShrink: 1 }]}>
+      <View style={{ flexDirection: stacked ? 'column' : 'row', justifyContent: 'space-between',
+        alignItems: stacked ? 'flex-start' : 'center', gap: stacked ? 0 : 12, paddingTop: 12 }}>
+        <Text accessibilityRole="header" style={[type({ size: 14, width: 90, color: ink.far }), { flexShrink: 1 }]}>
           ask with AI
         </Text>
-        {action('close', close)}
+        {action('close', close, busy, true)}
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
-        contentContainerStyle={{ paddingTop: 12, paddingBottom: 16, gap: 14 }}>
+        style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 20, paddingBottom: 24, gap: 24 }}>
         <TextInput autoFocus autoCapitalize="none" multiline keyboardAppearance={mode} maxLength={2000}
           accessibilityLabel="question for AI" placeholder="what do you want to ask?" placeholderTextColor={ink.placeholder}
+          selectionColor={ink.ink}
           value={draft.question} editable={!busy} onChangeText={(question) => edit({ question })} style={fieldStyle} />
-        {source ? (
-          <Pressable accessibilityRole="checkbox" accessibilityLabel="include source link"
-            accessibilityState={{ checked: draft.includeSource }}
-            style={{ minHeight: 44, justifyContent: 'center' }}
-            disabled={busy} onPress={() => edit({ includeSource: !draft.includeSource })}>
-            <Text style={type({ size: 14, width: 94, color: agency.ink })}>
-              {draft.includeSource ? '✓ ' : ''}include source link
-            </Text>
-          </Pressable>
-        ) : null}
-        <Text selectable style={type({ size: 15, width: 94, color: ink.near, lineHeight: 1.4 })}>
-          {context}
-        </Text>
+        <View style={{ gap: 12 }}>
+          <Text selectable style={[type({ size: 15, width: 100, color: ink.far, lineHeight: 1.4 }), {
+            paddingLeft: 14, borderLeftWidth: 2, borderLeftColor: rule.line,
+          }]}>
+            {context}
+          </Text>
+          {source ? (
+            <Pressable accessibilityRole="checkbox" accessibilityLabel="include source link"
+              accessibilityState={{ checked: draft.includeSource }}
+              style={{ minHeight: 44, justifyContent: 'center' }}
+              disabled={busy} onPress={() => edit({ includeSource: !draft.includeSource })}>
+              <Text style={type({ size: 14, width: 92, weight: agency.weight, color: agency.ink })}>
+                {draft.includeSource ? '✓ ' : ''}include source link
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
         {draft.reply && !busy ? (
           <View style={{ gap: 8 }}>
-            <Text style={type({ size: 14, width: 94, color: ink.meta })}>reply not saved</Text>
+            <Text style={type({ size: 12, width: 90, color: ink.meta })}>reply not saved</Text>
             <Text selectable style={type({ size: 15, width: 94, lineHeight: 1.4, color: ink.near })}>{draft.reply}</Text>
             {action('try saving again', () => pasteReply(draft.reply))}
           </View>
         ) : null}
       </ScrollView>
-      {notice ? (
-        <Text selectable accessibilityRole={notice.error ? 'alert' : undefined} accessibilityLiveRegion="polite"
-          style={type({ size: 14, width: 94, color: ink.far })}>
-          {notice.text}
-        </Text>
-      ) : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 8, paddingBottom: 12 }}>
-        {action('share prompt', share, true, busy || !prompt)}
-        {action('copy prompt', copy, false, busy || !prompt)}
-      </View>
-      <View style={{ gap: 8, paddingTop: 12, paddingBottom: 24, borderTopWidth: 1, borderTopColor: rule.line }}>
-        <Text style={type({ size: 14, width: 94, color: ink.meta })}>save AI reply</Text>
-        {Clipboard.isPasteButtonAvailable ? (
-          <Clipboard.ClipboardPasteButton
-            testID="paste-ai-reply"
-            acceptedContentTypes={['plain-text']}
-            onPress={(data) => { if (data.type === 'text') pasteReply(data.text); }}
-            pointerEvents={busy ? 'none' : 'auto'}
-            accessibilityState={{ disabled: busy }}
-            accessibilityHint="Save the pasted text as an AI reply to this thought"
-            backgroundColor={agency.ink}
-            foregroundColor={agency.ground}
-            cornerStyle="small"
-            style={{ width: Math.min(width - 48, 180 * fontScale), height: Math.max(44, 44 * fontScale), opacity: busy ? 0.45 : 1 }}
-          />
-        ) : action('paste reply', pasteFromClipboard, true)}
+      <View style={{ gap: 12, paddingTop: 8, paddingBottom: 40 }}>
+        {notice ? (
+          <Text selectable accessibilityRole={notice.error ? 'alert' : undefined} accessibilityLiveRegion="polite"
+            style={type({ size: 13, width: 92, lineHeight: 1.4, color: ink.far })}>
+            {notice.text}
+          </Text>
+        ) : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28 }}>
+          {action('share prompt', share, busy || !prompt)}
+          {action('copy prompt', copy, busy || !prompt)}
+        </View>
+        <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'flex-start' : 'center',
+          justifyContent: 'space-between', gap: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: rule.hair }}>
+          <Text style={[type({ size: 12, width: 90, color: ink.meta }), { flexShrink: 1 }]}>save AI reply</Text>
+          {Clipboard.isPasteButtonAvailable ? (
+            <Clipboard.ClipboardPasteButton
+              testID="paste-ai-reply"
+              acceptedContentTypes={['plain-text']}
+              onPress={(data) => { if (data.type === 'text') pasteReply(data.text); }}
+              pointerEvents={busy ? 'none' : 'auto'}
+              accessibilityState={{ disabled: busy }}
+              accessibilityHint="Save the pasted text as an AI reply to this thought"
+              backgroundColor={agency.ink}
+              foregroundColor={agency.ground}
+              cornerStyle="small"
+              displayMode="labelOnly"
+              style={{ width: Math.min(width - 48, 96 * fontScale), height: Math.max(44, 44 * fontScale), opacity: busy ? 0.45 : 1 }}
+            />
+          ) : action('paste reply', pasteFromClipboard)}
+        </View>
       </View>
     </Animated.View>
   );

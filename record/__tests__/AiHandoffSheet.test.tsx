@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Animated } from 'react-native';
+import { Animated, Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AiHandoffSheet } from '../ui/AiHandoffSheet';
@@ -74,6 +74,9 @@ it('does not save overlapping or repeated paste events twice', async () => {
   const h = mount(save);
   await act(async () => { paste('The answer.'); paste('The answer.'); });
   expect(save).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'close' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'share prompt' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'copy prompt' })).toBeDisabled();
   await act(async () => { finish(true); });
   await act(async () => { paste('The answer.'); });
   expect(save).toHaveBeenCalledTimes(1);
@@ -99,4 +102,30 @@ it('keeps the sheet usable if the fallback clipboard read fails', async () => {
   expect(screen.getByRole('alert')).toHaveTextContent(/could not paste/);
   expect(h.saveReply).not.toHaveBeenCalled();
   expect(h.close).not.toHaveBeenCalled();
+});
+
+it('shares and copies the full current prompt from the quiet actions', async () => {
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
+  mount();
+  const question = 'How could I protect a quiet morning?';
+  fireEvent.changeText(screen.getByLabelText('question for AI'), question);
+  const prompt = aiPrompt(question, aiContext(thought, false));
+  await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'share prompt' })); });
+  expect(share).toHaveBeenCalledWith({ message: prompt });
+  await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'copy prompt' })); });
+  expect(Clipboard.setStringAsync).toHaveBeenCalledWith(prompt, { ios: { localOnly: true } });
+});
+
+it('keeps both prompt actions unavailable until a question is written', async () => {
+  const share = jest.spyOn(Share, 'share');
+  mount();
+  fireEvent.changeText(screen.getByLabelText('question for AI'), '   ');
+  expect(screen.getByRole('button', { name: 'share prompt' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'copy prompt' })).toBeDisabled();
+  await act(async () => {
+    fireEvent.press(screen.getByRole('button', { name: 'share prompt' }));
+    fireEvent.press(screen.getByRole('button', { name: 'copy prompt' }));
+  });
+  expect(share).not.toHaveBeenCalled();
+  expect(Clipboard.setStringAsync).not.toHaveBeenCalled();
 });
