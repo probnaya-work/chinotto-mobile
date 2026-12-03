@@ -87,6 +87,8 @@ export type RecordListProps = {
   edgeHeight?: number;
   /** Clear the measured settings hint when Dynamic Type makes it wrap. */
   topInset?: number;
+  /** Shared with the handle so the viewport stays below it throughout the gesture. */
+  pullOffset?: Animated.Value;
 };
 
 export type ScrollFocus = {
@@ -324,9 +326,11 @@ export function RecordList(props: RecordListProps) {
     [props, scrollFocus, ink, bandLabel]
   );
 
+  const top = Math.max(frame.top, props.topInset ?? frame.top);
+
   return (
-    // The viewport. Its floor rises with the keyboard; the list inside simply fills it, so
-    // the list itself never learns about keyboards and its scroll offset is never touched.
+    // The viewport clears the settings handle above and the keyboard below. The list inside
+    // simply fills it, so its scroll offset is never touched.
     <Animated.View
       testID="record-viewport"
       accessibilityElementsHidden={props.accessibilityHidden}
@@ -340,7 +344,7 @@ export function RecordList(props: RecordListProps) {
         // Inside the padding it has somewhere to bleed into.
         left: 0,
         right: 0,
-        top: Math.max(frame.top, props.topInset ?? frame.top),
+        top: props.pullOffset ? Animated.add(top, props.pullOffset) : top,
         overflow: 'hidden',
         bottom: Animated.add(
           props.keyboardInset,

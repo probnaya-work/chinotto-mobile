@@ -323,6 +323,7 @@ export function RecordApp(props: RecordAppProps) {
    */
   const [edgeHeight, setEdgeHeight] = useState<number>(frame.bottom);
   const [topStripHeight, setTopStripHeight] = useState<number>(frame.pullStripHeight);
+  const pullOffset = useRef(new Animated.Value(0)).current;
 
   /** Shown until the pull has worked once. See `record/pullHint.ts`. */
   const [showPullHint, setShowPullHint] = useState(false);
@@ -677,6 +678,7 @@ export function RecordApp(props: RecordAppProps) {
             }}
             hint={showPullHint}
             reducedMotion={reducedMotion}
+            offset={pullOffset}
           />
           {record.anchor && !record.quietReading ? (
             <View style={{ flexGrow: 1, flexShrink: 1, paddingHorizontal: frame.side, paddingVertical: 7 }}>
@@ -702,6 +704,7 @@ export function RecordApp(props: RecordAppProps) {
         voice={capabilities.voice}
         edgeHeight={edgeHeight}
         topInset={frame.statusBarHeight + topStripHeight}
+        pullOffset={pullOffset}
         rows={record.rows}
         now={record.now}
         highlight={record.highlight}
@@ -969,18 +972,19 @@ function PullStrip({
   onOpen,
   hint,
   reducedMotion,
+  offset,
 }: {
   onOpen: () => void;
   hint: boolean;
   reducedMotion: boolean;
+  offset: Animated.Value;
 }) {
   const { ink, agency, LIVE } = useRecordTheme();
   const [stage, setStage] = useState<'idle' | 'pulling' | 'ready'>('idle');
   const lastStage = useRef(stage);
-  const lift = useRef(new Animated.Value(0)).current;
   const touch = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
-  useEffect(() => () => lift.stopAnimation(), [lift]);
+  useEffect(() => () => offset.setValue(0), [offset]);
 
   function show(next: typeof stage) {
     if (lastStage.current === next) return;
@@ -1000,8 +1004,8 @@ function PullStrip({
     touch.current = null;
     const lifted = lastStage.current !== 'idle';
     show('idle');
-    if (reducedMotion || !lifted) lift.setValue(0);
-    else Animated.timing(lift, { toValue: 0, duration: 150, useNativeDriver: true }).start();
+    if (reducedMotion || !lifted) offset.setValue(0);
+    else Animated.timing(offset, { toValue: 0, duration: 150, useNativeDriver: false }).start();
   }
 
   return (
@@ -1024,11 +1028,11 @@ function PullStrip({
       onStartShouldSetResponder={() => true}
       onResponderGrant={(e) => {
         touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, moved: false };
-        lift.setValue(0);
+        offset.setValue(0);
       }}
       onResponderMove={(e) => {
         const distance = measure(e);
-        if (!reducedMotion) lift.setValue(Math.min(32, distance / 3));
+        offset.setValue(reducedMotion ? 0 : Math.min(32, distance / 3));
         show(distance >= frame.pullThreshold ? 'ready' : distance > frame.pullReveal ? 'pulling' : 'idle');
       }}
       onResponderRelease={(e) => {
@@ -1040,11 +1044,12 @@ function PullStrip({
       onResponderTerminate={settle}
     >
       <Animated.View
+        testID="pull-strip-content"
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           gap: 11,
-          transform: [{ translateY: lift }],
+          transform: [{ translateY: offset }],
         }}
         pointerEvents="none"
       >

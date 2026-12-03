@@ -64,6 +64,14 @@ function beginPull() {
   };
 }
 
+function animatedNumber(value: number | { __getValue(): number }) {
+  return typeof value === 'number' ? value : value.__getValue();
+}
+
+function viewportTop() {
+  return animatedNumber(StyleSheet.flatten(screen.getByTestId('record-viewport').props.style).top);
+}
+
 describe('finding settings', () => {
   beforeEach(async () => {
     await AsyncStorage.removeItem(KEY);
@@ -127,7 +135,6 @@ describe('finding settings', () => {
     const h = await mount();
     await screen.findByText('tap or pull for settings');
     const strip = screen.getByTestId('record-top-strip');
-    const viewportTop = () => StyleSheet.flatten(screen.getByTestId('record-viewport').props.style).top;
     const measure = (height: number) => fireEvent(strip, 'layout', {
       nativeEvent: { layout: { x: 0, y: frame.statusBarHeight, width: 320, height } },
     });
@@ -140,6 +147,29 @@ describe('finding settings', () => {
     expect(viewportTop()).toBe(frame.top);
     measure(Number.NaN);
     expect(viewportTop()).toBe(frame.top);
+    h.db.close();
+  });
+
+  it('keeps the measured clearance throughout a pull and restores it when the pull reverses', async () => {
+    const h = await mount();
+    await screen.findByText('tap or pull for settings');
+    fireEvent(screen.getByTestId('record-top-strip'), 'layout', {
+      nativeEvent: { layout: { height: 84 } },
+    });
+    const restingTop = viewportTop();
+    const handleOffset = () => animatedNumber(
+      StyleSheet.flatten(screen.getByTestId('pull-strip-content').props.style).transform[0].translateY,
+    );
+
+    const pull = beginPull();
+    for (const distance of [30, frame.pullThreshold + 10, 0]) {
+      act(() => pull.move(0, distance));
+      expect(viewportTop() - restingTop).toBe(handleOffset());
+      if (distance > 0) expect(viewportTop()).toBeGreaterThan(restingTop);
+    }
+    act(() => pull.release());
+    expect(viewportTop()).toBe(restingTop);
+    expect(h.onOpenSettings).not.toHaveBeenCalled();
     h.db.close();
   });
 
