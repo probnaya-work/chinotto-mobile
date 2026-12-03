@@ -27,10 +27,15 @@ the rule; a mobile divergence must appear here with its reason.
 | 1.2 | The lockup never gates capture: the field is mounted and typeable underneath, and the lockup dismisses as soon as the Record is ready | — | same | **decided** |
 | 1.3 | Hold, when the Record is not ready yet | `1.9s` from the prototype's own prop, minus time already spent loading | same | inferred |
 | 1.4 | Reduced motion | static hold of `0.5s`, no choreography | same | from the prototype |
+| 1.5 | First-launch Return intro on iPhone | One skippable scene with two beats on the first ordinary launch of a fresh local database. Existing and upgraded installs go straight to their normal launch. Incoming actions take precedence. | `record/ChinottoApp.tsx`, `record/ui/return-intro.tsx` | approved prototype, launch policy inferred |
 
 1.1/1.2 are the resolution of handoff-diff §1.1. The prototype and `AGENTS.md`'s golden rule
 genuinely contradict each other on every-open friction, and this is the reading that keeps
 both: the identity moment is real, and typing is never waiting on it.
+
+On a fresh iPhone install the Return intro takes the place of the first launch lockup.
+Both exit actions open the real capture field. The example stays out of the Record.
+With Reduce Motion enabled, the example changes state without moving the phrase.
 
 ## 2. Rendering an unbounded record on a phone
 

@@ -10,6 +10,7 @@ describe('the migration ladder', () => {
     const report = await migrate(db);
 
     expect(report.from).toBe(0);
+    expect(report.freshInstall).toBe(true);
     expect(report.to).toBe(TARGET_VERSION);
     expect(report.ran).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     expect(report.fragmentsImported).toBe(0);
@@ -23,6 +24,7 @@ describe('the migration ladder', () => {
     const second = await migrate(db);
 
     expect(second.from).toBe(TARGET_VERSION);
+    expect(second.freshInstall).toBe(false);
     expect(second.ran).toEqual([]);
     db.close();
   });
@@ -64,6 +66,7 @@ describe('the migration ladder', () => {
       const report = await migrate(fx.db);
 
       expect(report.from).toBe(0);
+      expect(report.freshInstall).toBe(false);
       expect(report.fragmentsImported).toBe(fx.materialEntries);
 
       const { n } = (await fx.db.getFirstAsync<{ n: number }>(

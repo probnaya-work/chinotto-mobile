@@ -49,7 +49,7 @@ import {
   stopAudio,
   subscribeAudioPlayback,
 } from './src/features/audioPlayback/NativeAudioPlayback';
-import { getDatabase } from './storage/db';
+import { getDatabase, lastMigrationReport } from './storage/db';
 import { getRuntimeAppVersion, useAppUpdateCheck } from './src/services/appUpdate/useAppUpdateCheck';
 import {
   getCurrentAppIconVariantId,
@@ -383,6 +383,7 @@ function RecordRootContent() {
 
     return {
       db: asRecordDb,
+      firstLaunchIntro: CAPABILITIES.systemName === 'ios' && lastMigrationReport()?.freshInstall === true,
       privacy,
       reminderNotifications: nativeReminders,
       voiceEngine,

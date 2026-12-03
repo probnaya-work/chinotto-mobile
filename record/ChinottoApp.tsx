@@ -37,6 +37,7 @@ import { SyncSheet } from './ui/SyncSheet';
 import { ForcedUpdate, WidgetPreview } from './ui/WidgetPreview';
 import { QuietHomeGuide } from './ui/QuietHomeGuide';
 import { Quiet } from './ui/Quiet';
+import { ReturnIntro } from './ui/return-intro';
 import { dismissKeyboard } from './ui/useKeyboardInset';
 import { FONT_ASSETS } from './ui/type';
 
@@ -56,6 +57,7 @@ import { useSyncSurface, type SyncPorts } from './useSyncSurface';
 import { initAnalyticsOptIn, isOptIn, setOptIn, setUmami } from '../analytics/analytics';
 import { loadFeedbackPreference, thoughtLanded } from './feedback';
 import { useSyncDeepLink } from '../linking/useSyncDeepLink';
+import { isSyncDeepLinkUrl } from '../linking/syncDeepLink';
 import { isFirebaseSyncConfigured } from '../sync/firebaseConfig';
 import { useSyncAccount, type SyncAccountPorts } from './useSyncAccount';
 import type { ChinottoPackageKind } from '../src/services/purchases/constants';
@@ -78,6 +80,7 @@ import { createReturnAlerts, RETURN_ALERT_PREFIX, type ReturnAlerts } from './re
 
 export type Services = {
   db: RecordDb;
+  firstLaunchIntro?: boolean;
   privacy?: RecordPrivacy;
   reminderNotifications?: ReminderNotifications;
   voiceEngine: VoiceEngine;
@@ -143,6 +146,11 @@ export function ChinottoApp({ services }: { services: Services }) {
   const capabilities = services.capabilities ?? capabilitiesFor(Platform.OS);
   const [fontsReady, setFontsReady] = useState(false);
   const [splashHidden, setSplashHidden] = useState(false);
+  const coldStart = useRef(AppState.currentState !== 'background').current;
+  const firstLaunch = useRef(coldStart && services.firstLaunchIntro === true).current;
+  const [introAvailable, setIntroAvailable] = useState(firstLaunch);
+  const [initialLinkReady, setInitialLinkReady] = useState(!firstLaunch);
+  const closeIntro = useCallback(() => setIntroAvailable(false), []);
   const [surface, setSurface] = useState<Surface>({ kind: 'record' });
   const [quietRequest, setQuietRequest] = useState(0);
   const [quietPanel, setQuietPanel] = useState<'guide' | 'capture' | null>(null);
@@ -152,6 +160,10 @@ export function ChinottoApp({ services }: { services: Services }) {
     if (settingsVisible) dismissKeyboard();
   }, [settingsVisible]);
   const [captureRequest, setCaptureRequest] = useState(0);
+  const openRecordFromIntro = useCallback(() => {
+    closeIntro();
+    setCaptureRequest((request) => request + 1);
+  }, [closeIntro]);
   const [share, setShare] = useState<ShareIntake | null>(null);
   const [shareWords, setShareWords] = useState('');
   const notifications = services.reminderNotifications;
@@ -168,6 +180,7 @@ export function ChinottoApp({ services }: { services: Services }) {
     if (!notifications || !reminders) return;
     const refresh = () => { void reminders.reconcile().catch(() => {}); };
     const unsubscribe = notifications.subscribe((id) => {
+      closeIntro();
       setQuietPanel(null);
       setReminderRequest({ id, source: id.startsWith(RETURN_ALERT_PREFIX) ? 'return-alert' : 'notification' });
       setSurface({ kind: 'record' });
@@ -175,7 +188,7 @@ export function ChinottoApp({ services }: { services: Services }) {
     refresh();
     const activity = AppState.addEventListener('change', (state) => { if (state === 'active') refresh(); });
     return () => { unsubscribe(); activity.remove(); };
-  }, [notifications, reminders]);
+  }, [closeIntro, notifications, reminders]);
   const reminderHandled = useCallback((request: ReminderOpenRequest, consume: boolean) => {
     setReminderRequest((current) => current === request ? null : current);
     if (request.source === 'notification' || request.source === 'return-alert') notifications?.acknowledge(request.id);
@@ -485,7 +498,7 @@ export function ChinottoApp({ services }: { services: Services }) {
     phase: 'main',
     dbReady: true,
     subscriptionLoaded: services.subscriptionLoaded,
-    onSyncDeepLink: () => openSync(),
+    onSyncDeepLink: () => { closeIntro(); openSync(); },
   });
 
   /* ------------------------------------------------------------------ incoming */
@@ -714,6 +727,7 @@ export function ChinottoApp({ services }: { services: Services }) {
     // Nothing arrived is not something to handle. Saying it was handled is how a share
     // gets marked taken before it is made.
     if (!services.incomingShare || services.incomingShare.length === 0) return;
+    closeIntro();
     setQuietPanel(null);
     const intake = readShare(services.incomingShare);
     services.onShareHandled();
@@ -733,7 +747,7 @@ export function ChinottoApp({ services }: { services: Services }) {
     } else {
       setShareMetBefore(!services.privacy || services.privacy.canRead() ? 'first time here' : '');
     }
-  }, [services.incomingShare, services.onShareHandled, surfaceStore, services.privacy]);
+  }, [closeIntro, services.incomingShare, services.onShareHandled, surfaceStore, services.privacy]);
 
   const leaveShare = useCallback(async () => {
     if (!share) return;
@@ -757,8 +771,10 @@ export function ChinottoApp({ services }: { services: Services }) {
     let current = true;
     let newerURL = false;
     const open = (url: string) => {
+      if (firstLaunch && capabilities.syncSetup && isSyncDeepLinkUrl(url)) closeIntro();
       const action = parseWidgetDeepLink(url);
       if (!action || (action.type === 'quiet' && !capabilities.homeWidget)) return false;
+      closeIntro();
       setQuietPanel(action.type === 'quiet' ? 'capture' : null);
       if (action.type === 'quiet') setQuietRequest((request) => request + 1);
       setSurface({ kind: 'record' });
@@ -767,12 +783,17 @@ export function ChinottoApp({ services }: { services: Services }) {
       setReminderRequest(action.type === 'thought' ? { id: action.thoughtId, source: 'widget' } : null);
       return true;
     };
+    // A slow initial-link lookup should never hold open the first-launch cover.
+    const bailout = firstLaunch ? setTimeout(closeIntro, 1000) : undefined;
     void Linking.getInitialURL().then((url) => {
       if (current && !newerURL && url) open(url);
-    }).catch(() => {});
+    }).catch(() => { if (current) closeIntro(); }).finally(() => {
+      clearTimeout(bailout);
+      if (current && firstLaunch) setInitialLinkReady(true);
+    });
     const sub = Linking.addEventListener('url', ({ url }) => { if (open(url)) newerURL = true; });
-    return () => { current = false; sub.remove(); };
-  }, [capabilities.homeWidget]);
+    return () => { current = false; clearTimeout(bailout); sub.remove(); };
+  }, [capabilities.homeWidget, capabilities.syncSetup, closeIntro, firstLaunch]);
 
   /* --------------------------------------------------------------------- back */
 
@@ -836,12 +857,15 @@ export function ChinottoApp({ services }: { services: Services }) {
     );
   }
 
-  const coldStart = useRef(AppState.currentState !== 'background').current;
+  const introVisible = introAvailable && initialLinkReady && readAllowed && !share && !sync.open
+    && !services.voiceOnOpen && !services.incomingShare?.length;
+  const introCoversCapture = introVisible || (introAvailable && !initialLinkReady);
 
   return (
     <View style={{ flex: 1, backgroundColor: SURFACE }}>
-      <View style={{ flex: 1 }} accessibilityElementsHidden={quietOpen}
-        importantForAccessibility={quietOpen ? 'no-hide-descendants' : 'auto'} pointerEvents={quietOpen ? 'none' : 'auto'}>
+      <View style={{ flex: 1 }} accessibilityElementsHidden={quietOpen || introCoversCapture}
+        importantForAccessibility={quietOpen || introCoversCapture ? 'no-hide-descendants' : 'auto'}
+        pointerEvents={quietOpen || introCoversCapture ? 'none' : 'auto'}>
       <RecordApp
         store={surfaceStore}
         privacy={{ locked: !readAllowed, busy: protection.busy, error: protection.error,
@@ -854,9 +878,9 @@ export function ChinottoApp({ services }: { services: Services }) {
         reminderRequest={surface.kind === 'record' && !share && !sync.open ? reminderRequest : null}
         onReminderHandled={reminderHandled}
         onReturnToScheduled={() => setSurface({ kind: 'settings', page: 'scheduled' })}
-        coldStart={coldStart && fontsReady}
-        captureReady={protection.ready && splashHidden}
-        returnCovered={quietOpen || surface.kind !== 'record' || Boolean(share) || sync.open}
+        coldStart={coldStart && fontsReady && !firstLaunch}
+        captureReady={protection.ready && splashHidden && !introCoversCapture}
+        returnCovered={quietOpen || surface.kind !== 'record' || Boolean(share) || sync.open || introCoversCapture}
         onOpenSettings={() => setSurface({ kind: 'settings', page: 'root' })}
         captureRequest={captureRequest}
         onCaptureInputActivity={markCaptureInput}
@@ -1020,6 +1044,7 @@ export function ChinottoApp({ services }: { services: Services }) {
           onNotNow={() => setShare(null)}
         />
       ) : null}
+      {introVisible ? <ReturnIntro onClose={openRecordFromIntro} /> : null}
     </View>
   );
 }

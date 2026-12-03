@@ -87,6 +87,8 @@ export const NOT_BLANK = (col: string): string =>
 export type MigrationReport = {
   from: number;
   to: number;
+  /** No schema existed before this open, including unversioned legacy installs. */
+  freshInstall: boolean;
   /** Steps that actually ran, in order. */
   ran: number[];
   /** Fragments created from v1 entries by step 2. */
@@ -101,6 +103,9 @@ export async function migrate(db: RecordDb): Promise<MigrationReport> {
   const report: MigrationReport = {
     from,
     to: from,
+    freshInstall: from === 0 && !await db.getFirstAsync(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' LIMIT 1"
+    ),
     ran: [],
     fragmentsImported: 0,
     ftsAvailable: false,
