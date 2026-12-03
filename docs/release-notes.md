@@ -1,3 +1,21 @@
+# iPhone 3.1.2 (55) — App Review submission
+
+Build 55 includes Safari sharing, shared-text Find, one-step AI reply paste, the
+refined AI handoff, the Settings pull clearance, and haptics for the Settings
+threshold and locked capture. It builds from `330150e`. The animated introduction
+was deferred to a separate change.
+
+Xcode archived and exported the build. The five app and extension bundles were
+verified as signed 3.1.2 (55) with matching dSYMs. TypeScript passed and Jest passed
+1,010 tests across 147 suites, with one skipped test. Apple accepted the upload
+and reported `VALID`. Physical haptic feel was not tested.
+
+App Store Connect confirmed `WAITING_FOR_REVIEW` on 3 December 2026 at 02:51 UTC.
+Release is manual. The English listing and review notes were read back, and the
+AI screenshot was processed and placed after Line and before Mac. Its headline
+is “Ask AI. Keep the answer.” The screenshot shows the fictional morning without
+screens example, which also appears in the listing copy.
+
 # iPhone 3.1.2 — TestFlight capture candidate
 
 Voice recordings without a transcript now show a compact upright status, and the Record
