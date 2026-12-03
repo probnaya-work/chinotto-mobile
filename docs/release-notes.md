@@ -6,6 +6,21 @@ large accessibility text sizes. A failure to load the local meaning model is rep
 unavailable. Safari page titles remain source metadata when no text was selected.
 Ask with AI can save a pasted answer as a separate continuation marked AI reply.
 
+## Build 54 — paste AI replies
+
+The system Paste button saves an answer directly as an AI reply linked to the original
+thought. The reply form, source-link field and second Save action are removed. A failed
+save retains the pasted answer for retry, including across Record relocking. Clipboard
+text is accepted through an explicit paste action.
+
+TypeScript passed. Jest passed 1,005 tests across 147 suites with one skipped test.
+The iOS Simulator Release build and the signed iOS Release archive passed. All five
+bundles use 3.1.2 (54), with verified distribution signatures and native dSYM UUIDs.
+Apple validated and processed the upload; App Store Connect confirmed `VALID` and
+`IN_BETA_TESTING` for Team (Expo). What to Test is saved in English and Russian.
+Native Paste interaction and the new control's device layout still require physical
+iPhone verification. Release source: `9c2ce75`.
+
 ## Build 53 verification
 
 Xcode 27.2 archived and exported the Release configuration with the existing production
