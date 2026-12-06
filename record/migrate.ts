@@ -84,11 +84,14 @@ CREATE TABLE IF NOT EXISTS entry_engagement (
 export const NOT_BLANK = (col: string): string =>
   `TRIM(${col}, ' ' || CHAR(9) || CHAR(10) || CHAR(11) || CHAR(12) || CHAR(13)) <> ''`;
 
+export const RETURN_INTRO_META_KEY = 'return.intro';
+
 export type MigrationReport = {
   from: number;
   to: number;
   /** No schema existed before this open, including unversioned legacy installs. */
   freshInstall: boolean;
+  returnIntroPending: boolean;
   /** Steps that actually ran, in order. */
   ran: number[];
   /** Fragments created from v1 entries by step 2. */
@@ -106,6 +109,7 @@ export async function migrate(db: RecordDb): Promise<MigrationReport> {
     freshInstall: from === 0 && !await db.getFirstAsync(
       "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' LIMIT 1"
     ),
+    returnIntroPending: false,
     ran: [],
     fragmentsImported: 0,
     ftsAvailable: false,
@@ -133,6 +137,7 @@ export async function migrate(db: RecordDb): Promise<MigrationReport> {
   if (from < 2) {
     await step(db, 2, report, async () => {
       await db.execAsync(RECORD_SCHEMA_SQL);
+      if (report.freshInstall) await setMeta(db, RETURN_INTRO_META_KEY, 'pending');
       report.fragmentsImported = await copyEntriesToFragments(db);
     });
   }
@@ -231,6 +236,7 @@ export async function migrate(db: RecordDb): Promise<MigrationReport> {
   });
 
   report.ftsAvailable = (await getMeta(db, 'fts.available')) === '1';
+  report.returnIntroPending = (await getMeta(db, RETURN_INTRO_META_KEY)) === 'pending';
   report.to = await userVersion(db);
   return report;
 }

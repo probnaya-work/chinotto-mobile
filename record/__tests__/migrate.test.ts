@@ -67,6 +67,7 @@ describe('the migration ladder', () => {
 
       expect(report.from).toBe(0);
       expect(report.freshInstall).toBe(false);
+      expect(report.returnIntroPending).toBe(false);
       expect(report.fragmentsImported).toBe(fx.materialEntries);
 
       const { n } = (await fx.db.getFirstAsync<{ n: number }>(

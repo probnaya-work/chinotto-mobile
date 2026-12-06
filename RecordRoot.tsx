@@ -383,7 +383,7 @@ function RecordRootContent() {
 
     return {
       db: asRecordDb,
-      firstLaunchIntro: CAPABILITIES.systemName === 'ios' && lastMigrationReport()?.freshInstall === true,
+      firstLaunchIntro: CAPABILITIES.systemName === 'ios' && lastMigrationReport()?.returnIntroPending === true,
       privacy,
       reminderNotifications: nativeReminders,
       voiceEngine,

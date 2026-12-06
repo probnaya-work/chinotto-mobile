@@ -38,6 +38,7 @@ import { ForcedUpdate, WidgetPreview } from './ui/WidgetPreview';
 import { QuietHomeGuide } from './ui/QuietHomeGuide';
 import { Quiet } from './ui/Quiet';
 import { ReturnIntro } from './ui/return-intro';
+import { RETURN_INTRO_META_KEY, setMeta } from './migrate';
 import { dismissKeyboard } from './ui/useKeyboardInset';
 import { FONT_ASSETS } from './ui/type';
 
@@ -162,8 +163,9 @@ export function ChinottoApp({ services }: { services: Services }) {
   const [captureRequest, setCaptureRequest] = useState(0);
   const openRecordFromIntro = useCallback(() => {
     closeIntro();
+    void setMeta(services.db, RETURN_INTRO_META_KEY, 'finished').catch(() => {});
     setCaptureRequest((request) => request + 1);
-  }, [closeIntro]);
+  }, [closeIntro, services.db]);
   const [share, setShare] = useState<ShareIntake | null>(null);
   const [shareWords, setShareWords] = useState('');
   const notifications = services.reminderNotifications;
@@ -440,19 +442,20 @@ export function ChinottoApp({ services }: { services: Services }) {
   }, []);
 
   /**
-   * The native splash comes down once the lockup is under it, and not before.
+   * Hand off the native splash to the intro, lockup, or Record after it has painted.
    *
    * `index.ts` holds it, because on its own it goes on the first JS frame — which is the
    * record with no fonts and no lockup yet, a blank screen between the splash's mark and
    * the animation of the same mark.
    *
-   * `fontsReady` is the moment there is something to hand over to: it is what gates the
-   * lockup, and what the record's own type waits for. Two frames after it, the handover
-   * has been painted and the splash can go.
+   * On a pending intro, also let the initial route and privacy state settle before handing
+   * over. This prevents a frame of the Record from showing before the intro.
    *
    * The timeout is not a nicety. A splash that never leaves is worse than the seam it was
    * covering, so if the fonts never settle it comes down anyway.
    */
+  const splashHandoffReady = fontsReady
+    && (!introAvailable || (initialLinkReady && protection.ready) || services.update.forced);
   useEffect(() => {
     let done = false;
     const hide = () => {
@@ -463,7 +466,7 @@ export function ChinottoApp({ services }: { services: Services }) {
     const bailout = setTimeout(hide, 4000);
     let second = 0;
     const first = requestAnimationFrame(() => {
-      if (!fontsReady) return;
+      if (!splashHandoffReady) return;
       second = requestAnimationFrame(hide);
     });
     return () => {
@@ -471,7 +474,7 @@ export function ChinottoApp({ services }: { services: Services }) {
       cancelAnimationFrame(first);
       if (second) cancelAnimationFrame(second);
     };
-  }, [fontsReady]);
+  }, [splashHandoffReady]);
 
   /* --------------------------------------------------------------- the catch-up */
 
@@ -783,13 +786,15 @@ export function ChinottoApp({ services }: { services: Services }) {
       setReminderRequest(action.type === 'thought' ? { id: action.thoughtId, source: 'widget' } : null);
       return true;
     };
-    // A slow initial-link lookup should never hold open the first-launch cover.
-    const bailout = firstLaunch ? setTimeout(closeIntro, 1000) : undefined;
+    // Let an ordinary launch proceed if the system is slow. A recognized link can
+    // still take precedence when it arrives.
+    const ready = () => { if (current && firstLaunch) setInitialLinkReady(true); };
+    const bailout = firstLaunch ? setTimeout(ready, 1000) : undefined;
     void Linking.getInitialURL().then((url) => {
       if (current && !newerURL && url) open(url);
-    }).catch(() => { if (current) closeIntro(); }).finally(() => {
+    }).catch(() => {}).finally(() => {
       clearTimeout(bailout);
-      if (current && firstLaunch) setInitialLinkReady(true);
+      ready();
     });
     const sub = Linking.addEventListener('url', ({ url }) => { if (open(url)) newerURL = true; });
     return () => { current = false; clearTimeout(bailout); sub.remove(); };

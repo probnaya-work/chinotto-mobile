@@ -36,6 +36,7 @@ both: the identity moment is real, and typing is never waiting on it.
 On a fresh iPhone install the Return intro takes the place of the first launch lockup.
 Both exit actions open the real capture field. The example stays out of the Record.
 With Reduce Motion enabled, the example changes state without moving the phrase.
+An interrupted intro stays pending until an ordinary launch ends with an explicit choice.
 
 ## 2. Rendering an unbounded record on a phone
 
