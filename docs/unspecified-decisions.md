@@ -37,6 +37,9 @@ On a fresh iPhone install the Return intro takes the place of the first launch l
 Both exit actions open the real capture field. The example stays out of the Record.
 With Reduce Motion enabled, the example changes state without moving the phrase.
 An interrupted intro stays pending until an ordinary launch ends with an explicit choice.
+The intro uses the current Record palette for the field, texture and soft green light.
+The light shifts with the phrase. Higher contrast subdues the texture, and Reduce Motion
+changes the background without animation.
 
 ## 2. Rendering an unbounded record on a phone
 

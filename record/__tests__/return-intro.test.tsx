@@ -1,12 +1,15 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { Appearance, Linking } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SplashScreen from 'expo-splash-screen';
 
 import { ChinottoApp } from '../ChinottoApp';
 import { testAppServices } from '../__testsupport__/appServices';
 import { openTestDb } from '../__testsupport__/nodeSqliteDb';
 import { getMeta, migrate, RETURN_INTRO_META_KEY } from '../migrate';
+import { AppearanceProvider, useRecordAppearance } from '../ui/appearance';
+import { ReturnIntro } from '../ui/return-intro';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 
@@ -16,6 +19,27 @@ function introButton() {
 
 describe('first-launch Return', () => {
   afterEach(() => jest.restoreAllMocks());
+
+  it.each(['dark', 'light'] as const)('shows both beats with the stored %s appearance', async (choice) => {
+    jest.spyOn(Appearance, 'setColorScheme').mockImplementation(() => {});
+    await AsyncStorage.setItem('chinotto.record.appearance', JSON.stringify({ choice, contrast: false }));
+    const close = jest.fn();
+    function ThemedIntro() {
+      const { choice: active } = useRecordAppearance();
+      return active === choice ? <ReturnIntro onClose={close} /> : null;
+    }
+    const app = render(<AppearanceProvider><ThemedIntro /></AppearanceProvider>);
+    try {
+      await waitFor(() => expect(Appearance.setColorScheme).toHaveBeenLastCalledWith(choice));
+      fireEvent.press(await screen.findByRole('button', { name: 'come forward to today' }));
+      expect(screen.getByText('back from 18 nov', { exact: false })).toBeTruthy();
+      fireEvent.press(screen.getByRole('button', { name: 'open my Record' }));
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally {
+      app.unmount();
+      await AsyncStorage.removeItem('chinotto.record.appearance');
+    }
+  });
 
   it('reveals the example, then opens capture without saving sample thoughts', async () => {
     const db = openTestDb();

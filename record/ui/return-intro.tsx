@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions,
+  Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions,
   type LayoutRectangle,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
 
 import { parts } from '../model/words';
-import { useRecordTheme } from './appearance';
+import { useRecordAppearance } from './appearance';
 import { useReducedMotion } from './Edge';
 import { Mark } from './Mark';
 import { Marked } from './Marked';
@@ -24,7 +24,7 @@ const SOURCE_PARTS = parts(`${EARLIER}\n${PHRASE} ${END}`, [PHRASE]);
 type Flight = { from: LayoutRectangle; to: LayoutRectangle };
 
 export function ReturnIntro({ onClose }: { onClose: () => void }) {
-  const { SURFACE, agency, evidence, ink, rule } = useRecordTheme();
+  const { palette: { mode, SURFACE, SURFACE_OUTER, LIVE, agency, evidence, ink, rule }, contrast } = useRecordAppearance();
   const { width, height, fontScale } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const [today, setToday] = useState(false);
@@ -39,7 +39,8 @@ export function ReturnIntro({ onClose }: { onClose: () => void }) {
   const archiveType = type({ size: archiveSize, width: 100, lineHeight: 1.15, tracking: TRACKING, color: evidence.ink });
   const todayType = type({ size: TODAY_SIZE, width: 100, lineHeight: 1.2, tracking: TRACKING, color: agency.ink });
   const contextType = type({ size: 17, width: 100, lineHeight: 1.37, color: ink.dim });
-  const metaType = type({ size: 12, width: 100, color: ink.meta });
+  const metaColor = contrast ? ink.meta : mode === 'dark' ? ink.dim : ink.far;
+  const metaType = type({ size: 12, width: 100, color: metaColor });
 
   const advance = () => {
     if (today) {
@@ -83,12 +84,39 @@ export function ReturnIntro({ onClose }: { onClose: () => void }) {
     inputRange: [0, 1], outputRange: [from, to],
   });
   const landed = carry.interpolate({ inputRange: [0, 0.97, 1], outputRange: [0, 0, 1] });
+  const paperPosition = flight ? carry : today ? 1 : 0;
+  const glowCore = `${LIVE}${mode === 'dark' ? '39' : '22'}`;
+  const glowEdge = `${LIVE}${mode === 'dark' ? '17' : '10'}`;
+  const glow = (position: string) =>
+    `radial-gradient(ellipse at ${position}, ${glowCore} 0%, ${glowEdge} 32%, transparent 72%)`;
 
   return (
     <SafeAreaProvider
       initialMetrics={initialWindowMetrics}
       style={[StyleSheet.absoluteFill, { backgroundColor: SURFACE }]}
     >
+      <View
+        aria-hidden
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, {
+          opacity: contrast ? 0.25 : 1,
+          experimental_backgroundImage: `linear-gradient(154deg, ${SURFACE} 0%, ${SURFACE} 55%, ${SURFACE_OUTER} 100%)`,
+        }]}
+      >
+        <Animated.View style={[StyleSheet.absoluteFill, {
+          experimental_backgroundImage: glow('12% 31%'),
+          opacity: flight ? Animated.subtract(1, carry) : today ? 0 : 1,
+        }]} />
+        <Animated.View style={[StyleSheet.absoluteFill, {
+          experimental_backgroundImage: glow('82% 35%'),
+          opacity: paperPosition,
+        }]} />
+        <Image
+          source={require('../../assets/intro/return-paper-grain.png')}
+          resizeMode="repeat"
+          style={{ width: '100%', height: '100%', tintColor: ink.ink, opacity: 0.24 }}
+        />
+      </View>
       <SafeAreaView style={{ flex: 1 }} accessibilityViewIsModal>
         <View style={{ flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 24 }}>
           <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -115,13 +143,13 @@ export function ReturnIntro({ onClose }: { onClose: () => void }) {
               accessibilityLabel={today ? 'Today' : '18 November'}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 18 }}
             >
-              <Text style={[metaType, { color: today ? ink.meta : agency.ink }]}>18 nov</Text>
+              <Text style={[metaType, { color: today ? metaColor : agency.ink }]}>18 nov</Text>
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
                 <View style={timelinePoint(!today)} />
                 <View style={{ flex: 1, height: 1, backgroundColor: rule.line }} />
                 <View style={timelinePoint(today)} />
               </View>
-              <Text style={[metaType, { color: today ? agency.ink : ink.meta }]}>today</Text>
+              <Text style={[metaType, { color: today ? agency.ink : metaColor }]}>today</Text>
             </View>
 
             <View style={{ marginTop: compact ? 28 : 42 }}>
