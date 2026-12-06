@@ -59,3 +59,13 @@ describe('SyncSheet paywall legal links', () => {
     expect(openURL).toHaveBeenCalledWith(PRIVACY_POLICY_URL);
   });
 });
+
+it('keeps the Apple sign-in error visible beside the retry button', () => {
+  const errorMessage = 'sync isn’t available in this build · try updating Chinotto';
+  const props = baseProps({ state: 'apple', errorMessage });
+  render(<SyncSheet {...props} />);
+
+  expect(screen.getByRole('alert')).toHaveTextContent(errorMessage);
+  fireEvent.press(screen.getByRole('button', { name: 'continue with apple' }));
+  expect(props.onContinueWithApple).toHaveBeenCalledTimes(1);
+});

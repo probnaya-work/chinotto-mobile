@@ -14,7 +14,7 @@ export { AppleUserCanceledError } from './appleSignInCredential';
  */
 export async function enableAppleSyncWithFirebase(): Promise<void> {
   if (!isFirebaseSyncConfigured()) {
-    throw new Error('Firebase sync is not configured');
+    throw new Error('sync isn’t available in this build · try updating Chinotto');
   }
 
   const firebaseCredential = await createFirebaseAppleCredential();

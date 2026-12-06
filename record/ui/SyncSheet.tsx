@@ -268,6 +268,11 @@ function Apple(props: SyncSheetProps) {
         apple id only. chinotto never sees a password, and the record is tied to nothing else.
       </Text>
       <Filled label="continue with apple" onPress={props.onContinueWithApple} />
+      {props.errorMessage ? (
+        <Text accessibilityRole="alert" style={[quiet, { color: ink.far }]}>
+          {props.errorMessage}
+        </Text>
+      ) : null}
       <Text onPress={props.onClose} style={quiet}>
         not now
       </Text>

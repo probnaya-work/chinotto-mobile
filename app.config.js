@@ -9,6 +9,7 @@ const {
   assertEasPaywallHasProductionRevenueCatIosKey,
   parseEnableSyncPaywall,
 } = require('./scripts/easRevenueCatEnvGuard.cjs');
+const { assertIosArchiveHasFirebaseConfig } = require('./scripts/iosSyncEnvGuard.cjs');
 
 const fs = require('fs');
 
@@ -23,6 +24,7 @@ function hasAndroidGoogleServicesFile(expo) {
 
 /** @param {import('expo/config').ConfigContext} context */
 module.exports = ({ config: expo }) => {
+  assertIosArchiveHasFirebaseConfig();
   assertEasPaywallHasProductionRevenueCatIosKey();
 
   const includeExperimentalIosHomeWidget = process.env.EXPO_PUBLIC_EXPERIMENTAL_IOS_HOME_WIDGET === '1';

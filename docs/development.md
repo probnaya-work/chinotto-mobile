@@ -100,6 +100,8 @@ do not constitute a signed archive, TestFlight upload, or release.
 
 iOS releases ship via App Store / TestFlight (EAS or native `ios/` project in this repo).
 
+Run the local Xcode archive command inside `eas env:exec production '<xcodebuild archive command>'` so Expo embeds the production Firebase and RevenueCat settings. An iOS Release archive fails if the Firebase values used by sync are missing. Check the signed app’s JS bundle for the configured Firebase API key, project ID, and app ID before upload, without printing their values.
+
 When bumping marketing version or build number for store submission, update `app.json` and `ios/Chinotto/Info.plist` together (`CFBundleShortVersionString` and `CFBundleVersion`).
 
 The iOS release target is 3.0.0 with local build 46. Android is still in preparation and unpublished. The shared `package.json` and `expo.version` currently read 3.0.0; Android `versionCode` is 3. These are the current source configuration, not a declaration of an Android 3.0.0 release. Production EAS builds use remote version management and auto-increment (`eas.json`); read the resulting platform build number from EAS when recording a distribution build.
