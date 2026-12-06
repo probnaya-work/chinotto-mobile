@@ -22,7 +22,7 @@ function baseProps(overrides: Partial<SyncSheetProps> = {}): SyncSheetProps {
     onContinueWithPlan: jest.fn(),
     onRestore: jest.fn(),
     errorMessage: null,
-    onContinueWithApple: jest.fn(),
+    onContinueWithSignIn: jest.fn(),
     connectingLine: '',
     devices: [],
     justEnabled: false,

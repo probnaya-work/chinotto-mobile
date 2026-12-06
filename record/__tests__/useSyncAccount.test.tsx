@@ -83,7 +83,7 @@ describe('choosing a plan', () => {
     await act(async () => {
       await result.current.begin();
     });
-    expect(result.current.phase).toBe('apple');
+    expect(result.current.phase).toBe('sign-in');
   });
 
   it('goes straight past the paywall for somebody who already has access', async () => {
@@ -92,7 +92,7 @@ describe('choosing a plan', () => {
     await act(async () => {
       await result.current.begin();
     });
-    expect(result.current.phase).toBe('apple');
+    expect(result.current.phase).toBe('sign-in');
   });
 
   it('says the plans could not be read, rather than showing none as if there were none', async () => {
@@ -116,7 +116,7 @@ describe('buying it', () => {
     await act(async () => {
       await result.current.continueWithPlan();
     });
-    expect(result.current.phase).toBe('apple');
+    expect(result.current.phase).toBe('sign-in');
     expect(result.current.error).toBeNull();
     expect(order).toContain('mirror');
   });
@@ -163,7 +163,7 @@ describe('restoring', () => {
     await act(async () => {
       await result.current.restore();
     });
-    expect(result.current.phase).toBe('apple');
+    expect(result.current.phase).toBe('sign-in');
   });
 
   it('tells apart nothing to restore from not being able to ask', async () => {
@@ -190,7 +190,7 @@ describe('signing in', () => {
     const { result } = mount(p, onEnabled);
 
     await act(async () => {
-      await result.current.continueWithApple();
+      await result.current.continueWithSignIn();
     });
 
     expect(order).toEqual(['signIn', 'afterSignIn']);
@@ -205,10 +205,10 @@ describe('signing in', () => {
     const { result } = mount(p, onEnabled);
 
     await act(async () => {
-      await result.current.continueWithApple();
+      await result.current.continueWithSignIn();
     });
 
-    expect(result.current.phase).toBe('apple');
+    expect(result.current.phase).toBe('sign-in');
     expect(result.current.error).toBeNull();
     expect(result.current.justEnabled).toBe(false);
     expect(onEnabled).not.toHaveBeenCalled();
@@ -224,10 +224,10 @@ describe('signing in', () => {
     const { result } = mount(p, onEnabled);
 
     await act(async () => {
-      await result.current.continueWithApple();
+      await result.current.continueWithSignIn();
     });
 
-    expect(result.current.phase).toBe('apple');
+    expect(result.current.phase).toBe('sign-in');
     expect(result.current.error).toBe('apple said no');
     expect(onEnabled).not.toHaveBeenCalled();
   });
@@ -261,4 +261,17 @@ describe('stopping', () => {
     expect(order).not.toContain('signOut');
     expect(result.current.error).toBe('no network');
   });
+});
+test('uses Google instead of Apple when the Android sign-in port is present', async () => {
+  const signInWithGoogle = jest.fn(async () => 'signed-in' as const);
+  const signInWithApple = jest.fn(async () => 'cancelled' as const);
+  const { ports: p } = ports({ signInWithGoogle, signInWithApple });
+  const { result } = renderHook(() => useSyncAccount(p, jest.fn()));
+
+  await act(async () => { await result.current.continueWithSignIn(); });
+
+  expect(result.current.provider).toBe('google');
+  expect(result.current.justEnabled).toBe(true);
+  expect(signInWithGoogle).toHaveBeenCalledTimes(1);
+  expect(signInWithApple).not.toHaveBeenCalled();
 });

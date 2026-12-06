@@ -1,4 +1,5 @@
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { Platform } from 'react-native';
 
 import { getSyncAccessPolicyDebug, hasSyncAccess } from '../monetization/syncAccessPolicy';
 import { isValidDesktopSyncSessionId } from '../linking/syncDeepLink';
@@ -25,7 +26,8 @@ export async function mirrorChinottoSyncAccessToFirestore(options?: {
    */
   forceInactive?: boolean;
 }): Promise<void> {
-  if (!isFirebaseSyncConfigured()) {
+  // The Android pilot has no store entitlement to mirror for this account.
+  if (Platform.OS === 'android' || !isFirebaseSyncConfigured()) {
     return;
   }
   const auth = getOrInitAuth();

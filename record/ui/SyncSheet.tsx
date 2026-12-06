@@ -24,7 +24,7 @@ import { face, type } from './type';
 export type SyncState =
   | 'off'
   | 'plan'
-  | 'apple'
+  | 'sign-in'
   | 'connecting'
   | 'on'
   | 'error';
@@ -60,7 +60,8 @@ export type SyncSheetProps = {
   onRestore: () => void;
   errorMessage: string | null;
 
-  onContinueWithApple: () => void;
+  onContinueWithSignIn: () => void;
+  provider?: 'apple' | 'google';
   connectingLine: string;
 
   devices: SyncDevice[];
@@ -148,8 +149,8 @@ export function SyncSheet(props: SyncSheetProps) {
             <Conflict {...props} conflict={props.conflict} />
           ) : props.state === 'plan' || props.state === 'off' ? (
             <Plan {...props} />
-          ) : props.state === 'apple' ? (
-            <Apple {...props} />
+          ) : props.state === 'sign-in' ? (
+            <SignIn {...props} />
           ) : props.state === 'connecting' ? (
             <Connecting {...props} />
           ) : props.state === 'error' ? (
@@ -252,26 +253,52 @@ function Plan(props: SyncSheetProps) {
   );
 }
 
-function Apple(props: SyncSheetProps) {
+function SignIn(props: SyncSheetProps) {
   const { ink } = useRecordTheme();
   const body = type({ size: 16, width: 94, lineHeight: 1.4, color: ink.near });
   const quiet = type({ size: 14, width: 90, lineHeight: 1.4, color: ink.meta });
+  const google = props.provider === 'google';
 
   return (
     <View style={{ gap: 18 }}>
       <Text
         style={type({ size: 22, width: 100, lineHeight: 1.3, tracking: -0.01, color: ink.ink })}
       >
-        one sign-in, so the mac knows it’s you.
+        {google ? 'take your record with you.' : 'one sign-in, so the mac knows it’s you.'}
       </Text>
       <Text style={body}>
-        apple id only. chinotto never sees a password, and the record is tied to nothing else.
+        {google
+          ? 'sync sends your words, dates and links to your cloud record. recordings stay on this phone.'
+          : 'apple id only. chinotto never sees a password, and the record is tied to nothing else.'}
       </Text>
-      <Filled label="continue with apple" onPress={props.onContinueWithApple} />
+      {google ? (
+        <Text style={quiet}>already sync with Apple? link Google to your record in Chinotto on your iPhone first.</Text>
+      ) : null}
+      {google ? (
+        <GoogleSignIn onPress={props.onContinueWithSignIn} />
+      ) : (
+        <Filled label="continue with apple" onPress={props.onContinueWithSignIn} />
+      )}
+      {props.errorMessage ? <Text selectable style={quiet}>{props.errorMessage}</Text> : null}
       <Text onPress={props.onClose} style={quiet}>
         not now
       </Text>
     </View>
+  );
+}
+
+function GoogleSignIn({ onPress }: { onPress: () => void }) {
+  const { GoogleSignInButton } =
+    require('react-native-nitro-google-signin') as typeof import('react-native-nitro-google-signin');
+  return (
+    <GoogleSignInButton
+      signInBehavior="none"
+      colorScheme="dark"
+      size="standard"
+      disabled={false}
+      accessibilityLabel="continue with Google"
+      onPress={onPress}
+    />
   );
 }
 
@@ -329,7 +356,7 @@ function On(props: SyncSheetProps & { pendingLine: string }) {
         </Text>
       ) : null}
 
-      {props.justEnabled ? (
+      {props.justEnabled && props.provider !== 'google' ? (
         <Text style={type({ size: 14, width: 90, lineHeight: 1.4, color: ink.far })}>
           {'on your mac, open chinotto › settings › sync and point it here, or go to '}
           <Text style={{ color: ink.ink }}>getchinotto.app/sync</Text>
@@ -430,7 +457,9 @@ function SignInExpired(props: SyncSheetProps & { pendingLine: string }) {
       </Text>
       {/* Says what was NOT lost first, because that is the question being asked. */}
       <Text style={body}>
-        {`this phone’s sign-in expired ${props.errorWhen}. nothing was lost — ${props.pendingLine} waiting here, and the mac kept going.`}
+        {props.provider === 'google'
+          ? `this phone’s sign-in expired ${props.errorWhen}. ${props.pendingLine} waiting here until you reconnect.`
+          : `this phone’s sign-in expired ${props.errorWhen}. nothing was lost — ${props.pendingLine} waiting here, and the mac kept going.`}
       </Text>
       <Filled label="sign in again" onPress={props.onSignInAgain} />
       <Text onPress={props.onAskStop} style={[quiet, linkPad]}>

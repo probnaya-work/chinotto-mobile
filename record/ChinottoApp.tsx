@@ -420,10 +420,11 @@ export function ChinottoApp({ services }: { services: Services }) {
    * waiting behind the sheet the next time it is opened.
    */
   const openSync = useCallback(() => {
+    if (!capabilities.syncSetup) return;
     sync.setOpen(true);
     if (sync.state === 'off') void account.begin();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sync.state, sync.setOpen, account.begin]);
+  }, [capabilities.syncSetup, sync.state, sync.setOpen, account.begin]);
 
   /* --------------------------------------------------------------------- fonts */
 
@@ -936,6 +937,7 @@ export function ChinottoApp({ services }: { services: Services }) {
           onSeeWidget={() => setSurface({ kind: 'widget' })}
           onOpenSync={openSync}
           sync={sync}
+          account={account}
           services={services}
           reminders={reminders}
           returnAlerts={returnAlerts}
@@ -1011,7 +1013,8 @@ export function ChinottoApp({ services }: { services: Services }) {
             sync.pendingError ??
             (account.plansUnavailable ? 'plans could not be read right now' : null)
           }
-          onContinueWithApple={() => void account.continueWithApple()}
+          onContinueWithSignIn={() => void account.continueWithSignIn()}
+          provider={account.provider}
           connectingLine="signing in…"
           devices={sync.devices}
           justEnabled={account.justEnabled}
@@ -1030,7 +1033,7 @@ export function ChinottoApp({ services }: { services: Services }) {
           conflict={sync.conflict}
           onKeepWording={(which) => void sync.keepWording(which, store.correct)}
           onSettleConflict={() => void sync.settleConflict(store.correct)}
-          onSignInAgain={() => void account.continueWithApple()}
+          onSignInAgain={() => void account.continueWithSignIn()}
           errorWhen={sync.errorWhen}
         />
       ) : null}
@@ -1064,6 +1067,7 @@ function SettingsSurface(props: {
   onSeeWidget: () => void;
   onOpenSync: () => void;
   sync: ReturnType<typeof useSyncSurface>;
+  account: ReturnType<typeof useSyncAccount>;
   services: Services;
   reminders?: Reminders;
   returnAlerts?: ReturnAlerts;
@@ -1196,6 +1200,12 @@ function SettingsSurface(props: {
       privacyOpen={props.privacyOpen}
       onTogglePrivacy={() => props.setPrivacyOpen(!props.privacyOpen)}
       hasAccount={props.sync.state === 'on' || props.sync.state === 'error'}
+      cloudSignIns={props.account.linkProvider ? {
+        providers: props.account.linkedProviders,
+        busy: props.account.busy,
+        error: props.account.linkError,
+        onLink: (provider) => void props.account.linkProvider?.(provider),
+      } : undefined}
       onOpenDelete={() => props.setPage('delete')}
       onOpenManifesto={() => props.setPage('manifesto')}
       version={props.services.update.version}

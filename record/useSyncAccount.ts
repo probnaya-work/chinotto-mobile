@@ -22,6 +22,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import type { SyncProvider } from '../auth/mobileSyncIdentity';
 import { defaultPlan, planCta, planRows, type PlanRow } from './paywall';
 import type { ChinottoPackageKind } from '../src/services/purchases/constants';
 import type { ChinottoPaywallPackage } from '../src/services/purchases/offerings';
@@ -43,6 +44,9 @@ export type SyncAccountPorts = {
   restore: () => Promise<{ hasAccess: boolean; reached: boolean }>;
   /** Resolves `cancelled` when somebody backed out of the Apple sheet. */
   signInWithApple: () => Promise<'signed-in' | 'cancelled'>;
+  signInWithGoogle?: () => Promise<'signed-in' | 'cancelled'>;
+  linkedProviders?: () => string[];
+  linkProvider?: (provider: SyncProvider) => Promise<void>;
   /** The queue, the outboxes, the theme backfill and the access mirror — in that order. */
   afterSignIn: () => Promise<void>;
   mirrorAccess: (options?: { forceInactive?: boolean }) => Promise<void>;
@@ -50,7 +54,7 @@ export type SyncAccountPorts = {
 };
 
 /** Where the sheet is in turning sync on. `idle` means it is not in the middle of anything. */
-export type AccountPhase = 'idle' | 'plan' | 'apple' | 'connecting';
+export type AccountPhase = 'idle' | 'plan' | 'sign-in' | 'connecting';
 
 export type SyncAccountState = ReturnType<typeof useSyncAccount>;
 
@@ -61,8 +65,10 @@ export function useSyncAccount(ports: SyncAccountPorts, onEnabled: () => void) {
   const [chosen, setChosen] = useState<ChinottoPackageKind | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const [justEnabled, setJustEnabled] = useState(false);
   const alive = useRef(true);
+  const identityPending = useRef(false);
 
   useEffect(() => {
     alive.current = true;
@@ -74,7 +80,7 @@ export function useSyncAccount(ports: SyncAccountPorts, onEnabled: () => void) {
   const rows: PlanRow[] = planRows(plans);
 
   /** Past the paywall, the only thing left is who you are. */
-  const toApple = useCallback(() => setPhase('apple'), []);
+  const toSignIn = useCallback(() => setPhase('sign-in'), []);
 
   /**
    * Opening the sheet with sync off. Either there is something to buy first, or there is not.
@@ -84,7 +90,7 @@ export function useSyncAccount(ports: SyncAccountPorts, onEnabled: () => void) {
     setJustEnabled(false);
 
     if (!ports.paywallEnabled() || ports.hasSyncAccess()) {
-      setPhase('apple');
+      setPhase('sign-in');
       return;
     }
 
@@ -103,7 +109,7 @@ export function useSyncAccount(ports: SyncAccountPorts, onEnabled: () => void) {
   const leave = useCallback(() => {
     setPhase('idle');
     setError(null);
-    setBusy(false);
+    if (!identityPending.current) setBusy(false);
     setJustEnabled(false);
   }, []);
 
@@ -121,7 +127,7 @@ export function useSyncAccount(ports: SyncAccountPorts, onEnabled: () => void) {
         case 'already_has_sync_access':
         case 'purchased':
           void ports.mirrorAccess();
-          toApple();
+          toSignIn();
           break;
         case 'purchased_without_entitlement':
           // The App Store took the money and the entitlement is not live yet. Saying so is
@@ -144,7 +150,7 @@ export function useSyncAccount(ports: SyncAccountPorts, onEnabled: () => void) {
     } finally {
       if (alive.current) setBusy(false);
     }
-  }, [busy, chosen, rows, plans, ports, toApple]);
+  }, [busy, chosen, rows, plans, ports, toSignIn]);
 
   const restore = useCallback(async () => {
     if (busy) return;
@@ -155,7 +161,7 @@ export function useSyncAccount(ports: SyncAccountPorts, onEnabled: () => void) {
       if (!alive.current) return;
       if (hasAccess) {
         void ports.mirrorAccess();
-        toApple();
+        toSignIn();
         return;
       }
       setError(
@@ -166,19 +172,19 @@ export function useSyncAccount(ports: SyncAccountPorts, onEnabled: () => void) {
     } finally {
       if (alive.current) setBusy(false);
     }
-  }, [busy, ports, toApple]);
+  }, [busy, ports, toSignIn]);
 
-  const continueWithApple = useCallback(async () => {
-    if (busy) return;
+  const continueWithProvider = useCallback(async () => {
+    if (busy || identityPending.current) return;
+    identityPending.current = true;
     setError(null);
     setBusy(true);
     setPhase('connecting');
     try {
-      const outcome = await ports.signInWithApple();
+      const outcome = await (ports.signInWithGoogle ?? ports.signInWithApple)();
       if (!alive.current) return;
       if (outcome === 'cancelled') {
-        // Backing out of Apple's own sheet is not a failure; the sheet simply stays.
-        setPhase('apple');
+        setPhase('sign-in');
         return;
       }
       // Everything that was waiting goes now, in the order the shipping app sends it.
@@ -189,12 +195,30 @@ export function useSyncAccount(ports: SyncAccountPorts, onEnabled: () => void) {
       onEnabled();
     } catch (err: unknown) {
       if (!alive.current) return;
-      setPhase('apple');
+      setPhase('sign-in');
       setError(err instanceof Error && err.message ? err.message : 'could not sign in · try again');
     } finally {
+      identityPending.current = false;
       if (alive.current) setBusy(false);
     }
   }, [busy, ports, onEnabled]);
+
+  const linkProvider = useCallback(async (provider: SyncProvider) => {
+    if (busy || identityPending.current || !ports.linkProvider) return;
+    identityPending.current = true;
+    setLinkError(null);
+    setBusy(true);
+    try {
+      await ports.linkProvider(provider);
+    } catch (error) {
+      if (alive.current) {
+        setLinkError(error instanceof Error ? error.message : 'could not link this sign-in · try again');
+      }
+    } finally {
+      identityPending.current = false;
+      if (alive.current) setBusy(false);
+    }
+  }, [busy, ports]);
 
   const stop = useCallback(async () => {
     if (busy) return;
@@ -234,7 +258,11 @@ export function useSyncAccount(ports: SyncAccountPorts, onEnabled: () => void) {
     leave,
     continueWithPlan,
     restore,
-    continueWithApple,
+    continueWithSignIn: continueWithProvider,
+    provider: ports.signInWithGoogle ? 'google' as const : 'apple' as const,
+    linkedProviders: ports.linkedProviders?.() ?? [],
+    linkProvider: ports.linkProvider ? linkProvider : undefined,
+    linkError,
     stop,
   };
 }

@@ -1,6 +1,7 @@
 import { deleteUser, signOut } from 'firebase/auth';
 
 import { AppleUserCanceledError } from '../auth/appleSignInCredential';
+import { GoogleUserCanceledError } from '../auth/googleSignInCredential';
 import { reauthenticateCurrentUserWithApple } from '../auth/reauthenticateApple';
 import { cleanupLocalSyncStateAfterAccountDeletion } from './accountDeletionCleanup';
 import { deleteAllFirestoreDataForUid } from './deleteUserFirestoreData';
@@ -101,7 +102,9 @@ export async function deleteChinottoAccountForCurrentUser(): Promise<void> {
 /**
  * After {@link AccountDeletionNeedsRecentLogin}: reauthenticate with Apple, delete the Auth user, clear local sync state.
  */
-export async function resumeChinottoAccountDeletionAfterReauth(): Promise<void> {
+export async function resumeChinottoAccountDeletionAfterReauth(
+  reauthenticate = reauthenticateCurrentUserWithApple
+): Promise<void> {
   if (!isFirebaseSyncConfigured()) {
     throw new DeleteChinottoAccountError('not_configured', 'Firebase sync is not configured');
   }
@@ -113,9 +116,9 @@ export async function resumeChinottoAccountDeletionAfterReauth(): Promise<void> 
   }
 
   try {
-    await reauthenticateCurrentUserWithApple();
+    await reauthenticate();
   } catch (e: unknown) {
-    if (e instanceof AppleUserCanceledError) {
+    if (e instanceof AppleUserCanceledError || e instanceof GoogleUserCanceledError) {
       throw e;
     }
     if (isLikelyNetworkError(e)) {
@@ -125,9 +128,8 @@ export async function resumeChinottoAccountDeletionAfterReauth(): Promise<void> 
   }
 
   const refreshed = auth.currentUser;
-  if (!refreshed || refreshed.isAnonymous) {
-    await cleanupLocalSyncStateAfterAccountDeletion();
-    return;
+  if (!refreshed || refreshed.isAnonymous || refreshed.uid !== user.uid) {
+    throw new DeleteChinottoAccountError('not_signed_in', 'Your sign-in changed. Open account settings again.');
   }
 
   try {

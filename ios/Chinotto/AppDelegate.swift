@@ -1,5 +1,6 @@
 internal import Expo
 import FirebaseCore
+import GoogleSignIn
 import React
 import ReactAppDependencyProvider
 import UIKit
@@ -51,6 +52,13 @@ class ChinottoSceneDelegate: ExpoAppSceneDelegate {
   ) {
     super.scene(scene, willConnectTo: session, options: connectionOptions)
     RecordPrivacyGuard.shared.window = window
+  }
+
+  override func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
+    let remaining = contexts.filter { !GIDSignIn.sharedInstance.handle($0.url) }
+    if !remaining.isEmpty {
+      super.scene(scene, openURLContexts: remaining)
+    }
   }
 }
 

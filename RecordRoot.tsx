@@ -68,6 +68,11 @@ import {
 import { isPaywallEnabled } from './monetization/paywallConfig';
 import { openSyncPurchaseFlow } from './monetization/syncPurchaseFlow';
 import { AppleUserCanceledError, enableAppleSyncWithFirebase } from './auth/enableAppleSync';
+import { createFirebaseAppleCredential } from './auth/appleSignInCredential';
+import { createFirebaseGoogleCredential, GoogleUserCanceledError } from './auth/googleSignInCredential';
+import { googleOAuthClients } from './auth/googleSyncConfig';
+import { assertSyncUser, linkSyncProvider, reauthenticateSyncUser, signInForSync } from './auth/mobileSyncIdentity';
+import { bindAndroidSyncAccount, clearAndroidSyncAccount, isAndroidSyncAccount, loadAndroidSyncAccount } from './sync/androidSyncAccount';
 import { loadCurrentChinottoOffering } from './src/services/purchases/offerings';
 import { restorePurchases } from './src/services/purchases/revenueCat';
 import { processSyncQueue } from './sync/syncEngine';
@@ -100,7 +105,9 @@ import { nativeReminders } from './record/nativeReminders';
 const APP_VERSION = getRuntimeAppVersion();
 
 /** What this phone can do; fixed for the life of the process. */
-const CAPABILITIES = capabilitiesFor(Platform.OS);
+const GOOGLE_CONFIGURED = googleOAuthClients() !== null;
+const ANDROID_GOOGLE_SYNC = Platform.OS === 'android' && GOOGLE_CONFIGURED;
+const CAPABILITIES = capabilitiesFor(Platform.OS, ANDROID_GOOGLE_SYNC);
 
 /**
  * What this device calls itself, for the device list.
@@ -121,7 +128,7 @@ const deviceName = (): string =>
  * rather than what this surface prefers.
  */
 const syncAccount: SyncAccountPorts = {
-  paywallEnabled: () => isPaywallEnabled(),
+  paywallEnabled: () => !ANDROID_GOOGLE_SYNC && isPaywallEnabled(),
   hasSyncAccess: () => getCachedHasSyncEntitlement(),
 
   loadPlans: async () => {
@@ -153,8 +160,40 @@ const syncAccount: SyncAccountPorts = {
       throw err;
     }
   },
+  ...(ANDROID_GOOGLE_SYNC ? {
+    signInWithGoogle: async () => {
+      try {
+        const auth = getOrInitAuth();
+        const user = await signInForSync(auth, 'google.com', createFirebaseGoogleCredential);
+        assertSyncUser(auth, user);
+        try {
+          await bindAndroidSyncAccount(user.uid);
+        } catch (error) {
+          if (auth.currentUser === user) await firebaseSignOut(auth);
+          throw error;
+        }
+        assertSyncUser(auth, user);
+        return 'signed-in' as const;
+      } catch (error) {
+        if (error instanceof GoogleUserCanceledError) return 'cancelled' as const;
+        throw error;
+      }
+    },
+  } : {}),
+  ...(Platform.OS === 'ios' && GOOGLE_CONFIGURED ? {
+    linkedProviders: () => getOrInitAuth().currentUser?.providerData.map((provider) => provider.providerId) ?? [],
+    linkProvider: async (provider) => {
+      const getCredential = provider === 'google.com' ? createFirebaseGoogleCredential : createFirebaseAppleCredential;
+      try {
+        await linkSyncProvider(getOrInitAuth(), provider, getCredential);
+      } catch (error) {
+        if (!(error instanceof GoogleUserCanceledError || error instanceof AppleUserCanceledError)) throw error;
+      }
+    },
+  } : {}),
 
   afterSignIn: async () => {
+    if (ANDROID_GOOGLE_SYNC) return; // The running background outbox drains the bound account.
     await processSyncQueue(resolvePushEntryForSync());
     await flushSyncTombstoneOutbox();
     await flushSyncUserThemeOutbox();
@@ -176,18 +215,23 @@ const syncAccount: SyncAccountPorts = {
  * rather than an error.
  */
 async function deleteCloudAccount(): Promise<'deleted' | 'cancelled'> {
+  const reauthenticate = ANDROID_GOOGLE_SYNC
+    ? () => reauthenticateSyncUser(getOrInitAuth(), createFirebaseGoogleCredential)
+    : undefined;
   try {
-    await deleteChinottoAccountForCurrentUser();
-    return 'deleted';
-  } catch (err) {
-    if (!(err instanceof AccountDeletionNeedsRecentLogin)) throw err;
     try {
-      await resumeChinottoAccountDeletionAfterReauth();
-      return 'deleted';
-    } catch (again) {
-      if (again instanceof AppleReauthCanceled) return 'cancelled';
-      throw again;
+      // On Android, confirm the account before removing its cloud data.
+      if (reauthenticate) await reauthenticate();
+      await deleteChinottoAccountForCurrentUser();
+    } catch (err) {
+      if (!(err instanceof AccountDeletionNeedsRecentLogin)) throw err;
+      await resumeChinottoAccountDeletionAfterReauth(reauthenticate);
     }
+    if (ANDROID_GOOGLE_SYNC) await clearAndroidSyncAccount();
+    return 'deleted';
+  } catch (error) {
+    if (error instanceof AppleReauthCanceled || error instanceof GoogleUserCanceledError) return 'cancelled';
+    throw error;
   }
 }
 
@@ -258,13 +302,15 @@ function RecordRootContent() {
    * thing that writes one. A device that never runs this is simply not listed.
    */
   useEffect(() => {
-    if (!thisDevice) return;
-    const beat = () =>
+    if (!thisDevice || !CAPABILITIES.syncSetup) return;
+    const beat = () => {
+      if (ANDROID_GOOGLE_SYNC && isSyncAccessBlocked()) return;
       void announceThisDevice({
         id: thisDevice.id,
         name: thisDevice.name,
         platform: Platform.OS === 'ios' ? 'iphone' : Platform.OS,
       });
+    };
     beat();
     const id = setInterval(beat, HEARTBEAT_MS);
     return () => clearInterval(id);
@@ -277,6 +323,9 @@ function RecordRootContent() {
     void (async () => {
       // Local flags first, so the gate is answerable offline; RevenueCat then corrects it.
       await loadSubscriptionState().catch(() => {});
+      if (ANDROID_GOOGLE_SYNC) {
+        await Promise.allSettled([loadAndroidSyncAccount(), getOrInitAuth().authStateReady()]);
+      }
       if (alive) setSubscriptionLoaded(true);
       await bootstrapRevenueCat().catch(() => {});
     })();
@@ -293,7 +342,7 @@ function RecordRootContent() {
    * one, and does nothing quietly when there is not.
    */
   useEffect(() => {
-    if (!db) return;
+    if (!db || !CAPABILITIES.syncSetup) return;
     const handle = startBackgroundSync({ pushEntry: resolvePushEntryForSync() });
     return () => handle.stop();
   }, [db]);
@@ -379,7 +428,7 @@ function RecordRootContent() {
   const services: Services | null = useMemo(() => {
     if (!db) return null;
     const asRecordDb = db as unknown as RecordDb;
-    const configured = isFirebaseSyncConfigured();
+    const configured = CAPABILITIES.syncSetup && isFirebaseSyncConfigured();
 
     return {
       db: asRecordDb,
@@ -441,7 +490,12 @@ function RecordRootContent() {
 
       syncPorts: {
         configured: () => configured,
-        currentUserId: () => (configured ? (getOrInitAuth().currentUser?.uid ?? null) : null),
+        currentUserId: () => {
+          if (!configured) return null;
+          const user = getOrInitAuth().currentUser;
+          if (!user || (ANDROID_GOOGLE_SYNC && !isAndroidSyncAccount(user.uid))) return null;
+          return user.uid;
+        },
         blockedByPaywall: () => isSyncAccessBlocked(),
         // Connectivity is genuinely unknown without a reachability check, and "unknown" is
         // not "offline". The surface draws nothing rather than claiming either.

@@ -115,8 +115,18 @@ const ANDROID: PlatformCapabilities = {
   ],
 };
 
-export function capabilitiesFor(os: string): PlatformCapabilities {
-  return os === 'android' ? ANDROID : IOS;
+export function capabilitiesFor(os: string, androidGoogleSync = false): PlatformCapabilities {
+  if (os !== 'android') return IOS;
+  if (!androidGoogleSync) return ANDROID;
+  return {
+    ...ANDROID,
+    syncSetup: true,
+    privacyLine: 'your words stay on this phone until you turn on sync. original audio stays here.',
+    manifesto: [
+      ...ANDROID.manifesto.slice(0, -1),
+      'Capture needs no account. Optional Google sign-in lets your words, dates and Lines follow your cloud Record. Original audio stays on this phone.',
+    ],
+  };
 }
 
 export function supportsLiquidGlassMenu(os: string, version: string | number) {

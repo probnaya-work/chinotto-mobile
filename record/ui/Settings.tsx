@@ -16,6 +16,7 @@ import { NativeModules, Platform, Pressable, ScrollView, Text, View, useWindowDi
 
 import { Mark } from './Mark';
 import { capabilitiesFor, type PlatformCapabilities } from '../platform';
+import type { SyncProvider } from '../../auth/mobileSyncIdentity';
 
 import { face, type } from './type';
 
@@ -56,6 +57,12 @@ export type SettingsProps = {
   onTogglePrivacy: () => void;
 
   hasAccount: boolean;
+  cloudSignIns?: {
+    providers: string[];
+    busy: boolean;
+    error: string | null;
+    onLink: (provider: SyncProvider) => void;
+  };
   onOpenDelete: () => void;
   onOpenManifesto: () => void;
 
@@ -171,6 +178,9 @@ function Root(props: SettingsProps & { capabilities: PlatformCapabilities }) {
             action={`${props.syncVerb} ›`}
             onPress={props.onOpenSync}
           />
+        ) : null}
+        {props.hasAccount && props.cloudSignIns?.providers.length ? (
+          <CloudSignIns signIns={props.cloudSignIns} />
         ) : null}
         {props.onOpenNotifications ? (
           <SettingRow
@@ -420,6 +430,31 @@ function Root(props: SettingsProps & { capabilities: PlatformCapabilities }) {
         </View>
       </Section>
     </ScrollView>
+  );
+}
+
+function CloudSignIns({ signIns }: { signIns: NonNullable<SettingsProps['cloudSignIns']> }) {
+  const { ink } = useRecordTheme();
+  const providers = [
+    { id: 'apple.com', label: 'Apple' },
+    { id: 'google.com', label: 'Google' },
+  ] as const;
+  const linked = providers.filter(({ id }) => signIns.providers.includes(id));
+  const available = providers.filter(({ id }) => !signIns.providers.includes(id));
+  return (
+    <>
+      <SettingRow title="connected sign-ins" detail={linked.map(({ label }) => label).join(' · ')} />
+      {available.map(({ id, label }) => (
+        <SettingRow
+          key={id}
+          title={`link ${label}`}
+          detail="use this sign-in for the same cloud record"
+          action={signIns.busy ? 'connecting…' : 'connect ›'}
+          onPress={signIns.busy ? undefined : () => signIns.onLink(id)}
+        />
+      ))}
+      {signIns.error ? <Text selectable style={type({ size: 14, width: 90, color: ink.far })}>{signIns.error}</Text> : null}
+    </>
   );
 }
 
@@ -690,16 +725,21 @@ function DeleteAccount(props: SettingsProps) {
         delete the cloud account?
       </Text>
       <Text style={body}>
-        the copy of the record in the cloud goes, for good. the record on this phone and on
-        your mac stays exactly as it is — they just stop meeting.
+        {props.capabilities?.systemName === 'android'
+          ? 'the copy of the record in the cloud is deleted. the record on this phone and your other devices stays.'
+          : 'the copy of the record in the cloud goes, for good. the record on this phone and on your mac stays exactly as it is — they just stop meeting.'}
       </Text>
-      <Text style={type({ size: 14, width: 90, lineHeight: 1.4, color: ink.meta })}>
-        a subscription is apple’s, not ours: cancel it in the app store first if you don’t want
-        it to renew.
-      </Text>
+      {props.capabilities?.systemName !== 'android' ? (
+        <Text style={type({ size: 14, width: 90, lineHeight: 1.4, color: ink.meta })}>
+          a subscription is apple’s, not ours: cancel it in the app store first if you don’t want
+          it to renew.
+        </Text>
+      ) : null}
       {props.deleteArmed ? (
         <Text style={type({ size: 14, width: 90, lineHeight: 1.4, color: ink.far })}>
-          this can’t be undone. apple will ask you to sign in once more.
+          {props.capabilities?.systemName === 'android'
+            ? 'this can’t be undone. Google will ask you to sign in once more.'
+            : 'this can’t be undone. apple will ask you to sign in once more.'}
         </Text>
       ) : null}
       {props.deleteError ? (

@@ -47,6 +47,13 @@ module.exports = ({ config: expo }) => {
 
   const { googleServicesFile: _unused, ...androidWithoutFirebase } = expo.android ?? {};
   const android = androidFirebaseConfigured ? expo.android : androidWithoutFirebase;
+  const iosGoogleClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim();
+  if (process.env.EXPO_PUBLIC_ENABLE_GOOGLE_SYNC === '1' && iosGoogleClientId) {
+    plugins.push([
+      'react-native-nitro-google-signin',
+      { iosUrlScheme: iosGoogleClientId.split('.').reverse().join('.') },
+    ]);
+  }
 
   return {
     ...expo,

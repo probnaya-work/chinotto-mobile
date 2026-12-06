@@ -126,6 +126,21 @@ On 4 December 2026, Play Console reported that it had published 3.1.2 (8) to Clo
 
 EAS built the signed 1.0.0 (9) AAB in [build 8d53be0a](https://expo.dev/accounts/bogart-labs/projects/chinotto-mobile/builds/8d53be0a-09f8-4f41-806f-2ddc8283b91f). [EAS Submit](https://expo.dev/accounts/bogart-labs/projects/chinotto-mobile/submissions/95ed6183-87b1-4bc5-93d3-42e2cbc2088b) succeeded, and Play Console showed 1.0.0 in the Alpha review queue. Availability to testers was pending at verification.
 
+### Google sync development
+
+The Android Alpha configuration defaults to local capture. A native test build enables optional
+Google sync with `EXPO_PUBLIC_ENABLE_GOOGLE_SYNC=1`, the existing Firebase JS environment, and
+`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`. Use a test Firebase project with Google enabled and register
+`com.chinotto.mobile` with the certificate for the build being exercised. A Play build uses the
+Play App Signing certificate. Test with Google Play services on an emulator or device. Expo Go
+cannot load the native Google SDK.
+
+Existing Apple users can link Google from iPhone Settings with an active sync account. Add
+`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` for the same project and run `pnpm configure:google-ios`
+before the local native iOS build. EAS runs this for the committed iOS project. Check that the
+same Firebase UID can sign in on Android after linking. Android keeps its local Record bound
+to that UID across stop and restart. The Android pilot leaves iPhone subscription state alone.
+
 ## Contributing
 
 - Product scope, commit convention, and agent contract: [`AGENTS.md`](../AGENTS.md)

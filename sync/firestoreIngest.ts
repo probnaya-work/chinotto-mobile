@@ -248,7 +248,7 @@ export function startMobileFirestoreIngest(onIngested: () => void): () => void {
   const unsubAuth = onAuthStateChanged(auth, (user) => {
     backfillGeneration += 1;
     detachFirestoreListeners();
-    if (!user || user.isAnonymous) {
+    if (!user || user.isAnonymous || isSyncAccessBlocked()) {
       return;
     }
     void flushSyncTombstoneOutbox();
@@ -259,7 +259,8 @@ export function startMobileFirestoreIngest(onIngested: () => void): () => void {
     const backfillGen = backfillGeneration;
     const shouldContinueBackfill = () => {
       const u = auth.currentUser;
-      return Boolean(u && !u.isAnonymous && u.uid === user.uid && backfillGen === backfillGeneration);
+      return Boolean(u && !u.isAnonymous && u.uid === user.uid &&
+        backfillGen === backfillGeneration && !isSyncAccessBlocked());
     };
 
     void runFirestoreIngestBackfill(coll, onIngested, shouldContinueBackfill);

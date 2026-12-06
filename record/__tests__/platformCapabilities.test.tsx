@@ -64,6 +64,15 @@ describe('capabilities', () => {
     expect(android.voicePrivacyLine).toMatch(/can’t reach the internet/);
     expect(android.voicePrivacyLine).toMatch(/kept here without words/);
   });
+
+  it('offers opt-in Android sync without changing voice privacy or store capabilities', () => {
+    const local = capabilitiesFor('android');
+    const pilot = capabilitiesFor('android', true);
+    expect(pilot.syncSetup).toBe(true);
+    expect(pilot.privacyLine).toMatch(/until you turn on sync/);
+    expect(pilot.voicePrivacyLine).toBe(local.voicePrivacyLine);
+    expect(pilot.updateGate).toBe(false);
+  });
 });
 
 describe('settings on android', () => {
