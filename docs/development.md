@@ -102,11 +102,29 @@ iOS releases ship via App Store / TestFlight (EAS or native `ios/` project in th
 
 When bumping marketing version or build number for store submission, update `app.json` and `ios/Chinotto/Info.plist` together (`CFBundleShortVersionString` and `CFBundleVersion`).
 
-The iOS release target is 3.0.0 with local build 46. Android is still in preparation and unpublished. The shared `package.json` and `expo.version` currently read 3.0.0; Android `versionCode` is 3. These are the current source configuration, not a declaration of an Android 3.0.0 release. Production EAS builds use remote version management and auto-increment (`eas.json`); read the resulting platform build number from EAS when recording a distribution build.
-
-Before Android distribution, build the native app and verify local capture, voice permission and off-network recognition, audio playback, incoming text sharing, Back navigation, and the shared reader at large text sizes.
-
 Before iOS distribution, verify notification permission and delivery, cold/warm notification and widget entry, protection cancellation/retry, meaning-model availability and quality, the native thought actions menu, large text, VoiceOver, and Reduce Motion. A merge or passing JavaScript CI does not complete native acceptance. Keep build/upload/release evidence with the [release notes](release-notes.md).
+
+## Android closed testing
+
+The candidate uses the shared Record from iPhone 3.1.2 build 55, the App Review submission. Check the same local workflows on Android: text and voice capture, Find, Continue, reading, text and link sharing, and Ask with AI with an explicit copy, share, or paste. Android voice retains the recording when offline recognition is unavailable. Android offers local capture without an account. iPhone widgets, Apple Watch, cloud sync, and reminder alerts require separate Android work.
+
+Generate Android with `pnpm exec expo prebuild --platform android --no-install`. The Expo 58 and React Native 0.88 toolchain uses Gradle 9.4.1, compile SDK 37, and target SDK 36. The Play package is `com.chinotto.mobile`. The Android production EAS profile sets the store version to 1.0.0, produces an AAB, and uses a remote, auto-incrementing `versionCode`. Verify that the bundle reports 1.0.0 and a version code greater than 8 before submission to `alpha`.
+
+Before enabling tester installs, verify on actual Android devices:
+
+- Open directly into capture after the first launch, save offline, then restart and find the same thought. Check Continue, Back, TalkBack, and large text with the keyboard open.
+- Deny and then grant mic access, record in airplane mode, and replay the retained audio after restarting. Check a device with on-device transcription available and one where the app should retain audio without words.
+- Share selected text and a browser link into Chinotto while it is open and closed. Check that each share creates one entry, and that saving a pasted AI reply links it to the original thought.
+
+Check the Android listing, screenshots, and Data safety answers against the signed build, then verify the opt-in link using a tester account. Keep device models, app versions, feedback, and fixes with the release evidence. For eligible personal developer accounts, [Google Play requires at least 12 testers opted in continuously for 14 days](https://support.google.com/googleplay/android-developer/answer/14151465) before requesting production access. Confirm the applicable requirements on the app's Play Console dashboard.
+
+On 4 December 2026, TypeScript, 147 Jest suites (1,010 passed, one skipped), Android prebuild, and Android JavaScript export passed on the candidate. The local release build stopped before compilation because the Gradle wrapper could not fetch Gradle 9.4.1. The local SDK install contains Android 36 and lacks compile SDK 37. Native release build, device checks, and Play Console track status remain unverified.
+
+A follow-up emulator check found a Pixel 6 AVD with Android 16 (API 36). The emulator exited before boot, including with a fresh writable AVD, and ADB could not open its local listener from the managed session. A focused Jest run passed all 34 tests for Android capture, Back navigation, microphone permissions, retained audio and transcription retry, and the AI reply flow. There was no running Android instance to install or exercise the app on.
+
+On 4 December 2026, Play Console reported that it had published 3.1.2 (8) to Closed testing - Alpha before the attempt to remove it from review completed. It replaced 2.0.2 (6) on that track. After correcting the Android profile, Expo prebuild generated `versionName "1.0.0"`, and the config tests and TypeScript passed.
+
+EAS built the signed 1.0.0 (9) AAB in [build 8d53be0a](https://expo.dev/accounts/bogart-labs/projects/chinotto-mobile/builds/8d53be0a-09f8-4f41-806f-2ddc8283b91f). [EAS Submit](https://expo.dev/accounts/bogart-labs/projects/chinotto-mobile/submissions/95ed6183-87b1-4bc5-93d3-42e2cbc2088b) succeeded, and Play Console showed 1.0.0 in the Alpha review queue. Availability to testers was pending at verification.
 
 ## Contributing
 

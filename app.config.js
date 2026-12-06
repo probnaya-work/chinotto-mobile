@@ -50,6 +50,7 @@ module.exports = ({ config: expo }) => {
 
   return {
     ...expo,
+    version: process.env.CHINOTTO_ANDROID_VERSION ?? expo.version,
     android,
     plugins,
     extra: {

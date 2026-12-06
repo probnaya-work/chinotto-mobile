@@ -13,6 +13,7 @@ import path from 'path';
 const GOOGLE_SERVICES = path.resolve(__dirname, '..', 'google-services.json');
 
 type ExpoConfig = {
+  version: string;
   android: Record<string, unknown>;
   ios: Record<string, unknown>;
   plugins: unknown[];
@@ -39,6 +40,21 @@ function loadConfig(googleServicesPresent: boolean): ExpoConfig {
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const appJson = require('../app.json').expo;
+
+it('uses the Android store version only when the Android build profile supplies it', () => {
+  const { build } = require('../eas.json');
+  const env = process.env;
+  jest.replaceProperty(process, 'env', { ...env });
+  try {
+    delete process.env.CHINOTTO_ANDROID_VERSION;
+    expect(loadConfig(false).version).toBe(appJson.version);
+    expect(build.production.ios.env?.CHINOTTO_ANDROID_VERSION).toBeUndefined();
+    Object.assign(process.env, build.production.android.env);
+    expect(loadConfig(false).version).toBe('1.0.0');
+  } finally {
+    jest.restoreAllMocks();
+  }
+});
 
 describe('android firebase configuration', () => {
   it('is exactly app.json when google-services.json is present', () => {
