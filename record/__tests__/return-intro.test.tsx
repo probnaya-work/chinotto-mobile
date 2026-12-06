@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Appearance, Linking } from 'react-native';
+import { AccessibilityInfo, Appearance, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SplashScreen from 'expo-splash-screen';
 
@@ -18,6 +18,9 @@ function introButton() {
 }
 
 describe('first-launch Return', () => {
+  beforeEach(() => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  });
   afterEach(() => jest.restoreAllMocks());
 
   it.each(['dark', 'light'] as const)('shows both beats with the stored %s appearance', async (choice) => {
@@ -31,7 +34,7 @@ describe('first-launch Return', () => {
     const app = render(<AppearanceProvider><ThemedIntro /></AppearanceProvider>);
     try {
       await waitFor(() => expect(Appearance.setColorScheme).toHaveBeenLastCalledWith(choice));
-      fireEvent.press(await screen.findByRole('button', { name: 'come forward to today' }));
+      fireEvent.press(await screen.findByRole('button', { name: 'come forward to today' }, { timeout: 3000 }));
       expect(screen.getByText('back from 18 nov', { exact: false })).toBeTruthy();
       fireEvent.press(screen.getByRole('button', { name: 'open my Record' }));
       expect(close).toHaveBeenCalledTimes(1);
@@ -47,7 +50,7 @@ describe('first-launch Return', () => {
     const services = testAppServices(db, null, jest.fn());
     const app = render(<ChinottoApp services={{ ...services, firstLaunchIntro: boot.returnIntroPending }} />);
     try {
-      fireEvent.press(await screen.findByRole('button', { name: 'come forward to today' }));
+      fireEvent.press(await screen.findByRole('button', { name: 'come forward to today' }, { timeout: 3000 }));
       expect(screen.getByText('back from 18 nov', { exact: false })).toBeTruthy();
       fireEvent.press(screen.getByRole('button', { name: 'open my Record' }));
       expect(introButton()).toBeNull();
@@ -62,7 +65,7 @@ describe('first-launch Return', () => {
     const boot = await migrate(db);
     const services = testAppServices(db, null, jest.fn());
     const first = render(<ChinottoApp services={{ ...services, firstLaunchIntro: boot.returnIntroPending }} />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Skip introduction' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Skip introduction' }, { timeout: 3000 }));
     expect(screen.getByLabelText('capture')).toBeTruthy();
     await waitFor(async () => expect(await getMeta(db, RETURN_INTRO_META_KEY)).toBe('finished'));
     first.unmount();
@@ -75,10 +78,13 @@ describe('first-launch Return', () => {
     } finally { second.unmount(); db.close(); }
   });
 
-  it('hands off the splash to the intro even when iOS is slow to report an initial URL', async () => {
+  it('holds the intro until both the native splash and the Chinotto lockup finish', async () => {
     let resolveURL: (url: string | null) => void = () => {};
+    let hideSplash: () => void = () => {};
     jest.spyOn(Linking, 'getInitialURL').mockReturnValue(new Promise((resolve) => { resolveURL = resolve; }));
-    jest.mocked(SplashScreen.hideAsync).mockClear();
+    jest.mocked(SplashScreen.hideAsync).mockClear().mockImplementationOnce(
+      () => new Promise((resolve) => { hideSplash = resolve; })
+    );
     const db = openTestDb();
     const boot = await migrate(db);
     const services = testAppServices(db, null, jest.fn());
@@ -86,8 +92,15 @@ describe('first-launch Return', () => {
     try {
       expect(introButton()).toBeNull();
       expect(SplashScreen.hideAsync).not.toHaveBeenCalled();
-      await screen.findByRole('button', { name: 'come forward to today' }, { timeout: 2000 });
-      await waitFor(() => expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1), { timeout: 3000 });
+      expect(screen.queryByLabelText('by PROBNAYA')).toBeNull();
+      expect(introButton()).toBeNull();
+
+      await act(async () => hideSplash());
+      expect(screen.getByLabelText('by PROBNAYA')).toBeTruthy();
+      expect(introButton()).toBeNull();
+      await screen.findByRole('button', { name: 'come forward to today' }, { timeout: 3000 });
+      expect(screen.queryByLabelText('by PROBNAYA')).toBeNull();
       await act(async () => resolveURL(null));
       expect(introButton()).toBeTruthy();
     } finally { app.unmount(); db.close(); }
@@ -98,14 +111,31 @@ describe('first-launch Return', () => {
     const boot = await migrate(db);
     const services = testAppServices(db, null, jest.fn());
     const first = render(<ChinottoApp services={{ ...services, firstLaunchIntro: boot.returnIntroPending }} />);
-    await screen.findByRole('button', { name: 'come forward to today' });
+    await screen.findByRole('button', { name: 'come forward to today' }, { timeout: 3000 });
     first.unmount();
     const nextBoot = await migrate(db);
     expect(nextBoot.freshInstall).toBe(false);
     const second = render(<ChinottoApp services={{ ...services, firstLaunchIntro: nextBoot.returnIntroPending }} />);
     try {
-      await screen.findByRole('button', { name: 'come forward to today' });
+      await screen.findByRole('button', { name: 'come forward to today' }, { timeout: 3000 });
     } finally { second.unmount(); db.close(); }
+  });
+
+  it('lets a late widget link take over during the lockup', async () => {
+    let openURL: (url: string) => void = () => {};
+    jest.spyOn(Linking, 'getInitialURL').mockReturnValue(new Promise((resolve) => { openURL = resolve; }));
+    const db = openTestDb();
+    const boot = await migrate(db);
+    const services = testAppServices(db, null, jest.fn());
+    const app = render(<ChinottoApp services={{ ...services, firstLaunchIntro: boot.returnIntroPending }} />);
+    try {
+      await screen.findByLabelText('by PROBNAYA', {}, { timeout: 3000 });
+      await act(async () => openURL('chinotto://capture'));
+      expect(screen.queryByLabelText('by PROBNAYA')).toBeNull();
+      expect(introButton()).toBeNull();
+      expect(screen.getByLabelText('capture')).toBeTruthy();
+      expect(await getMeta(db, RETURN_INTRO_META_KEY)).toBe('pending');
+    } finally { app.unmount(); db.close(); }
   });
 
   it('honors a first-launch capture link and a first-launch share', async () => {

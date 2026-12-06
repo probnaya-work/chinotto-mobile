@@ -5,8 +5,9 @@
  * wordmark rises. Then it leaves — the dots scatter back the way they came, the ring opens
  * and the record is already there underneath.
  *
- * **It never gates capture.** This is the resolution of the one place the prototype and
- * `AGENTS.md` genuinely contradict each other (handoff §1.1, decisions 1.1–1.4):
+ * **On returning cold starts it never gates capture.** This is the resolution of the one
+ * place the prototype and `AGENTS.md` genuinely contradict each other (handoff §1.1,
+ * decisions 1.1–1.4):
  *
  *   * it plays on a **cold start only**, never on a warm resume;
  *   * it is `pointerEvents="none"`, and the capture field beneath it is already mounted and
@@ -19,9 +20,10 @@
  */
 
 import { useRecordTheme } from './appearance';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Text, View } from 'react-native';
 
+import { useReducedMotion } from './Edge';
 import { Mark } from './Mark';
 import { motion } from './tokens';
 import { type } from './type';
@@ -32,6 +34,19 @@ export type LaunchProps = {
   onFinished: () => void;
   reducedMotion: boolean;
 };
+
+/** Counts the hold from the native splash handoff, before the first-launch intro. */
+export function FirstLaunchLockup({ onFinished }: { onFinished: () => void }) {
+  const reducedMotion = useReducedMotion();
+  const [leaving, setLeaving] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLeaving(true), launchHoldFor(reducedMotion));
+    return () => clearTimeout(timer);
+  }, [reducedMotion]);
+
+  return <Launch leaving={leaving} onFinished={onFinished} reducedMotion={reducedMotion} />;
+}
 
 const EASE = Easing.bezier(...motion.bezier);
 
