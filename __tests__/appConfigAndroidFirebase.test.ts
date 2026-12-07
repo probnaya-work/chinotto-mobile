@@ -58,6 +58,28 @@ it('uses the Android store version only when the Android build profile supplies 
 });
 
 describe('android firebase configuration', () => {
+  it('requires an isolated Firebase and enabled Google Sync for the internal pilot', () => {
+    const { build, submit } = require('../eas.json');
+    const pilot = build['sync-pilot'];
+    const { assertSyncPilotEnv } = require('../scripts/syncPilotEnvGuard.cjs');
+    const env = {
+      ...pilot.env,
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: pilot.env.CHINOTTO_SYNC_PILOT_PROJECT_ID,
+      EXPO_PUBLIC_FIREBASE_API_KEY: 'test-key',
+      EXPO_PUBLIC_FIREBASE_APP_ID: 'test-app',
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 'test-web-client',
+    };
+    expect(build[pilot.extends].distribution).toBe('internal');
+    expect(submit['sync-pilot']).toBeUndefined();
+    expect(() => assertSyncPilotEnv(env)).not.toThrow();
+    expect(() => assertSyncPilotEnv({ ...env, EXPO_PUBLIC_FIREBASE_PROJECT_ID: 'chinotto' }))
+      .toThrow('isolated pilot project');
+    expect(() => assertSyncPilotEnv({ ...env, EXPO_PUBLIC_ENABLE_GOOGLE_SYNC: '0' }))
+      .toThrow('Enable Google Sync');
+    expect(() => assertSyncPilotEnv({ ...env, EAS_BUILD_PLATFORM: 'ios' }))
+      .toThrow('EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID');
+  });
+
   it('is exactly app.json when google-services.json is present', () => {
     const config = loadConfig(true);
     expect(config.android).toEqual(appJson.android);

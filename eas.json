@@ -14,6 +14,20 @@
         "buildType": "apk"
       }
     },
+    "sync-pilot": {
+      "extends": "preview",
+      "environment": "preview",
+      "env": {
+        "CHINOTTO_SYNC_PILOT_PROJECT_ID": "chinotto-sync-pilot-20261207",
+        "EXPO_PUBLIC_ENABLE_GOOGLE_SYNC": "1",
+        "EXPO_PUBLIC_ENABLE_PAYWALL": "0"
+      },
+      "android": {
+        "env": {
+          "CHINOTTO_ANDROID_VERSION": "1.0.0"
+        }
+      }
+    },
     "production": {
       "autoIncrement": true,
       "ios": {

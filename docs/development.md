@@ -148,6 +148,13 @@ Set `EXPO_PUBLIC_ENABLE_PAYWALL=0` in the closed-pilot environment. The phone wa
 to verify its device record before exchanging entries. Revoke a device from a second installation,
 restart it, and verify that the local copy opens and the outbox stays pending.
 
+The internal `sync-pilot` EAS build profile expects `chinotto-sync-pilot-20261207` and an
+Android APK or an iOS internal build. Use a separate checkout with pilot Firebase and Google
+settings in the profile's local `env` overrides. EAS preview settings remain available to other
+builds. In that checkout, replace both `GoogleService-Info.plist` copies with the iOS file
+from the pilot project. The config and iOS signing hook check the selected project, Google
+client configuration and free Sync settings before building.
+
 ## Contributing
 
 - Product scope, commit convention, and agent contract: [`AGENTS.md`](../AGENTS.md)
