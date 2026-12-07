@@ -14,7 +14,7 @@
  */
 
 import { useRecordTheme, AppearanceProvider } from './record/ui/appearance';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Linking, NativeModules, Platform, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import Constants from 'expo-constants';
@@ -25,7 +25,7 @@ import { ChinottoApp, type Services } from './record/ChinottoApp';
 import { nativeRecordPrivacy } from './record/nativePrivacy';
 import { recoverInterruptedRestores, cleanupAbandonedRestores } from './record/nativeRestore';
 import { cleanupAbandonedExports } from './record/exportTemp';
-import { ensureThisDevice, HEARTBEAT_MS, isRevoked, type ThisDevice } from './record/devices';
+import { ensureThisDevice, isRevoked, type ThisDevice } from './record/devices';
 
 import { SystemFrame } from './record/ui/systemInsets';
 import { capabilitiesFor } from './record/platform';
@@ -76,9 +76,9 @@ import { flushSyncUserThemeOutbox } from './sync/userThemeFlush';
 import { backfillLocalThemesToRemote } from './sync/themeSyncBackfill';
 import { mirrorChinottoSyncAccessToFirestore } from './sync/firestoreSyncAccessMirror';
 import {
-  announceThisDevice,
   listCloudDevices,
   revokeCloudDevice,
+  startCloudDeviceHeartbeat,
 } from './sync/firestoreDevices';
 import { setThisDeviceRevoked } from './sync/deviceRevocation';
 import {
@@ -250,6 +250,7 @@ function RecordRootContent() {
    */
   /** This install's identity. Generated once, never regenerated — see `record/devices.ts`. */
   const [thisDevice, setThisDevice] = useState<ThisDevice | null>(null);
+  const [deviceRegistrationRevision, refreshRegisteredDevices] = useReducer((n: number) => n + 1, 0);
 
   /**
    * Saying this device is still here, once a minute.
@@ -259,15 +260,10 @@ function RecordRootContent() {
    */
   useEffect(() => {
     if (!thisDevice) return;
-    const beat = () =>
-      void announceThisDevice({
-        id: thisDevice.id,
-        name: thisDevice.name,
-        platform: Platform.OS === 'ios' ? 'iphone' : Platform.OS,
-      });
-    beat();
-    const id = setInterval(beat, HEARTBEAT_MS);
-    return () => clearInterval(id);
+    return startCloudDeviceHeartbeat(
+      { ...thisDevice, platform: Platform.OS === 'ios' ? 'iphone' : Platform.OS },
+      refreshRegisteredDevices
+    );
   }, [thisDevice]);
 
   const [subscriptionLoaded, setSubscriptionLoaded] = useState(false);
@@ -463,8 +459,6 @@ function RecordRootContent() {
           );
           return row?.n ?? 0;
         },
-        // No device collection is being read yet, so no device list is drawn. A fabricated
-        // row with a fabricated last-seen would be worse than an honest absence.
         devices: async () => {
           const rows = await listCloudDevices();
           // Reading the list is also how this device learns it has been removed. Nothing
@@ -506,6 +500,8 @@ function RecordRootContent() {
     micPermission,
     subscriptionLoaded,
     thisDevice,
+    // Reread the device list after the server acknowledges this install's first check-in.
+    deviceRegistrationRevision,
   ]);
 
   // The ink field, from the first frame, so there is never a white flash before the record.

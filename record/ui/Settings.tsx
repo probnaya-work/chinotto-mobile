@@ -767,11 +767,14 @@ export const settingsCopy = {
     offline: boolean;
     pending: number;
     error: boolean;
+    deviceListReady?: boolean;
     otherDevice: string | null;
   }): string {
     if (state.error) return 'stopped · this phone’s sign-in expired.';
     if (!state.on) return 'off · the record is only on this phone.';
     if (state.offline) return `on · offline, ${state.pending} waiting.`;
+    if (state.deviceListReady === false) return 'on · checking devices.';
+    if (/^(this )?iphone$/i.test(state.otherDevice ?? '')) return 'on · this iphone is connected.';
     return state.otherDevice ? `on · this iphone and ${state.otherDevice}.` : 'on · only this iphone so far.';
   },
   syncVerb(state: { on: boolean; error: boolean }): string {

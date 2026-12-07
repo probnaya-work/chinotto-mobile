@@ -425,8 +425,9 @@ export function ChinottoApp({ services }: { services: Services }) {
   const openSync = useCallback(() => {
     sync.setOpen(true);
     if (sync.state === 'off') void account.begin();
+    else void sync.refresh().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sync.state, sync.setOpen, account.begin]);
+  }, [sync.state, sync.setOpen, sync.refresh, account.begin]);
 
   /* --------------------------------------------------------------------- fonts */
 
@@ -1018,6 +1019,7 @@ export function ChinottoApp({ services }: { services: Services }) {
           onContinueWithApple={() => void account.continueWithApple()}
           connectingLine="signing in…"
           devices={sync.devices}
+          deviceListReady={sync.deviceListReady}
           justEnabled={account.justEnabled}
           linkCopyLabel={sync.copied ? 'copied' : 'copy the link'}
           onCopyLink={sync.markCopied}
@@ -1172,6 +1174,7 @@ function SettingsSurface(props: {
         offline: props.sync.offline,
         pending: props.sync.pending,
         error: props.sync.state === 'error',
+        deviceListReady: props.sync.deviceListReady,
         otherDevice: props.sync.otherDeviceName,
       })}
       syncVerb={settingsCopy.syncVerb({

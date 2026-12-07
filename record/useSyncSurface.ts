@@ -11,7 +11,7 @@
  * saying less. Where this cannot know, it reports `null` and the surface draws nothing.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { isRevoked, visibleDevices, type RemoteDevice } from './devices';
 import type { SyncState, WordingConflict } from './ui/SyncSheet';
@@ -49,7 +49,8 @@ export function useSyncSurface(
 ) {
   const [pending, setPending] = useState(0);
   const [failed, setFailed] = useState(0);
-  const [devices, setDevices] = useState<RemoteDevice[] | null>(null);
+  const [deviceSnapshot, setDeviceSnapshot] = useState<{ uid: string | null; rows: RemoteDevice[] | null } | null>(null);
+  const refreshRevision = useRef(0);
   const [conflict, setConflict] = useState<WordingConflict | null>(null);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<'device' | 'stop' | null>(null);
@@ -59,9 +60,14 @@ export function useSyncSurface(
   const [deviceError, setDeviceError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    const revision = ++refreshRevision.current;
+    const uid = ports.currentUserId();
     setPending(await ports.pendingCount());
     setFailed(await ports.failedCount?.() ?? 0);
-    setDevices(await ports.devices());
+    const rows = await ports.devices();
+    if (revision === refreshRevision.current && ports.currentUserId() === uid) {
+      setDeviceSnapshot({ uid, rows });
+    }
 
     const open = await bridge.openConflicts();
     const first = open[0];
@@ -87,7 +93,8 @@ export function useSyncSurface(
   }, [refresh]);
 
   const configured = ports.configured();
-  const signedIn = ports.currentUserId() !== null;
+  const uid = ports.currentUserId();
+  const signedIn = uid !== null;
   const expired = ports.signInExpired();
   const online = ports.online();
   const offline = online === false;
@@ -99,9 +106,11 @@ export function useSyncSurface(
       ? 'error'
       : 'on';
 
+  const devices = signedIn && deviceSnapshot?.uid === uid ? deviceSnapshot.rows : null;
   const revoked = devices && thisDeviceId ? isRevoked(devices, thisDeviceId) : false;
 
-  const listed = devices && thisDeviceId ? visibleDevices(devices, thisDeviceId) : [];
+  const deviceListReady = devices !== null && thisDeviceId !== null && devices.some((device) => device.id === thisDeviceId);
+  const listed = deviceListReady ? visibleDevices(devices, thisDeviceId) : [];
   const shown = listed.map((d) => ({
     id: d.id,
     name: d.name,
@@ -135,6 +144,7 @@ export function useSyncSurface(
     offline,
     pending,
     revoked,
+    deviceListReady,
     devices: shown,
     otherDeviceName,
     conflict,
@@ -155,6 +165,7 @@ export function useSyncSurface(
       ? 'some history or links could not be sent · kept here; sync will retry' : null,
 
     askRemoveDevice: (id: string) => {
+      if (!shown.some((device) => device.id === id && !device.isThisDevice)) return;
       setDeviceError(null);
       setConfirmingDeviceId(id);
       setConfirming('device');
@@ -171,7 +182,7 @@ export function useSyncSurface(
       const id = confirmingDeviceId;
       setConfirming(null);
       setConfirmingDeviceId(null);
-      if (!id) return;
+      if (id === null || !shown.some((device) => device.id === id && !device.isThisDevice)) return;
       const done = await revoke(id);
       if (!done) {
         setDeviceError('could not remove that device · it is still syncing');
