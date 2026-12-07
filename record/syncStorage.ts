@@ -151,10 +151,14 @@ export async function pendingRecordSyncIds(db: RecordDb, limit = 25): Promise<st
 export async function acknowledgeRecordSync(db: RecordDb, id: string, generation: number): Promise<void> {
   await db.runAsync('UPDATE record_sync_state SET dirty = 0, error = NULL WHERE fragment_id = ? AND generation = ?', id, generation);
 }
+export async function storedRecordSyncUser(db: RecordDb): Promise<string | null> {
+  const row = await db.getFirstAsync<{ uid: string }>('SELECT uid FROM record_sync_account WHERE id = 1');
+  return row?.uid ?? null;
+}
+
 export async function activateRecordSyncUser(db: RecordDb, uid: string): Promise<void> {
   await db.withTransactionAsync(async () => {
-    const last = await db.getFirstAsync<{ value: string }>("SELECT uid AS value FROM record_sync_account WHERE id = 1");
-    if (last?.value === uid) return;
+    if (await storedRecordSyncUser(db) === uid) return;
     await db.runAsync('UPDATE record_sync_state SET dirty = 1, error = NULL');
     await db.runAsync(
       "INSERT INTO record_sync_account (id, uid) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET uid = excluded.uid", uid);

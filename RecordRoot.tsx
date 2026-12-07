@@ -71,8 +71,8 @@ import { AppleUserCanceledError, enableAppleSyncWithFirebase } from './auth/enab
 import { createFirebaseAppleCredential } from './auth/appleSignInCredential';
 import { createFirebaseGoogleCredential, GoogleUserCanceledError } from './auth/googleSignInCredential';
 import { googleOAuthClients } from './auth/googleSyncConfig';
-import { assertSyncUser, linkSyncProvider, reauthenticateSyncUser, signInForSync } from './auth/mobileSyncIdentity';
-import { bindAndroidSyncAccount, clearAndroidSyncAccount, isAndroidSyncAccount, loadAndroidSyncAccount } from './sync/androidSyncAccount';
+import { assertSyncUser, linkSyncProvider, reauthenticateSyncUser, signInForSync, type SyncProvider } from './auth/mobileSyncIdentity';
+import { bindAndroidSyncAccount, clearAndroidSyncAccount, isAndroidSyncAccount, loadAndroidSyncAccount, savedAndroidSyncAccount } from './sync/androidSyncAccount';
 import { loadCurrentChinottoOffering } from './src/services/purchases/offerings';
 import { restorePurchases } from './src/services/purchases/revenueCat';
 import { processSyncQueue } from './sync/syncEngine';
@@ -92,6 +92,8 @@ import type { SyncAccountPorts } from './record/useSyncAccount';
 import { bootstrapRevenueCat } from './src/services/purchases/initRevenueCat';
 import { getOrInitAuth } from './sync/firebaseAuth';
 import { isSyncAccessBlocked } from './monetization/syncAccessPolicy';
+import { activateRecordSyncUser, storedRecordSyncUser } from './record/syncStorage';
+import { runSerializedDb } from './storage/runSerializedDb';
 import { insertPendingSyncItem, removePendingSyncItemsForEntry } from './sync/syncQueue';
 import { enqueueSyncTombstoneWithDb } from './sync/tombstoneOutbox';
 import { addFirestoreIngestSuppressionWithDb } from './sync/ingestSuppression';
@@ -103,6 +105,7 @@ const APP_VERSION = getRuntimeAppVersion();
 /** What this phone can do; fixed for the life of the process. */
 const GOOGLE_CONFIGURED = googleOAuthClients() !== null;
 const ANDROID_GOOGLE_SYNC = Platform.OS === 'android' && GOOGLE_CONFIGURED;
+const IOS_GOOGLE_SYNC = Platform.OS === 'ios' && GOOGLE_CONFIGURED;
 const CAPABILITIES = capabilitiesFor(Platform.OS, ANDROID_GOOGLE_SYNC);
 
 /**
@@ -160,7 +163,8 @@ const syncAccount: SyncAccountPorts = {
     signInWithGoogle: async () => {
       try {
         const auth = getOrInitAuth();
-        const user = await signInForSync(auth, 'google.com', createFirebaseGoogleCredential);
+        const expectedUid = await savedAndroidSyncAccount();
+        const user = await signInForSync(auth, 'google.com', createFirebaseGoogleCredential, expectedUid);
         assertSyncUser(auth, user);
         try {
           await bindAndroidSyncAccount(user.uid);
@@ -176,7 +180,7 @@ const syncAccount: SyncAccountPorts = {
       }
     },
   } : {}),
-  ...(Platform.OS === 'ios' && GOOGLE_CONFIGURED ? {
+  ...(IOS_GOOGLE_SYNC ? {
     linkedProviders: () => getOrInitAuth().currentUser?.providerData.map((provider) => provider.providerId) ?? [],
     linkProvider: async (provider) => {
       const getCredential = provider === 'google.com' ? createFirebaseGoogleCredential : createFirebaseAppleCredential;
@@ -201,13 +205,19 @@ const syncAccount: SyncAccountPorts = {
   signOut: () => firebaseSignOut(getOrInitAuth()),
 };
 
-async function deleteCloudAccount(): Promise<'deleted' | 'cancelled'> {
-  const reauthenticate = ANDROID_GOOGLE_SYNC
+async function deleteCloudAccount(db: RecordDb): Promise<'deleted' | 'cancelled'> {
+  const providers = getOrInitAuth().currentUser?.providerData.map((item) => item.providerId) ?? [];
+  const useGoogle = ANDROID_GOOGLE_SYNC ||
+    (IOS_GOOGLE_SYNC && providers.includes('google.com') && !providers.includes('apple.com'));
+  const reauthenticate = useGoogle
     ? () => reauthenticateSyncUser(getOrInitAuth(), createFirebaseGoogleCredential)
     : undefined;
   try {
     await deleteChinottoAccountForCurrentUser(reauthenticate);
     if (ANDROID_GOOGLE_SYNC) await clearAndroidSyncAccount();
+    if (GOOGLE_CONFIGURED) {
+      await runSerializedDb(() => db.runAsync('DELETE FROM record_sync_account WHERE id = 1'));
+    }
     return 'deleted';
   } catch (error) {
     if (error instanceof AppleReauthCanceled || error instanceof GoogleUserCanceledError) return 'cancelled';
@@ -246,6 +256,30 @@ function RecordRootContent() {
     try { cleanupAbandonedRestores(); cleanupAbandonedExports(); } catch { /* The next launch retries. */ }
   }, []);
   const [db, setDb] = useState<SQLiteDatabase | null>(null);
+  const syncAccountPorts = useMemo<SyncAccountPorts>(() => {
+    if (!db || !IOS_GOOGLE_SYNC) return syncAccount;
+    const recordDb = db as unknown as RecordDb;
+    const signIn = async (provider: SyncProvider) => {
+      const getCredential = provider === 'google.com' ? createFirebaseGoogleCredential : createFirebaseAppleCredential;
+      try {
+        const auth = getOrInitAuth();
+        const expectedUid = await runSerializedDb(() => storedRecordSyncUser(recordDb));
+        const user = await signInForSync(auth, provider, getCredential, expectedUid);
+        assertSyncUser(auth, user);
+        await runSerializedDb(() => activateRecordSyncUser(recordDb, user.uid));
+        return 'signed-in' as const;
+      } catch (error) {
+        if (error instanceof AppleUserCanceledError || error instanceof GoogleUserCanceledError) return 'cancelled' as const;
+        throw error;
+      }
+    };
+    return {
+      ...syncAccount,
+      offerBothProviders: true,
+      signInWithApple: () => signIn('apple.com'),
+      signInWithGoogle: () => signIn('google.com'),
+    };
+  }, [db]);
 
   // The real gate, from remote config. `forced` is the one blocking surface the product
   // has, and it is not something to guess at: until this says otherwise, nothing is claimed.
@@ -436,8 +470,8 @@ function RecordRootContent() {
         return permission;
       },
       subscriptionLoaded,
-      syncAccount,
-      deleteAccount: deleteCloudAccount,
+      syncAccount: syncAccountPorts,
+      deleteAccount: () => deleteCloudAccount(asRecordDb),
       revokeDevice: revokeCloudDevice,
       // Only where playback exists — `RecordApp` does not offer what is absent.
       audio: CAPABILITIES.playback ? audioPlayback : undefined,
@@ -523,6 +557,7 @@ function RecordRootContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     db,
+    syncAccountPorts,
     sharePayloads,
     shareSeen,
     gate,

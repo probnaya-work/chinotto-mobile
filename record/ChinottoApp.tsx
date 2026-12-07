@@ -1018,7 +1018,7 @@ export function ChinottoApp({ services }: { services: Services }) {
             sync.pendingError ??
             (account.plansUnavailable ? 'plans could not be read right now' : null)
           }
-          onContinueWithSignIn={() => void account.continueWithSignIn()}
+          onContinueWithSignIn={(provider) => void account.continueWithSignIn(provider)}
           provider={account.provider}
           connectingLine="signing in…"
           devices={sync.devices}

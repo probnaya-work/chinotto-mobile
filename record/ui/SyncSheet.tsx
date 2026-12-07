@@ -61,8 +61,8 @@ export type SyncSheetProps = {
   onRestore: () => void;
   errorMessage: string | null;
 
-  onContinueWithSignIn: () => void;
-  provider?: 'apple' | 'google';
+  onContinueWithSignIn: (provider?: 'apple' | 'google') => void;
+  provider?: 'apple' | 'google' | 'both';
   connectingLine: string;
 
   devices: SyncDevice[];
@@ -260,27 +260,28 @@ function SignIn(props: SyncSheetProps) {
   const body = type({ size: 16, width: 94, lineHeight: 1.4, color: ink.near });
   const quiet = type({ size: 14, width: 90, lineHeight: 1.4, color: ink.meta });
   const google = props.provider === 'google';
+  const both = props.provider === 'both';
 
   return (
     <View style={{ gap: 18 }}>
       <Text
         style={type({ size: 22, width: 100, lineHeight: 1.3, tracking: -0.01, color: ink.ink })}
       >
-        {google ? 'take your record with you.' : 'one sign-in, so the mac knows it’s you.'}
+        {google || both ? 'take your record with you.' : 'one sign-in, so the mac knows it’s you.'}
       </Text>
       <Text style={body}>
-        {google
+        {google || both
           ? 'sync sends your words, dates and links to your cloud record. recordings stay on this phone.'
           : 'apple id only. chinotto never sees a password, and the record is tied to nothing else.'}
       </Text>
       {google ? (
-        <Text style={quiet}>already sync with Apple? link Google to your record in Chinotto on your iPhone first.</Text>
+        <Text style={quiet}>already sync with Apple? link Google to your Record on your iPhone or Mac first.</Text>
       ) : null}
-      {google ? (
-        <GoogleSignIn onPress={props.onContinueWithSignIn} />
-      ) : (
-        <Filled label="continue with apple" onPress={props.onContinueWithSignIn} />
-      )}
+      {both ? (
+        <Text style={quiet}>use the sign-in you already use for this Record. you can link another in settings.</Text>
+      ) : null}
+      {!google ? <Filled label="continue with apple" onPress={() => props.onContinueWithSignIn('apple')} /> : null}
+      {google || both ? <GoogleSignIn onPress={() => props.onContinueWithSignIn('google')} /> : null}
       {props.errorMessage ? (
         <Text selectable accessibilityRole="alert" style={[quiet, { color: ink.far }]}>
           {props.errorMessage}

@@ -1,8 +1,9 @@
-import { linkWithCredential, reauthenticateWithCredential, signInWithCredential } from 'firebase/auth';
+import { beforeAuthStateChanged, linkWithCredential, reauthenticateWithCredential, signInWithCredential } from 'firebase/auth';
 import type { Auth, AuthCredential, User, UserCredential } from 'firebase/auth';
 import { linkSyncProvider, reauthenticateSyncUser, signInForSync } from '../mobileSyncIdentity';
 
 jest.mock('firebase/auth', () => ({
+  beforeAuthStateChanged: jest.fn(),
   linkWithCredential: jest.fn(),
   reauthenticateWithCredential: jest.fn(),
   signInWithCredential: jest.fn(),
@@ -32,6 +33,23 @@ test('signs into Firebase with Google when there is no session', async () => {
   await expect(signInForSync(session, 'google.com', chooseGoogle)).resolves.toBe(googleUser);
   expect(signInWithCredential).toHaveBeenCalledWith(session, credential);
   expect(linkWithCredential).not.toHaveBeenCalled();
+});
+
+test('rejects a Google UID other than the one already bound to this Record before publishing the session', async () => {
+  const session = auth(null);
+  let check = (_next: User | null) => {};
+  const stop = jest.fn();
+  jest.mocked(beforeAuthStateChanged).mockImplementation((_auth, callback) => {
+    check = callback;
+    return stop;
+  });
+  jest.mocked(signInWithCredential).mockImplementation(async () => {
+    check(user('other-uid', 'google.com'));
+    throw new Error('test expected the auth-state callback to reject');
+  });
+  await expect(signInForSync(session, 'google.com', chooseGoogle, 'existing-uid')).rejects.toThrow('another cloud profile');
+  expect(session.currentUser).toBeNull();
+  expect(stop).toHaveBeenCalledTimes(1);
 });
 
 test('upgrades an anonymous session by linking its existing UID', async () => {

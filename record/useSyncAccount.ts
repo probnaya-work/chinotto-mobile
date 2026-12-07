@@ -45,6 +45,7 @@ export type SyncAccountPorts = {
   /** Resolves `cancelled` when somebody backed out of the Apple sheet. */
   signInWithApple: () => Promise<'signed-in' | 'cancelled'>;
   signInWithGoogle?: () => Promise<'signed-in' | 'cancelled'>;
+  offerBothProviders?: boolean;
   linkedProviders?: () => string[];
   linkProvider?: (provider: SyncProvider) => Promise<void>;
   /** The queue, the outboxes, the theme backfill and the access mirror — in that order. */
@@ -174,14 +175,17 @@ export function useSyncAccount(ports: SyncAccountPorts, onEnabled: () => void) {
     }
   }, [busy, ports, toSignIn]);
 
-  const continueWithProvider = useCallback(async () => {
+  const continueWithProvider = useCallback(async (provider?: 'apple' | 'google') => {
     if (busy || identityPending.current) return;
     identityPending.current = true;
     setError(null);
     setBusy(true);
     setPhase('connecting');
     try {
-      const outcome = await (ports.signInWithGoogle ?? ports.signInWithApple)();
+      const signIn = provider === 'google' || (!provider && !ports.offerBothProviders)
+        ? ports.signInWithGoogle ?? ports.signInWithApple
+        : ports.signInWithApple;
+      const outcome = await signIn();
       if (!alive.current) return;
       if (outcome === 'cancelled') {
         setPhase('sign-in');
@@ -259,7 +263,8 @@ export function useSyncAccount(ports: SyncAccountPorts, onEnabled: () => void) {
     continueWithPlan,
     restore,
     continueWithSignIn: continueWithProvider,
-    provider: ports.signInWithGoogle ? 'google' as const : 'apple' as const,
+    provider: ports.offerBothProviders ? 'both' as const
+      : ports.signInWithGoogle ? 'google' as const : 'apple' as const,
     linkedProviders: ports.linkedProviders?.() ?? [],
     linkProvider: ports.linkProvider ? linkProvider : undefined,
     linkError,

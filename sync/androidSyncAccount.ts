@@ -18,6 +18,11 @@ export function isAndroidSyncAccount(userId: string) {
   return loaded && uid === userId;
 }
 
+export async function savedAndroidSyncAccount(): Promise<string | null> {
+  await loadAndroidSyncAccount();
+  return uid;
+}
+
 function writeAccount(update: () => Promise<void>) {
   const next = writes.then(loadAndroidSyncAccount).then(update);
   writes = next.catch(() => {});

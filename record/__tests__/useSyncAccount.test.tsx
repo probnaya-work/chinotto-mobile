@@ -275,3 +275,17 @@ test('uses Google instead of Apple when the Android sign-in port is present', as
   expect(signInWithGoogle).toHaveBeenCalledTimes(1);
   expect(signInWithApple).not.toHaveBeenCalled();
 });
+
+test('offers both providers on iPhone and opens the Record with the chosen provider', async () => {
+  const signInWithGoogle = jest.fn(async () => 'signed-in' as const);
+  const signInWithApple = jest.fn(async () => 'signed-in' as const);
+  const { ports: p } = ports({ offerBothProviders: true, signInWithGoogle, signInWithApple });
+  const { result } = renderHook(() => useSyncAccount(p, jest.fn()));
+
+  expect(result.current.provider).toBe('both');
+  await act(async () => { await result.current.continueWithSignIn('google'); });
+
+  expect(result.current.justEnabled).toBe(true);
+  expect(signInWithGoogle).toHaveBeenCalledTimes(1);
+  expect(signInWithApple).not.toHaveBeenCalled();
+});
