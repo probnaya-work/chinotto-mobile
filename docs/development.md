@@ -137,11 +137,16 @@ Google sync with `EXPO_PUBLIC_ENABLE_GOOGLE_SYNC=1`, the existing Firebase JS en
 Play App Signing certificate. Test with Google Play services on an emulator or device. Expo Go
 cannot load the native Google SDK.
 
-Existing Apple users can link Google from iPhone Settings with an active sync account. Add
-`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` for the same project and run `pnpm configure:google-ios`
-before the local native iOS build. EAS runs this for the committed iOS project. Check that the
-same Firebase UID can sign in on Android after linking. Android keeps its local Record bound
-to that UID across stop and restart. The Android pilot leaves iPhone subscription state alone.
+In a Google-enabled iPhone build, sign in with Apple or Google and link the other provider
+from Settings. Add `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` for the test project and run
+`pnpm configure:google-ios` before the local native iOS build. EAS runs this for the committed
+iOS project. Check both directions: Apple on iPhone to Google on Android, and Google on Android
+to Google on iPhone with Apple linked afterwards. Both routes must keep the original Firebase UID.
+
+Use fresh test installations and the same isolated Firebase project on all pilot devices.
+Set `EXPO_PUBLIC_ENABLE_PAYWALL=0` in the closed-pilot environment. The phone waits for Firebase
+to verify its device record before exchanging entries. Revoke a device from a second installation,
+restart it, and verify that the local copy opens and the outbox stays pending.
 
 ## Contributing
 
