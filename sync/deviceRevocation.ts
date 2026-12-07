@@ -15,6 +15,17 @@
  */
 
 let revoked = false;
+let deletingAccount = false;
+
+export function isCloudAccountDeletionInFlight(): boolean {
+  return deletingAccount;
+}
+
+export function pauseSyncForCloudAccountDeletion(): () => void {
+  if (deletingAccount) throw new Error('Cloud account deletion is already in progress.');
+  deletingAccount = true;
+  return () => { deletingAccount = false; };
+}
 
 /** Set from the device list on every read. */
 export function setThisDeviceRevoked(value: boolean): void {

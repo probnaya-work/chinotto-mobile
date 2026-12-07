@@ -1,10 +1,11 @@
-import { deleteUser, signOut } from 'firebase/auth';
+import { deleteUser, signOut, type User } from 'firebase/auth';
 
 import { AppleUserCanceledError } from '../auth/appleSignInCredential';
 import { GoogleUserCanceledError } from '../auth/googleSignInCredential';
 import { reauthenticateCurrentUserWithApple } from '../auth/reauthenticateApple';
 import { cleanupLocalSyncStateAfterAccountDeletion } from './accountDeletionCleanup';
 import { deleteAllFirestoreDataForUid } from './deleteUserFirestoreData';
+import { pauseSyncForCloudAccountDeletion } from './deviceRevocation';
 import { firebaseAuthErrorCode, getOrInitAuth } from './firebaseAuth';
 import { isFirebaseSyncConfigured } from './firebaseConfig';
 
@@ -24,14 +25,6 @@ export class DeleteChinottoAccountError extends Error {
   }
 }
 
-/** Firestore already cleared; UI must prompt with Apple's copy, then call {@link resumeChinottoAccountDeletionAfterReauth}. */
-export class AccountDeletionNeedsRecentLogin extends Error {
-  constructor() {
-    super('AccountDeletionNeedsRecentLogin');
-    this.name = 'AccountDeletionNeedsRecentLogin';
-  }
-}
-
 function isLikelyNetworkError(err: unknown): boolean {
   const code = firebaseAuthErrorCode(err);
   if (
@@ -46,19 +39,29 @@ function isLikelyNetworkError(err: unknown): boolean {
   return /network|offline|timed?\s*out|unavailable/i.test(msg);
 }
 
-async function finalizeDeletionAfterUserRemoved(): Promise<void> {
+async function finalizeDeletionAfterUserRemoved(user: User): Promise<void> {
   await cleanupLocalSyncStateAfterAccountDeletion();
   const auth = getOrInitAuth();
-  if (auth.currentUser) {
+  if (auth.currentUser === user) {
     await signOut(auth).catch(() => {});
   }
 }
 
 /**
- * Deletes Firestore data for the current non-anonymous user, then deletes the Firebase Auth user.
- * On `auth/requires-recent-login`, throws {@link AccountDeletionNeedsRecentLogin} after Firestore is already wiped.
+ * Confirms the current identity before deleting any Firestore data.
  */
-export async function deleteChinottoAccountForCurrentUser(): Promise<void> {
+export async function deleteChinottoAccountForCurrentUser(
+  reauthenticate = reauthenticateCurrentUserWithApple
+): Promise<void> {
+  const resumeSync = pauseSyncForCloudAccountDeletion();
+  try {
+    await confirmAndDeleteCloudAccount(reauthenticate);
+  } finally {
+    resumeSync();
+  }
+}
+
+async function confirmAndDeleteCloudAccount(reauthenticate: () => Promise<void>): Promise<void> {
   if (!isFirebaseSyncConfigured()) {
     throw new DeleteChinottoAccountError('not_configured', 'Firebase sync is not configured');
   }
@@ -67,27 +70,39 @@ export async function deleteChinottoAccountForCurrentUser(): Promise<void> {
   if (!user || user.isAnonymous) {
     throw new DeleteChinottoAccountError('not_signed_in');
   }
-  const uid = user.uid;
+  try {
+    await reauthenticate();
+  } catch (e: unknown) {
+    if (e instanceof AppleUserCanceledError || e instanceof GoogleUserCanceledError) throw e;
+    if (isLikelyNetworkError(e)) {
+      throw new DeleteChinottoAccountError('network');
+    }
+    throw new DeleteChinottoAccountError('unknown', e instanceof Error ? e.message : undefined);
+  }
+
+  if (auth.currentUser !== user) {
+    throw new DeleteChinottoAccountError('not_signed_in', 'Your sign-in changed. Open account settings again.');
+  }
 
   try {
-    await deleteAllFirestoreDataForUid(uid);
+    await deleteAllFirestoreDataForUid(user.uid);
   } catch (e: unknown) {
     if (isLikelyNetworkError(e)) {
       throw new DeleteChinottoAccountError('network');
     }
     throw new DeleteChinottoAccountError('unknown', e instanceof Error ? e.message : undefined);
+  }
+
+  if (auth.currentUser !== user) {
+    throw new DeleteChinottoAccountError('not_signed_in', 'Your sign-in changed. Open account settings again.');
   }
 
   try {
     await deleteUser(user);
   } catch (e: unknown) {
     const code = firebaseAuthErrorCode(e);
-    if (code === 'auth/requires-recent-login') {
-      throw new AccountDeletionNeedsRecentLogin();
-    }
-    if (code === 'auth/user-not-found' || code === 'auth/invalid-user-token') {
-      await signOut(auth).catch(() => {});
-      await cleanupLocalSyncStateAfterAccountDeletion();
+    if (code === 'auth/user-not-found') {
+      await finalizeDeletionAfterUserRemoved(user);
       return;
     }
     if (isLikelyNetworkError(e)) {
@@ -96,56 +111,5 @@ export async function deleteChinottoAccountForCurrentUser(): Promise<void> {
     throw new DeleteChinottoAccountError('unknown', e instanceof Error ? e.message : undefined);
   }
 
-  await finalizeDeletionAfterUserRemoved();
-}
-
-/**
- * After {@link AccountDeletionNeedsRecentLogin}: reauthenticate with Apple, delete the Auth user, clear local sync state.
- */
-export async function resumeChinottoAccountDeletionAfterReauth(
-  reauthenticate = reauthenticateCurrentUserWithApple
-): Promise<void> {
-  if (!isFirebaseSyncConfigured()) {
-    throw new DeleteChinottoAccountError('not_configured', 'Firebase sync is not configured');
-  }
-  const auth = getOrInitAuth();
-  const user = auth.currentUser;
-  if (!user || user.isAnonymous) {
-    await cleanupLocalSyncStateAfterAccountDeletion();
-    return;
-  }
-
-  try {
-    await reauthenticate();
-  } catch (e: unknown) {
-    if (e instanceof AppleUserCanceledError || e instanceof GoogleUserCanceledError) {
-      throw e;
-    }
-    if (isLikelyNetworkError(e)) {
-      throw new DeleteChinottoAccountError('network');
-    }
-    throw new DeleteChinottoAccountError('unknown', e instanceof Error ? e.message : undefined);
-  }
-
-  const refreshed = auth.currentUser;
-  if (!refreshed || refreshed.isAnonymous || refreshed.uid !== user.uid) {
-    throw new DeleteChinottoAccountError('not_signed_in', 'Your sign-in changed. Open account settings again.');
-  }
-
-  try {
-    await deleteUser(refreshed);
-  } catch (e: unknown) {
-    const code = firebaseAuthErrorCode(e);
-    if (code === 'auth/user-not-found' || code === 'auth/invalid-user-token') {
-      await signOut(auth).catch(() => {});
-      await cleanupLocalSyncStateAfterAccountDeletion();
-      return;
-    }
-    if (isLikelyNetworkError(e)) {
-      throw new DeleteChinottoAccountError('network');
-    }
-    throw new DeleteChinottoAccountError('unknown', e instanceof Error ? e.message : undefined);
-  }
-
-  await finalizeDeletionAfterUserRemoved();
+  await finalizeDeletionAfterUserRemoved(user);
 }

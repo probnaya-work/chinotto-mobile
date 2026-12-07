@@ -86,11 +86,7 @@ import {
   startCloudDeviceHeartbeat,
 } from './sync/firestoreDevices';
 import { setThisDeviceRevoked } from './sync/deviceRevocation';
-import {
-  AccountDeletionNeedsRecentLogin,
-  deleteChinottoAccountForCurrentUser,
-  resumeChinottoAccountDeletionAfterReauth,
-} from './sync/deleteChinottoAccount';
+import { deleteChinottoAccountForCurrentUser } from './sync/deleteChinottoAccount';
 import { AppleUserCanceledError as AppleReauthCanceled } from './auth/appleSignInCredential';
 import type { SyncAccountPorts } from './record/useSyncAccount';
 import { bootstrapRevenueCat } from './src/services/purchases/initRevenueCat';
@@ -205,28 +201,12 @@ const syncAccount: SyncAccountPorts = {
   signOut: () => firebaseSignOut(getOrInitAuth()),
 };
 
-/**
- * Deleting the cloud account.
- *
- * Firebase will refuse to delete a user whose sign-in is not recent, and it does so **after**
- * the Firestore data has already been cleared — so the reauthentication is not optional and
- * the second half is not a retry, it is a resumption. Backing out of Apple's sheet at that
- * point leaves the account itself in place, which is why `cancelled` is a distinct answer
- * rather than an error.
- */
 async function deleteCloudAccount(): Promise<'deleted' | 'cancelled'> {
   const reauthenticate = ANDROID_GOOGLE_SYNC
     ? () => reauthenticateSyncUser(getOrInitAuth(), createFirebaseGoogleCredential)
     : undefined;
   try {
-    try {
-      // On Android, confirm the account before removing its cloud data.
-      if (reauthenticate) await reauthenticate();
-      await deleteChinottoAccountForCurrentUser();
-    } catch (err) {
-      if (!(err instanceof AccountDeletionNeedsRecentLogin)) throw err;
-      await resumeChinottoAccountDeletionAfterReauth(reauthenticate);
-    }
+    await deleteChinottoAccountForCurrentUser(reauthenticate);
     if (ANDROID_GOOGLE_SYNC) await clearAndroidSyncAccount();
     return 'deleted';
   } catch (error) {

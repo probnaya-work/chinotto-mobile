@@ -42,6 +42,7 @@ import { HEARTBEAT_MS, type RemoteDevice } from '../record/devices';
 import { getOrInitAuth } from './firebaseAuth';
 import { isFirebaseSyncConfigured } from './firebaseConfig';
 import { getOrInitFirestore } from './firebaseSync';
+import { isCloudAccountDeletionInFlight } from './deviceRevocation';
 
 /** The signed-in, non-anonymous uid, or null when there is nobody to attribute devices to. */
 function currentUid(): string | null {
@@ -70,7 +71,7 @@ type DeviceAnnouncement = {
 /** Use the captured UID and merge the new check-in without clearing any revocation. */
 async function announceThisDevice(device: DeviceAnnouncement, uid: string): Promise<boolean> {
   try {
-    if (currentUid() !== uid) return false;
+    if (currentUid() !== uid || isCloudAccountDeletionInFlight()) return false;
     await setDoc(
       doc(getOrInitFirestore(), 'users', uid, 'devices', device.id),
       {

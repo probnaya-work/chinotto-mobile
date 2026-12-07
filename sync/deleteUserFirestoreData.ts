@@ -2,7 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDocs,
+  getDocsFromServer,
   limit,
   query,
   writeBatch,
@@ -28,7 +28,7 @@ async function commitDeleteRefs(db: Firestore, refs: DocumentReference[]): Promi
 async function deleteSubcollection(db: Firestore, collPath: string[]): Promise<void> {
   const coll = collection(db, ...(collPath as [string, ...string[]]));
   for (;;) {
-    const snap = await getDocs(query(coll, limit(BATCH_MAX)));
+    const snap = await getDocsFromServer(query(coll, limit(BATCH_MAX)));
     if (snap.empty) {
       break;
     }

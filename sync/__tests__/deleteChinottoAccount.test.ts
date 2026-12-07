@@ -36,11 +36,10 @@ jest.mock('firebase/auth', () => ({
 }));
 
 import {
-  AccountDeletionNeedsRecentLogin,
   DeleteChinottoAccountError,
   deleteChinottoAccountForCurrentUser,
-  resumeChinottoAccountDeletionAfterReauth,
 } from '../deleteChinottoAccount';
+import { AppleUserCanceledError } from '../../auth/appleSignInCredential';
 
 describe('deleteChinottoAccountForCurrentUser', () => {
   beforeEach(() => {
@@ -61,23 +60,38 @@ describe('deleteChinottoAccountForCurrentUser', () => {
     );
     expect(err).toBeInstanceOf(DeleteChinottoAccountError);
     expect(err).toMatchObject({ failure: 'not_signed_in' });
+    expect(mockReauth).not.toHaveBeenCalled();
     expect(mockDeleteAll).not.toHaveBeenCalled();
   });
 
-  it('removes Firestore data, deletes auth user, then cleans local sync state', async () => {
+  it('reauthenticates before removing Firestore data and deleting the user', async () => {
     await deleteChinottoAccountForCurrentUser();
 
+    expect(mockReauth.mock.invocationCallOrder[0]).toBeLessThan(mockDeleteAll.mock.invocationCallOrder[0]);
     expect(mockDeleteAll).toHaveBeenCalledWith('test-uid');
     expect(mockDeleteUser).toHaveBeenCalled();
     expect(mockCleanup).toHaveBeenCalled();
   });
 
-  it('throws AccountDeletionNeedsRecentLogin when deleteUser requires recent login', async () => {
-    mockDeleteUser.mockRejectedValueOnce(Object.assign(new Error('recent'), { code: 'auth/requires-recent-login' }));
+  it('leaves cloud data alone when the user cancels the credential prompt', async () => {
+    mockReauth.mockRejectedValueOnce(new AppleUserCanceledError());
 
-    await expect(deleteChinottoAccountForCurrentUser()).rejects.toBeInstanceOf(AccountDeletionNeedsRecentLogin);
-    expect(mockDeleteAll).toHaveBeenCalledWith('test-uid');
+    await expect(deleteChinottoAccountForCurrentUser()).rejects.toBeInstanceOf(AppleUserCanceledError);
+    expect(mockDeleteAll).not.toHaveBeenCalled();
+    expect(mockDeleteUser).not.toHaveBeenCalled();
     expect(mockCleanup).not.toHaveBeenCalled();
+  });
+
+  it('uses the supplied provider and stops if the sign-in changes', async () => {
+    const reauthenticate = async () => {
+      mockAuth.currentUser = { uid: 'other-uid', isAnonymous: false };
+    };
+
+    await expect(deleteChinottoAccountForCurrentUser(reauthenticate)).rejects.toMatchObject({
+      failure: 'not_signed_in',
+    });
+    expect(mockDeleteAll).not.toHaveBeenCalled();
+    expect(mockReauth).not.toHaveBeenCalled();
   });
 
   it('treats auth/user-not-found as success path with cleanup', async () => {
@@ -86,33 +100,6 @@ describe('deleteChinottoAccountForCurrentUser', () => {
     await deleteChinottoAccountForCurrentUser();
 
     expect(mockSignOut).toHaveBeenCalled();
-    expect(mockCleanup).toHaveBeenCalled();
-  });
-});
-
-describe('resumeChinottoAccountDeletionAfterReauth', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockAuth.currentUser = { uid: 'test-uid', isAnonymous: false };
-    mockDeleteUser.mockImplementation(async () => {
-      mockAuth.currentUser = null;
-    });
-  });
-
-  it('reauthenticates then deletes user and cleans up', async () => {
-    await resumeChinottoAccountDeletionAfterReauth();
-
-    expect(mockReauth).toHaveBeenCalled();
-    expect(mockDeleteUser).toHaveBeenCalled();
-    expect(mockCleanup).toHaveBeenCalled();
-  });
-
-  it('cleans up when session is already cleared', async () => {
-    mockAuth.currentUser = null;
-
-    await resumeChinottoAccountDeletionAfterReauth();
-
-    expect(mockReauth).not.toHaveBeenCalled();
     expect(mockCleanup).toHaveBeenCalled();
   });
 });

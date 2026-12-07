@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { googleOAuthClients } from '../auth/googleSyncConfig';
 import { isAndroidSyncAccount } from '../sync/androidSyncAccount';
-import { isThisDeviceRevoked } from '../sync/deviceRevocation';
+import { isCloudAccountDeletionInFlight, isThisDeviceRevoked } from '../sync/deviceRevocation';
 import { getOrInitAuth } from '../sync/firebaseAuth';
 import { isPaywallEnabled } from './paywallConfig';
 import { getCachedHasSyncEntitlement, isSubscriptionHydrated } from './subscriptionState';
@@ -29,6 +29,7 @@ export function hasSyncAccess(): boolean {
  * removed device stays removed in a build that charges for nothing.
  */
 export function isSyncAccessBlocked(): boolean {
+  if (isCloudAccountDeletionInFlight()) return true;
   if (isThisDeviceRevoked()) {
     return true;
   }

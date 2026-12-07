@@ -9,7 +9,7 @@ jest.mock('firebase/firestore', () => ({
   doc: (_db: unknown, ...segments: string[]) => ({ path: segments.join('/') }),
   query: (coll: MockCollRef) => coll,
   limit: (n: number) => ({ __limit: n }),
-  getDocs: async (coll: MockCollRef) => {
+  getDocsFromServer: async (coll: MockCollRef) => {
     calls.push(`getDocs:${coll.path}`);
     const docs = collectionsData[coll.path] ?? [];
     return { empty: docs.length === 0, size: docs.length, docs: docs.map((d) => ({ ref: d })) };
