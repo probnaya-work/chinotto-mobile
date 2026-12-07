@@ -42,7 +42,7 @@
       }
     },
     "android": {
-      "versionCode": 3,
+      "versionCode": 10,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#141416",

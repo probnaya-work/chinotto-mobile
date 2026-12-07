@@ -19,7 +19,7 @@ type ExpoConfig = {
   plugins: unknown[];
 };
 
-function loadConfig(googleServicesPresent: boolean): ExpoConfig {
+function loadConfig(googleServicesPresent: boolean, version = appJson.version): ExpoConfig {
   const realExists = fs.existsSync;
   const spy = jest
     .spyOn(fs, 'existsSync')
@@ -30,7 +30,7 @@ function loadConfig(googleServicesPresent: boolean): ExpoConfig {
     let config: ExpoConfig | undefined;
     jest.isolateModules(() => {
       // eslint-disable-next-line @typescript-eslint/no-var-requires
-      config = require('../app.config.js')({ config: require('../app.json').expo });
+      config = require('../app.config.js')({ config: { ...appJson, version } });
     });
     return config!;
   } finally {
@@ -44,13 +44,14 @@ const appJson = require('../app.json').expo;
 it('uses the Android store version only when the Android build profile supplies it', () => {
   const { build } = require('../eas.json');
   const env = process.env;
+  const iosVersion = '3.2.0';
   jest.replaceProperty(process, 'env', { ...env });
   try {
     delete process.env.CHINOTTO_ANDROID_VERSION;
-    expect(loadConfig(false).version).toBe(appJson.version);
+    expect(loadConfig(false, iosVersion).version).toBe(iosVersion);
     expect(build.production.ios.env?.CHINOTTO_ANDROID_VERSION).toBeUndefined();
     Object.assign(process.env, build.production.android.env);
-    expect(loadConfig(false).version).toBe('1.0.0');
+    expect(loadConfig(false, iosVersion).version).toBe('3.1.3');
   } finally {
     jest.restoreAllMocks();
   }

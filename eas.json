@@ -22,7 +22,7 @@
       "android": {
         "buildType": "app-bundle",
         "env": {
-          "CHINOTTO_ANDROID_VERSION": "1.0.0"
+          "CHINOTTO_ANDROID_VERSION": "3.1.3"
         }
       }
     }
