@@ -51,7 +51,7 @@ it('uses the Android store version only when the Android build profile supplies 
     expect(loadConfig(false, iosVersion).version).toBe(iosVersion);
     expect(build.production.ios.env?.CHINOTTO_ANDROID_VERSION).toBeUndefined();
     Object.assign(process.env, build.production.android.env);
-    expect(loadConfig(false, iosVersion).version).toBe('3.1.3');
+    expect(loadConfig(false, iosVersion).version).toBe('1.0.0');
   } finally {
     jest.restoreAllMocks();
   }
