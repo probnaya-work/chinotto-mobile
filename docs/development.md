@@ -100,6 +100,8 @@ do not constitute a signed archive, TestFlight upload, or release.
 
 iOS releases ship via App Store / TestFlight (EAS or native `ios/` project in this repo).
 
+Run the local Xcode archive command inside `eas env:exec production '<xcodebuild archive command>'` so Expo embeds the production Firebase and RevenueCat settings. An iOS Release archive fails if the Firebase values used by sync are missing. Check the signed app’s JS bundle for the configured Firebase API key, project ID, and app ID before upload, without printing their values.
+
 When bumping marketing version or build number for store submission, update `app.json` and `ios/Chinotto/Info.plist` together (`CFBundleShortVersionString` and `CFBundleVersion`).
 
 Before iOS distribution, verify notification permission and delivery, cold/warm notification and widget entry, protection cancellation/retry, meaning-model availability and quality, the native thought actions menu, large text, VoiceOver, and Reduce Motion. A merge or passing JavaScript CI does not complete native acceptance. Keep build/upload/release evidence with the [release notes](release-notes.md).

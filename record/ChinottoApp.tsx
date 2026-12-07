@@ -20,7 +20,7 @@
 
 import { useRecordTheme } from './ui/appearance';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppState, BackHandler, Linking, Platform, View } from 'react-native';
+import { AppState, BackHandler, Linking, Platform, StyleSheet, View } from 'react-native';
 import * as Font from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 
@@ -37,6 +37,7 @@ import { SyncSheet } from './ui/SyncSheet';
 import { ForcedUpdate, WidgetPreview } from './ui/WidgetPreview';
 import { QuietHomeGuide } from './ui/QuietHomeGuide';
 import { Quiet } from './ui/Quiet';
+import { FirstLaunchLockup } from './ui/Launch';
 import { ReturnIntro } from './ui/return-intro';
 import { RETURN_INTRO_META_KEY, setMeta } from './migrate';
 import { dismissKeyboard } from './ui/useKeyboardInset';
@@ -150,8 +151,10 @@ export function ChinottoApp({ services }: { services: Services }) {
   const coldStart = useRef(AppState.currentState !== 'background').current;
   const firstLaunch = useRef(coldStart && services.firstLaunchIntro === true).current;
   const [introAvailable, setIntroAvailable] = useState(firstLaunch);
+  const [introLockupFinished, setIntroLockupFinished] = useState(false);
   const [initialLinkReady, setInitialLinkReady] = useState(!firstLaunch);
   const closeIntro = useCallback(() => setIntroAvailable(false), []);
+  const finishIntroLockup = useCallback(() => setIntroLockupFinished(true), []);
   const [surface, setSurface] = useState<Surface>({ kind: 'record' });
   const [quietRequest, setQuietRequest] = useState(0);
   const [quietPanel, setQuietPanel] = useState<'guide' | 'capture' | null>(null);
@@ -423,8 +426,9 @@ export function ChinottoApp({ services }: { services: Services }) {
     if (!capabilities.syncSetup) return;
     sync.setOpen(true);
     if (sync.state === 'off') void account.begin();
+    else void sync.refresh().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [capabilities.syncSetup, sync.state, sync.setOpen, account.begin]);
+  }, [capabilities.syncSetup, sync.state, sync.setOpen, sync.refresh, account.begin]);
 
   /* --------------------------------------------------------------------- fonts */
 
@@ -443,7 +447,7 @@ export function ChinottoApp({ services }: { services: Services }) {
   }, []);
 
   /**
-   * Hand off the native splash to the intro, lockup, or Record after it has painted.
+   * Hand off the native splash to the lockup or Record after the launch surface has painted.
    *
    * `index.ts` holds it, because on its own it goes on the first JS frame — which is the
    * record with no fonts and no lockup yet, a blank screen between the splash's mark and
@@ -863,9 +867,10 @@ export function ChinottoApp({ services }: { services: Services }) {
     );
   }
 
-  const introVisible = introAvailable && initialLinkReady && readAllowed && !share && !sync.open
+  const introCoversCapture = introAvailable && (!protection.ready || readAllowed) && !share && !sync.open
     && !services.voiceOnOpen && !services.incomingShare?.length;
-  const introCoversCapture = introVisible || (introAvailable && !initialLinkReady);
+  const introLaunchReady = introCoversCapture && initialLinkReady && readAllowed && splashHidden;
+  const introVisible = introLaunchReady && introLockupFinished;
 
   return (
     <View style={{ flex: 1, backgroundColor: SURFACE }}>
@@ -1017,6 +1022,7 @@ export function ChinottoApp({ services }: { services: Services }) {
           provider={account.provider}
           connectingLine="signing in…"
           devices={sync.devices}
+          deviceListReady={sync.deviceListReady}
           justEnabled={account.justEnabled}
           linkCopyLabel={sync.copied ? 'copied' : 'copy the link'}
           onCopyLink={sync.markCopied}
@@ -1051,6 +1057,11 @@ export function ChinottoApp({ services }: { services: Services }) {
           onLeaveIt={() => void leaveShare()}
           onNotNow={() => setShare(null)}
         />
+      ) : null}
+      {introCoversCapture && !introVisible ? (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: SURFACE }]}>
+          {introLaunchReady ? <FirstLaunchLockup onFinished={finishIntroLockup} /> : null}
+        </View>
       ) : null}
       {introVisible ? <ReturnIntro onClose={openRecordFromIntro} /> : null}
     </View>
@@ -1167,6 +1178,7 @@ function SettingsSurface(props: {
         offline: props.sync.offline,
         pending: props.sync.pending,
         error: props.sync.state === 'error',
+        deviceListReady: props.sync.deviceListReady,
         otherDevice: props.sync.otherDeviceName,
       })}
       syncVerb={settingsCopy.syncVerb({

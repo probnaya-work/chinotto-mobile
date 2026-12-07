@@ -80,6 +80,11 @@ describe('saying when a device was last heard from', () => {
     expect(lastSeenLabel(T0 - 20 * 60_000, T0)).toBe('20 minutes ago');
     expect(lastSeenLabel(T0 - 6 * 3600e3, T0)).toMatch(/^last seen \d\d:\d\d$/);
   });
+
+  it('states the day when an old check-in belongs to yesterday', () => {
+    expect(lastSeenLabel(new Date(2026, 11, 6, 2, 1).getTime(), new Date(2026, 11, 7, 0, 50).getTime()))
+      .toBe('last seen yesterday');
+  });
 });
 
 describe('what settings says is true', () => {
@@ -91,6 +96,14 @@ describe('what settings says is true', () => {
     expect(
       settingsCopy.sync({ on: true, offline: false, pending: 0, error: false, otherDevice: null })
     ).toBe('on · only this iphone so far.');
+
+    expect(
+      settingsCopy.sync({ on: true, offline: false, pending: 0, error: false, otherDevice: null, deviceListReady: false })
+    ).toBe('on · checking devices.');
+
+    expect(
+      settingsCopy.sync({ on: true, offline: false, pending: 0, error: false, otherDevice: 'iPhone', deviceListReady: true })
+    ).toBe('on · this iphone is connected.');
 
     expect(
       settingsCopy.sync({

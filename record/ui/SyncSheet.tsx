@@ -18,6 +18,7 @@ import React from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { PRIVACY_POLICY_URL, TERMS_OF_USE_URL } from '../../monetization/legalLinks';
+import { dayLabel, fmtTime, sameDay } from '../model/time';
 
 import { face, type } from './type';
 
@@ -65,6 +66,7 @@ export type SyncSheetProps = {
   connectingLine: string;
 
   devices: SyncDevice[];
+  deviceListReady: boolean;
   justEnabled: boolean;
   linkCopyLabel: string;
   onCopyLink: () => void;
@@ -279,7 +281,11 @@ function SignIn(props: SyncSheetProps) {
       ) : (
         <Filled label="continue with apple" onPress={props.onContinueWithSignIn} />
       )}
-      {props.errorMessage ? <Text selectable style={quiet}>{props.errorMessage}</Text> : null}
+      {props.errorMessage ? (
+        <Text selectable accessibilityRole="alert" style={[quiet, { color: ink.far }]}>
+          {props.errorMessage}
+        </Text>
+      ) : null}
       <Text onPress={props.onClose} style={quiet}>
         not now
       </Text>
@@ -377,7 +383,7 @@ function On(props: SyncSheetProps & { pendingLine: string }) {
             color: ink.meta,
           }}
         >
-          devices on this record
+          devices registered for sync
         </Text>
         {props.devices.map((device) => (
           <View key={device.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -388,7 +394,9 @@ function On(props: SyncSheetProps & { pendingLine: string }) {
                 backgroundColor: device.isThisDevice ? LIVE : ink.meta,
               }}
             />
-            <Text style={type({ size: 16, width: 94, color: ink.near })}>{device.name}</Text>
+            <Text style={type({ size: 16, width: 94, color: ink.near })}>
+              {device.isThisDevice ? 'this iphone' : device.name}
+            </Text>
             <Text style={quiet}>{device.lastSeen}</Text>
             {!device.isThisDevice ? (
               <Text
@@ -400,8 +408,8 @@ function On(props: SyncSheetProps & { pendingLine: string }) {
             ) : null}
           </View>
         ))}
-        {/* No row is ever invented. An empty list says so. */}
-        {others.length === 0 && !props.justEnabled ? (
+        {!props.deviceListReady ? <Text style={quiet}>checking devices…</Text> : null}
+        {props.deviceListReady && others.length === 0 && !props.justEnabled ? (
           <Text style={quiet}>no other device yet.</Text>
         ) : null}
         {props.confirming === 'device' ? (
@@ -576,6 +584,5 @@ export function lastSeenLabel(lastSeenAt: number | null, now: number): string | 
   if (delta < 90_000) return 'now';
   if (delta < 3 * 60_000) return 'a moment ago';
   if (delta < 3600_000) return `${Math.round(delta / 60_000)} minutes ago`;
-  const d = new Date(lastSeenAt);
-  return `last seen ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return `last seen ${sameDay(lastSeenAt, now) ? fmtTime(lastSeenAt) : dayLabel(lastSeenAt, now)}`;
 }

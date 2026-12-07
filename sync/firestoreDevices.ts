@@ -36,8 +36,9 @@ import {
   setDoc,
   Timestamp,
 } from 'firebase/firestore';
+import { onIdTokenChanged } from 'firebase/auth';
 
-import type { RemoteDevice } from '../record/devices';
+import { HEARTBEAT_MS, type RemoteDevice } from '../record/devices';
 import { getOrInitAuth } from './firebaseAuth';
 import { isFirebaseSyncConfigured } from './firebaseConfig';
 import { getOrInitFirestore } from './firebaseSync';
@@ -60,20 +61,16 @@ function millis(value: unknown): number | null {
   return null;
 }
 
-/**
- * Says this device is here, and keeps saying it.
- *
- * `merge`, so a heartbeat never clears a `revokedAt` written from somewhere else — a device
- * cannot un-revoke itself by carrying on.
- */
-export async function announceThisDevice(device: {
+type DeviceAnnouncement = {
   id: string;
   name: string;
   platform: string;
-}): Promise<void> {
-  const uid = currentUid();
-  if (!uid) return;
+};
+
+/** Use the captured UID and merge the new check-in without clearing any revocation. */
+async function announceThisDevice(device: DeviceAnnouncement, uid: string): Promise<boolean> {
   try {
+    if (currentUid() !== uid) return false;
     await setDoc(
       doc(getOrInitFirestore(), 'users', uid, 'devices', device.id),
       {
@@ -83,10 +80,46 @@ export async function announceThisDevice(device: {
       },
       { merge: true }
     );
+    return true;
   } catch {
     // A heartbeat that did not land is not worth interrupting anybody about. The next one
-    // will, and until then the list simply shows an older `last seen`, which is true.
+    // can retry, and until then the list shows its last confirmed check-in.
+    return false;
   }
+}
+
+export function startCloudDeviceHeartbeat(
+  device: DeviceAnnouncement,
+  onRegistered: () => void,
+  canAnnounce: () => boolean = () => true
+): () => void {
+  if (!isFirebaseSyncConfigured()) return () => {};
+  let session: { uid: string; writing: boolean; registered: boolean } | null = null;
+  const beat = async () => {
+    const current = session;
+    if (!current || current.writing || !canAnnounce()) return;
+    current.writing = true;
+    const acknowledged = await announceThisDevice(device, current.uid);
+    current.writing = false;
+    if (session === current && acknowledged && !current.registered) {
+      current.registered = true;
+      onRegistered();
+    }
+  };
+
+  // Linking Apple can turn an anonymous account into a signed-in one without changing its UID.
+  const unsubscribe = onIdTokenChanged(getOrInitAuth(), (user) => {
+    const uid = user && !user.isAnonymous ? user.uid : undefined;
+    if (uid === session?.uid) return;
+    session = uid ? { uid, writing: false, registered: false } : null;
+    void beat();
+  });
+  const id = setInterval(() => void beat(), HEARTBEAT_MS);
+  return () => {
+    session = null;
+    unsubscribe();
+    clearInterval(id);
+  };
 }
 
 /**
@@ -100,6 +133,7 @@ export async function listCloudDevices(): Promise<RemoteDevice[] | null> {
   if (!uid) return null;
   try {
     const snapshot = await getDocs(collection(getOrInitFirestore(), 'users', uid, 'devices'));
+    if (currentUid() !== uid) return null;
     return snapshot.docs.map((d) => {
       const data = d.data() as Record<string, unknown>;
       return {
