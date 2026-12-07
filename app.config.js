@@ -10,7 +10,7 @@ const {
   parseEnableSyncPaywall,
 } = require('./scripts/easRevenueCatEnvGuard.cjs');
 const { assertIosArchiveHasFirebaseConfig } = require('./scripts/iosSyncEnvGuard.cjs');
-const { assertSyncPilotEnv } = require('./scripts/syncPilotEnvGuard.cjs');
+const { assertGoogleSyncBuildEnv } = require('./scripts/syncPilotEnvGuard.cjs');
 
 const fs = require('fs');
 
@@ -25,7 +25,10 @@ function hasAndroidGoogleServicesFile(expo) {
 
 /** @param {import('expo/config').ConfigContext} context */
 module.exports = ({ config: expo }) => {
-  assertSyncPilotEnv();
+  // EAS first evaluates the config to obtain the project ID, before loading the production environment.
+  if (process.env.CHINOTTO_SYNC_PILOT_PROJECT_ID || process.env.EAS_BUILD === 'true') {
+    assertGoogleSyncBuildEnv();
+  }
   assertIosArchiveHasFirebaseConfig();
   assertEasPaywallHasProductionRevenueCatIosKey();
 

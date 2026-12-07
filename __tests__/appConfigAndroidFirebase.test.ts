@@ -61,7 +61,7 @@ describe('android firebase configuration', () => {
   it('requires an isolated Firebase and enabled Google Sync for the internal pilot', () => {
     const { build, submit } = require('../eas.json');
     const pilot = build['sync-pilot'];
-    const { assertSyncPilotEnv } = require('../scripts/syncPilotEnvGuard.cjs');
+    const { assertGoogleSyncBuildEnv } = require('../scripts/syncPilotEnvGuard.cjs');
     const env = {
       ...pilot.env,
       EXPO_PUBLIC_FIREBASE_PROJECT_ID: pilot.env.CHINOTTO_SYNC_PILOT_PROJECT_ID,
@@ -71,12 +71,35 @@ describe('android firebase configuration', () => {
     };
     expect(build[pilot.extends].distribution).toBe('internal');
     expect(submit['sync-pilot']).toBeUndefined();
-    expect(() => assertSyncPilotEnv(env)).not.toThrow();
-    expect(() => assertSyncPilotEnv({ ...env, EXPO_PUBLIC_FIREBASE_PROJECT_ID: 'chinotto' }))
+    expect(() => assertGoogleSyncBuildEnv(env)).not.toThrow();
+    expect(() => assertGoogleSyncBuildEnv({ ...env, EXPO_PUBLIC_FIREBASE_PROJECT_ID: 'chinotto' }))
       .toThrow('isolated pilot project');
-    expect(() => assertSyncPilotEnv({ ...env, EXPO_PUBLIC_ENABLE_GOOGLE_SYNC: '0' }))
+    expect(() => assertGoogleSyncBuildEnv({ ...env, EXPO_PUBLIC_ENABLE_GOOGLE_SYNC: '0' }))
       .toThrow('Enable Google Sync');
-    expect(() => assertSyncPilotEnv({ ...env, EAS_BUILD_PLATFORM: 'ios' }))
+    expect(() => assertGoogleSyncBuildEnv({ ...env, EAS_BUILD_PLATFORM: 'ios' }))
+      .toThrow('EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID');
+  });
+
+  it('requires the working Firebase for a Google Sync candidate and keeps the configured paywall', () => {
+    const { build, submit } = require('../eas.json');
+    const candidate = build['google-sync-candidate'];
+    const { assertGoogleSyncBuildEnv } = require('../scripts/syncPilotEnvGuard.cjs');
+    const env = {
+      ...candidate.env,
+      ...candidate.ios.env,
+      EAS_BUILD_PLATFORM: 'ios',
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: 'chinotto',
+      EXPO_PUBLIC_FIREBASE_API_KEY: 'test-key',
+      EXPO_PUBLIC_FIREBASE_APP_ID: 'test-app',
+      EXPO_PUBLIC_ENABLE_PAYWALL: '1',
+    };
+    expect(candidate.extends).toBe('production');
+    expect(candidate.environment).toBe('production');
+    expect(submit['google-sync-candidate']).toBeUndefined();
+    expect(assertGoogleSyncBuildEnv(env)).toBe('chinotto');
+    expect(() => assertGoogleSyncBuildEnv({ ...env, EXPO_PUBLIC_FIREBASE_PROJECT_ID: 'pilot' }))
+      .toThrow('for chinotto');
+    expect(() => assertGoogleSyncBuildEnv({ ...env, EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: '' }))
       .toThrow('EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID');
   });
 

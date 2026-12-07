@@ -155,6 +155,12 @@ builds. In that checkout, replace both `GoogleService-Info.plist` copies with th
 from the pilot project. The config and iOS signing hook check the selected project, Google
 client configuration and free Sync settings before building.
 
+`google-sync-candidate` builds against the live `chinotto` Firebase project. It uses the checked-in
+Google client IDs and the production EAS environment, including the iPhone paywall setting. Use
+Google Play's signing certificates for Android OAuth. The internal pilot keeps its own Firebase
+project and upload-key fingerprint. Confirm the signing certificate on the installed build before
+testing Google sign-in. Store submission is a separate step after account linking and Sync pass.
+
 ## Contributing
 
 - Product scope, commit convention, and agent contract: [`AGENTS.md`](../AGENTS.md)
