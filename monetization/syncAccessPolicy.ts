@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { googleOAuthClients } from '../auth/googleSyncConfig';
 import { isAndroidSyncAccount } from '../sync/androidSyncAccount';
-import { isCloudAccountDeletionInFlight, isThisDeviceRevoked } from '../sync/deviceRevocation';
+import { cloudDeviceAccess, isCloudAccountDeletionInFlight, isThisDeviceRevoked } from '../sync/deviceRevocation';
 import { getOrInitAuth } from '../sync/firebaseAuth';
 import { isPaywallEnabled } from './paywallConfig';
 import { getCachedHasSyncEntitlement, isSubscriptionHydrated } from './subscriptionState';
@@ -30,14 +30,15 @@ export function hasSyncAccess(): boolean {
  */
 export function isSyncAccessBlocked(): boolean {
   if (isCloudAccountDeletionInFlight()) return true;
+  if (googleOAuthClients()) {
+    const user = getOrInitAuth().currentUser;
+    if (!user || user.isAnonymous || cloudDeviceAccess(user.uid) !== 'active') return true;
+    if (Platform.OS === 'android') return !isAndroidSyncAccount(user.uid);
+  }
   if (isThisDeviceRevoked()) {
     return true;
   }
-  if (Platform.OS === 'android') {
-    if (!googleOAuthClients()) return true;
-    const user = getOrInitAuth().currentUser;
-    return !user || user.isAnonymous || !isAndroidSyncAccount(user.uid);
-  }
+  if (Platform.OS === 'android') return true;
   return isPaywallEnabled() && !hasSyncAccess();
 }
 

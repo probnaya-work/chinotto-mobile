@@ -32,6 +32,7 @@ import {
   collection,
   doc,
   getDocs,
+  onSnapshot,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -42,7 +43,7 @@ import { HEARTBEAT_MS, type RemoteDevice } from '../record/devices';
 import { getOrInitAuth } from './firebaseAuth';
 import { isFirebaseSyncConfigured } from './firebaseConfig';
 import { getOrInitFirestore } from './firebaseSync';
-import { isCloudAccountDeletionInFlight } from './deviceRevocation';
+import { isCloudAccountDeletionInFlight, storeCloudDeviceAccess, type CloudDeviceAccess } from './deviceRevocation';
 
 /** The signed-in, non-anonymous uid, or null when there is nobody to attribute devices to. */
 function currentUid(): string | null {
@@ -60,6 +61,48 @@ function millis(value: unknown): number | null {
   }
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   return null;
+}
+
+/** Watch this installation before allowing a Google-enabled build to sync. */
+export function watchCloudDeviceAccess(deviceId: string, onChange: (access: CloudDeviceAccess) => void): () => void {
+  let session: { uid: string; state: CloudDeviceAccess; stop?: () => void } | null = null;
+  const unsubscribe = onIdTokenChanged(getOrInitAuth(), (user) => {
+    const uid = user && !user.isAnonymous ? user.uid : null;
+    if (uid === (session?.uid ?? null)) return;
+    session?.stop?.();
+    storeCloudDeviceAccess(uid, 'checking');
+    onChange('checking');
+    session = uid ? { uid, state: 'checking' } : null;
+    const current = session;
+    if (!current) return;
+    const update = (state: CloudDeviceAccess) => {
+      if (session !== current || currentUid() !== current.uid || current.state === state) return;
+      current.state = state;
+      storeCloudDeviceAccess(current.uid, state);
+      onChange(state);
+    };
+    current.stop = onSnapshot(
+      doc(getOrInitFirestore(), 'users', current.uid, 'devices', deviceId),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        if (snapshot.metadata.fromCache) {
+          if (current.state !== 'revoked') update('checking');
+          return;
+        }
+        update(snapshot.data()?.revokedAt != null ? 'revoked' : 'active');
+      },
+      () => {
+        if (current.state !== 'revoked') update('checking');
+      }
+    );
+  });
+  return () => {
+    unsubscribe();
+    const stopped = session;
+    session = null;
+    stopped?.stop?.();
+    storeCloudDeviceAccess(null, 'checking');
+  };
 }
 
 type DeviceAnnouncement = {

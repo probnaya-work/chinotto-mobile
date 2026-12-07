@@ -18,6 +18,7 @@ import type { SyncState, WordingConflict } from './ui/SyncSheet';
 import { lastSeenLabel } from './ui/SyncSheet';
 import type { RecordBridge } from './bridge';
 import { fmtTime } from './model/time';
+import type { CloudDeviceAccess } from '../sync/deviceRevocation';
 
 /** Everything the platform must tell us. Injected, so the surface is testable without it. */
 export type SyncPorts = {
@@ -27,6 +28,7 @@ export type SyncPorts = {
   currentUserId: () => string | null;
   /** True when the subscription does not currently allow sync. */
   blockedByPaywall: () => boolean;
+  deviceAccess?: () => CloudDeviceAccess;
   /** Null when connectivity is unknown — which is different from being offline. */
   online: () => boolean | null;
   /** How much is waiting in the outbox. */
@@ -99,15 +101,16 @@ export function useSyncSurface(
   const online = ports.online();
   const offline = online === false;
   const thisDeviceId = ports.thisDeviceId();
+  const deviceAccess = ports.deviceAccess?.();
 
   const state: SyncState = !configured || !signedIn
     ? 'off'
     : expired
       ? 'error'
-      : 'on';
+      : deviceAccess && deviceAccess !== 'active' ? deviceAccess : 'on';
 
   const devices = signedIn && deviceSnapshot?.uid === uid ? deviceSnapshot.rows : null;
-  const revoked = devices && thisDeviceId ? isRevoked(devices, thisDeviceId) : false;
+  const revoked = deviceAccess === 'revoked' || Boolean(devices && thisDeviceId && isRevoked(devices, thisDeviceId));
 
   const deviceListReady = devices !== null && thisDeviceId !== null && devices.some((device) => device.id === thisDeviceId);
   const listed = deviceListReady ? visibleDevices(devices, thisDeviceId) : [];

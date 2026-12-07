@@ -27,6 +27,8 @@ export type SyncState =
   | 'plan'
   | 'sign-in'
   | 'connecting'
+  | 'checking'
+  | 'revoked'
   | 'on'
   | 'error';
 
@@ -155,6 +157,18 @@ export function SyncSheet(props: SyncSheetProps) {
             <SignIn {...props} />
           ) : props.state === 'connecting' ? (
             <Connecting {...props} />
+          ) : props.state === 'checking' || props.state === 'revoked' ? (
+            <View style={{ gap: 18 }}>
+              <Text style={type({ size: 18, width: 94, color: ink.ink })}>
+                {props.state === 'revoked' ? 'this phone was removed.' : 'waiting to verify this phone.'}
+              </Text>
+              <Text style={type({ size: 15, width: 94, color: ink.near })}>
+                your record stays here. you can still capture and find.
+              </Text>
+              <Text onPress={props.onStop} style={type({ size: 15, width: 94, color: ink.far })}>
+                sign out on this phone
+              </Text>
+            </View>
           ) : props.state === 'error' ? (
             <SignInExpired {...props} pendingLine={pendingLine} />
           ) : (

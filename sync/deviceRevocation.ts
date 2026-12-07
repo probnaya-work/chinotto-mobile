@@ -16,6 +16,16 @@
 
 let revoked = false;
 let deletingAccount = false;
+export type CloudDeviceAccess = 'checking' | 'active' | 'revoked';
+let verifiedDevice: { uid: string; state: CloudDeviceAccess } | null = null;
+
+export function storeCloudDeviceAccess(uid: string | null, state: CloudDeviceAccess): void {
+  verifiedDevice = uid ? { uid, state } : null;
+}
+
+export function cloudDeviceAccess(uid: string): CloudDeviceAccess {
+  return verifiedDevice?.uid === uid ? verifiedDevice.state : 'checking';
+}
 
 export function isCloudAccountDeletionInFlight(): boolean {
   return deletingAccount;

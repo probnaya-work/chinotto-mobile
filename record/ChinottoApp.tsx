@@ -524,6 +524,7 @@ export function ChinottoApp({ services }: { services: Services }) {
    */
   useEffect(() => {
     if (
+      sync.state === 'checking' || sync.state === 'revoked' ||
       !shouldRunMobileFirestoreIngest({
         dbReady: true,
         subscriptionLoaded: services.subscriptionLoaded,
@@ -555,7 +556,7 @@ export function ChinottoApp({ services }: { services: Services }) {
       stop?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [services.subscriptionLoaded, sync.open, bridge, reminders]);
+  }, [services.subscriptionLoaded, sync.open, sync.state, bridge, reminders]);
 
   /**
    * The home widget shows the last few thoughts, and reads them from the legacy table the
@@ -1173,7 +1174,9 @@ function SettingsSurface(props: {
           openScheduled={() => props.setPage('scheduled')}
         />
       ) : null)}
-      syncLine={settingsCopy.sync({
+      syncLine={props.sync.state === 'checking' ? 'paused · waiting to verify this phone.'
+        : props.sync.state === 'revoked' ? 'off · this phone was removed.'
+        : settingsCopy.sync({
         on: props.sync.state === 'on',
         offline: props.sync.offline,
         pending: props.sync.pending,

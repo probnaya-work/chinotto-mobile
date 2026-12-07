@@ -31,6 +31,7 @@ export async function processSyncQueue(pushEntry: PushEntryFn = mockPushEntryToR
     const batchSize = 25;
     const items = await getPendingSyncItems(batchSize);
     for (const item of items) {
+      if (isSyncAccessBlocked()) return;
       try {
         await pushEntry(item.payload);
         await markSynced(item.id);

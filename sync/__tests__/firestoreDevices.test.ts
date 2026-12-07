@@ -1,12 +1,15 @@
 import { onIdTokenChanged, type Auth, type User } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 
 import { HEARTBEAT_MS } from '../../record/devices';
 import { getOrInitAuth } from '../firebaseAuth';
-import { startCloudDeviceHeartbeat } from '../firestoreDevices';
+import { startCloudDeviceHeartbeat, watchCloudDeviceAccess } from '../firestoreDevices';
+import { cloudDeviceAccess } from '../deviceRevocation';
 
 jest.mock('firebase/auth', () => ({ onIdTokenChanged: jest.fn() }));
-jest.mock('firebase/firestore', () => ({ doc: jest.fn(), setDoc: jest.fn(), serverTimestamp: jest.fn() }));
+jest.mock('firebase/firestore', () => ({
+  doc: jest.fn(), onSnapshot: jest.fn(), setDoc: jest.fn(), serverTimestamp: jest.fn(),
+}));
 jest.mock('../firebaseAuth', () => ({ getOrInitAuth: jest.fn() }));
 jest.mock('../firebaseConfig', () => ({ isFirebaseSyncConfigured: () => true }));
 jest.mock('../firebaseSync', () => ({ getOrInitFirestore: () => ({}) }));
@@ -34,6 +37,33 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+});
+
+it('verifies the live device for each account and preserves a revocation offline', () => {
+  const publishAuth = mockSession();
+  type Snapshot = { metadata: { fromCache: boolean }; data: () => { revokedAt?: number } | undefined };
+  let observed = (_value: Snapshot) => {};
+  const detach = jest.fn();
+  jest.mocked(onSnapshot).mockImplementation((...args: unknown[]) => {
+    observed = args[2] as typeof observed;
+    return detach;
+  });
+  const stop = watchCloudDeviceAccess(device.id, jest.fn());
+  publishAuth({ uid: 'user', isAnonymous: false });
+  observed({ metadata: { fromCache: true }, data: () => undefined });
+  expect(cloudDeviceAccess('user')).toBe('checking');
+  observed({ metadata: { fromCache: false }, data: () => undefined });
+  expect(cloudDeviceAccess('user')).toBe('active');
+  observed({ metadata: { fromCache: false }, data: () => ({ revokedAt: 1 }) });
+  observed({ metadata: { fromCache: true }, data: () => undefined });
+  expect(cloudDeviceAccess('user')).toBe('revoked');
+  const stale = observed;
+  publishAuth({ uid: 'next', isAnonymous: false });
+  stale({ metadata: { fromCache: false }, data: () => undefined });
+  expect(cloudDeviceAccess('next')).toBe('checking');
+  expect(cloudDeviceAccess('user')).toBe('checking');
+  stop();
+  expect(detach).toHaveBeenCalledTimes(2);
 });
 
 it('registers as soon as the Apple account is linked and refreshes only after the check-in lands', async () => {

@@ -57,6 +57,7 @@ export async function flushSyncUserThemeOutbox(): Promise<void> {
   }
   const rows = await listUserThemeOutbox();
   for (const row of rows) {
+    if (auth.currentUser !== user || isSyncAccessBlocked()) return;
     try {
       if (row.op === 'tombstone') {
         await firebaseApplyUserThemeTombstone(row.themeId);

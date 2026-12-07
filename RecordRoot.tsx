@@ -84,8 +84,9 @@ import {
   listCloudDevices,
   revokeCloudDevice,
   startCloudDeviceHeartbeat,
+  watchCloudDeviceAccess,
 } from './sync/firestoreDevices';
-import { setThisDeviceRevoked } from './sync/deviceRevocation';
+import { cloudDeviceAccess, setThisDeviceRevoked, type CloudDeviceAccess } from './sync/deviceRevocation';
 import { deleteChinottoAccountForCurrentUser } from './sync/deleteChinottoAccount';
 import { AppleUserCanceledError as AppleReauthCanceled } from './auth/appleSignInCredential';
 import type { SyncAccountPorts } from './record/useSyncAccount';
@@ -309,6 +310,12 @@ function RecordRootContent() {
   /** This install's identity. Generated once, never regenerated — see `record/devices.ts`. */
   const [thisDevice, setThisDevice] = useState<ThisDevice | null>(null);
   const [deviceRegistrationRevision, refreshRegisteredDevices] = useReducer((n: number) => n + 1, 0);
+  const [pilotDeviceAccess, setPilotDeviceAccess] = useState<CloudDeviceAccess>('checking');
+
+  useEffect(() => {
+    if (!thisDevice || !GOOGLE_CONFIGURED) return;
+    return watchCloudDeviceAccess(thisDevice.id, setPilotDeviceAccess);
+  }, [thisDevice]);
 
   /**
    * Saying this device is still here, once a minute.
@@ -321,9 +328,14 @@ function RecordRootContent() {
     return startCloudDeviceHeartbeat(
       { ...thisDevice, platform: Platform.OS === 'ios' ? 'iphone' : Platform.OS },
       refreshRegisteredDevices,
-      () => !ANDROID_GOOGLE_SYNC || !isSyncAccessBlocked()
+      () => {
+        if (!GOOGLE_CONFIGURED) return true;
+        const user = getOrInitAuth().currentUser;
+        return Boolean(user && cloudDeviceAccess(user.uid) === 'active' &&
+          (!ANDROID_GOOGLE_SYNC || isAndroidSyncAccount(user.uid)));
+      }
     );
-  }, [thisDevice]);
+  }, [thisDevice, pilotDeviceAccess]);
 
   const [subscriptionLoaded, setSubscriptionLoaded] = useState(false);
 
@@ -506,6 +518,10 @@ function RecordRootContent() {
           return user.uid;
         },
         blockedByPaywall: () => isSyncAccessBlocked(),
+        deviceAccess: GOOGLE_CONFIGURED ? () => {
+          const user = getOrInitAuth().currentUser;
+          return user ? cloudDeviceAccess(user.uid) : 'checking';
+        } : undefined,
         // Connectivity is genuinely unknown without a reachability check, and "unknown" is
         // not "offline". The surface draws nothing rather than claiming either.
         online: () => null,
@@ -530,7 +546,7 @@ function RecordRootContent() {
           const rows = await listCloudDevices();
           // Reading the list is also how this device learns it has been removed. Nothing
           // else tells it, and it must stop sending rather than wait to be told twice.
-          if (rows && thisDevice) setThisDeviceRevoked(isRevoked(rows, thisDevice.id));
+          if (!GOOGLE_CONFIGURED && rows && thisDevice) setThisDeviceRevoked(isRevoked(rows, thisDevice.id));
           return rows;
         },
         thisDeviceId: () => thisDevice?.id ?? null,
@@ -568,6 +584,7 @@ function RecordRootContent() {
     micPermission,
     subscriptionLoaded,
     thisDevice,
+    pilotDeviceAccess,
     // Reread the device list after the server acknowledges this install's first check-in.
     deviceRegistrationRevision,
   ]);

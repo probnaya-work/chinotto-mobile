@@ -21,6 +21,7 @@ export async function flushSyncTombstoneOutbox(): Promise<void> {
   }
   const ids = await listSyncTombstoneOutbox();
   for (const entryId of ids) {
+    if (auth.currentUser !== user || isSyncAccessBlocked()) return;
     try {
       await firebaseApplyTombstoneEntry(entryId);
       await removeSyncTombstoneOutbox(entryId);
