@@ -20,6 +20,7 @@ import { useRecordTheme } from './appearance';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  Easing,
   Pressable,
   Text,
   TextInput,
@@ -30,14 +31,22 @@ import {
   type TextInputProps,
 } from 'react-native';
 
-import { edge, motion, RECORDING_BAR_SECONDS } from './tokens';
+import { edge, motion } from './tokens';
 import { face, type } from './type';
 import { fmtDur } from '../model/time';
+import { QUIET_WAVEFORM, type RecordingMeter } from '../recording-meter';
 
 /** The field's own breathing room, above and below the words. */
 const FIELD_PADDING_Y = 14;
 const MIC_LOCK_DISTANCE = 32;
 const MIC_TAP_MS = 260;
+const VOICE_EASE = Easing.bezier(...motion.bezier);
+
+function voiceMotion(value: Animated.Value, toValue: number, duration: number) {
+  return Animated.timing(value, {
+    toValue, duration, easing: VOICE_EASE, useNativeDriver: true, isInteraction: false,
+  });
+}
 
 type MicGesture = {
   kind: 'record' | 'stop';
@@ -57,8 +66,7 @@ export type VoiceCaptureDisplayState = {
   phase: 'starting' | 'listening' | 'saving' | 'discarding';
   seconds: number;
   transcript: string;
-  /** Normalized microphone input, 0...1. This is measured audio, not decorative motion. */
-  level: number;
+  meter?: RecordingMeter;
 };
 
 export type EdgeProps = {
@@ -120,13 +128,15 @@ export type EdgeProps = {
 
 
 export function Edge(props: EdgeProps) {
-  const { ink, agency, SURFACE, LIVE } = useRecordTheme();
+  const { ink, agency, SURFACE } = useRecordTheme();
 
   const reportedHeight = useRef(0);
   const micGesture = useRef<MicGesture | null>(null);
   const [micHeld, setMicHeld] = useState(false);
   const [micLocked, setMicLocked] = useState(false);
   const recording = props.recording !== null;
+  const reducedMotion = useReducedMotion();
+  const veil = useRef(new Animated.Value(0)).current;
   const micDisabled =
     props.recording?.phase === 'saving' || props.recording?.phase === 'discarding';
   const showCaret = !props.input && !props.focused && !props.anchored && !recording;
@@ -138,6 +148,17 @@ export function Edge(props: EdgeProps) {
     setMicHeld(false);
     setMicLocked(false);
   }, [recording]);
+
+  useEffect(() => {
+    const target = recording ? 1 : 0;
+    if (reducedMotion) {
+      veil.setValue(target);
+      return;
+    }
+    const transition = voiceMotion(veil, target, 150);
+    transition.start();
+    return () => transition.stop();
+  }, [recording, reducedMotion, veil]);
 
   const beginMicGesture = (pageY: number) => {
     if (micDisabled) return;
@@ -217,8 +238,16 @@ export function Edge(props: EdgeProps) {
 
   return (
     <>
-      {recording ? (
-        <SpeakingVeil recording={props.recording!} micHeld={micHeld} micLocked={micLocked} />
+      {props.voice !== false ? (
+        <Animated.View pointerEvents="none" style={{
+          position: 'absolute', top: 54, right: 0, bottom: 0, left: 0, zIndex: 1,
+          backgroundColor: SURFACE,
+          opacity: veil,
+        }} />
+      ) : null}
+      {props.recording ? (
+        <SpeakingVeil recording={props.recording} micHeld={micHeld} micLocked={micLocked}
+          reducedMotion={reducedMotion} opacity={veil} />
       ) : null}
 
       <Animated.View
@@ -387,6 +416,7 @@ export function Edge(props: EdgeProps) {
                 onPress={activateMic}
                 disabled={micDisabled}
                 accessibilityRole="button"
+                accessibilityState={{ disabled: micDisabled, busy: micDisabled }}
                 accessibilityLabel={
                   props.recording?.phase === 'saving'
                     ? 'saving recording'
@@ -396,53 +426,53 @@ export function Edge(props: EdgeProps) {
                       ? 'stop and save recording'
                       : 'start recording'
                 }
-                style={
-                  props.recording?.phase === 'listening'
-                    ? {
-                        width: edge.micRecordingSize,
-                        height: edge.micRecordingSize,
-                        borderRadius: edge.micRecordingSize / 2,
-                        backgroundColor: LIVE,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }
-                    : props.recording?.phase === 'saving' ||
-                        props.recording?.phase === 'discarding'
-                      ? {
-                          width: edge.micRecordingSize,
-                          height: edge.micRecordingSize,
-                          borderRadius: edge.micRecordingSize / 2,
-                          borderWidth: 1.5,
-                          borderColor: ink.meta,
-                          opacity: 0.7,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }
-                      : {
-                        width: edge.micSize,
-                        height: edge.micSize,
-                        borderRadius: edge.micSize / 2,
-                        borderWidth: 1.5,
-                        borderColor: agency.ink,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        marginBottom: 4,
-                      }
-                }
+                style={{ width: edge.micSize, height: edge.micSize, marginBottom: 4 }}
               >
-                <View
-                  style={
-                    props.recording?.phase === 'listening'
-                      ? { width: 14, height: 14, borderRadius: 3, backgroundColor: SURFACE }
-                      : { width: 12, height: 12, borderRadius: 6, backgroundColor: agency.ink }
-                  }
-                />
+                <MicFace recording={recording} finishing={micDisabled} reducedMotion={reducedMotion} />
               </Pressable>
             </View>
           ) : null}
         </View>
       </Animated.View>
     </>
+  );
+}
+
+function MicFace({ recording, finishing, reducedMotion }: {
+  recording: boolean;
+  finishing: boolean;
+  reducedMotion: boolean;
+}) {
+  const { agency, ink, LIVE, SURFACE } = useRecordTheme();
+  const active = recording && !finishing;
+  const fill = useRef(new Animated.Value(active ? 1 : 0)).current;
+  useEffect(() => {
+    const target = active ? 1 : 0;
+    if (reducedMotion) {
+      fill.setValue(target);
+      return;
+    }
+    const transition = voiceMotion(fill, target, 145);
+    transition.start();
+    return () => transition.stop();
+  }, [active, fill, reducedMotion]);
+  const circle = {
+    position: 'absolute' as const, top: 0, left: 0,
+    width: edge.micSize, height: edge.micSize, borderRadius: edge.micSize / 2,
+    alignItems: 'center' as const, justifyContent: 'center' as const,
+  };
+  return (
+    <View pointerEvents="none" style={{ flex: 1 }}>
+      <View style={[circle, { borderWidth: 1.5, borderColor: finishing ? ink.meta : agency.ink }]}>
+        <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: finishing ? ink.meta : agency.ink }} />
+      </View>
+      <Animated.View style={[circle, {
+        backgroundColor: LIVE, opacity: fill,
+        transform: [{ scale: fill.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.12] }) }],
+      }]}>
+        <View style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: SURFACE }} />
+      </Animated.View>
+    </View>
   );
 }
 
@@ -507,12 +537,16 @@ function SpeakingVeil({
   recording,
   micHeld,
   micLocked,
+  reducedMotion,
+  opacity,
 }: {
   recording: VoiceCaptureDisplayState;
   micHeld: boolean;
   micLocked: boolean;
+  reducedMotion: boolean;
+  opacity: Animated.Value;
 }) {
-  const { ink, SURFACE } = useRecordTheme();
+  const { ink } = useRecordTheme();
 
   const status =
     recording.phase === 'starting'
@@ -524,113 +558,101 @@ function SpeakingVeil({
         : recording.transcript;
 
   return (
-    <>
-      <View
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          top: 54,
-          bottom: 0,
-          backgroundColor: SURFACE,
-          opacity: 0.86,
-          zIndex: 1,
-        }}
-        pointerEvents="none"
-      />
-      <View
-        style={{
-          position: 'absolute',
-          left: 24,
-          right: 24,
-          bottom: 130,
-          gap: 16,
-          zIndex: 2,
-        }}
-        pointerEvents="none"
+    <Animated.View
+      style={{
+        position: 'absolute',
+        left: 24,
+        right: 24,
+        bottom: 130,
+        gap: 16,
+        zIndex: 2,
+        opacity,
+      }}
+      pointerEvents="none"
+    >
+      <Text
+        style={[
+          type({ size: 22, width: 100, lineHeight: 1.3, italic: true, color: ink.far }),
+          { minHeight: 30 },
+        ]}
       >
-        <Text
-          style={[
-            type({ size: 22, width: 100, lineHeight: 1.3, italic: true, color: ink.far }),
-            { minHeight: 30 },
-          ]}
-        >
-          {status}
-          {recording.phase === 'listening' ? <Text style={{ color: ink.faint }}> …</Text> : null}
+        {status}
+        {recording.phase === 'listening' ? <Text style={{ color: ink.faint }}> …</Text> : null}
+      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <SpeakingWaveform meter={recording.phase === 'listening' ? recording.meter : undefined}
+          reducedMotion={reducedMotion} />
+        <Text style={type({ size: 34, width: 100, tracking: -0.02, color: ink.ink })}>
+          {fmtDur(recording.seconds)}
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <SpeakingBars level={recording.phase === 'listening' ? recording.level : 0} />
-          <Text style={type({ size: 34, width: 100, tracking: -0.02, color: ink.ink })}>
-            {fmtDur(recording.seconds)}
-          </Text>
-          <Text
-            style={[type({ size: 12, width: 90, color: ink.meta }), { marginLeft: 'auto' }]}
-          >
-            {recording.phase === 'starting'
-              ? 'discard if you changed your mind'
-              : recording.phase === 'saving'
-                ? ''
-                : recording.phase === 'discarding'
-                  ? 'nothing will be kept'
-                : micHeld
-                  ? '↑ slide to lock · release to keep'
-                  : micLocked
-                    ? 'locked · tap the square to keep'
-                    : 'tap the square to keep'}
-          </Text>
-        </View>
+        <Text
+          style={[type({ size: 12, width: 90, color: ink.meta }), { marginLeft: 'auto', flexShrink: 1, textAlign: 'right' }]}
+        >
+          {recording.phase === 'starting'
+            ? 'discard if you changed your mind'
+            : recording.phase === 'saving'
+              ? ''
+              : recording.phase === 'discarding'
+                ? 'nothing will be kept'
+              : micHeld
+                ? '↑ slide to lock · release to keep'
+                : micLocked
+                  ? 'locked · tap the square to keep'
+                  : 'tap the square to keep'}
+        </Text>
       </View>
-    </>
+    </Animated.View>
   );
 }
 
 /**
- * Four bars driven by the microphone's measured input. Motion here is evidence: decorative
- * looping bars can look healthy while the microphone is actually silent.
+ * The latest microphone samples move through the trace. Silence leaves a quiet baseline.
  */
-function SpeakingBars({ level }: { level: number }) {
+function SpeakingWaveform({ meter, reducedMotion }: {
+  meter?: RecordingMeter;
+  reducedMotion: boolean;
+}) {
   const { LIVE } = useRecordTheme();
-
-  const value = useRef(new Animated.Value(level)).current;
-  const reduced = useReducedMotion();
+  const [values] = useState(() => QUIET_WAVEFORM.map(() => new Animated.Value(0)));
 
   useEffect(() => {
-    if (reduced) {
-      value.setValue(level);
+    const draw = (samples: readonly number[]) => {
+      values.forEach((value, i) => {
+        if (reducedMotion) value.setValue(samples[i]);
+        else voiceMotion(value, samples[i], meter ? 85 : 130).start();
+      });
+    };
+    if (!meter) {
+      draw(QUIET_WAVEFORM);
       return;
     }
-    const animation = Animated.timing(value, {
-      toValue: level,
-      duration: 80,
-      useNativeDriver: true,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [level, reduced, value]);
+    return meter.subscribe(draw);
+  }, [meter, reducedMotion, values]);
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, height: 36 }}>
-      {RECORDING_BAR_SECONDS.map((_, i) => {
-        const floor = 0.1 + i * 0.025;
-        const ceiling = [0.68, 1, 0.82, 0.54][i];
+    <View testID="recording-waveform" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 3, height: 36 }}>
+      {values.map((value, i) => {
+        const ceiling = [0.38, 0.55, 0.76, 0.91, 1, 0.91, 0.76, 0.55, 0.38][i];
         return (
-        <Animated.View
-          key={i}
-          style={{
-            width: 3,
-            height: 36,
-            backgroundColor: LIVE,
-            transform: [
-              {
-                scaleY: value.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [floor, ceiling],
-                  extrapolate: 'clamp',
-                }),
-              },
-            ],
-          }}
-        />
+          <Animated.View
+            key={i}
+            style={{
+              width: 3,
+              height: 36,
+              borderRadius: 1.5,
+              backgroundColor: LIVE,
+              transform: [
+                {
+                  scaleY: value.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.1, ceiling],
+                    extrapolate: 'clamp',
+                  }),
+                },
+              ],
+            }}
+          />
         );
       })}
     </View>

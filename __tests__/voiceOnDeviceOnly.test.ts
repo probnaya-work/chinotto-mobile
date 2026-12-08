@@ -93,9 +93,14 @@ describe('iOS voice recognition stays on the device', () => {
     // The microphone decides whether there can be a recording, but `start` never prompts.
     expect(start).toContain('self.microphonePermissionIsGranted');
     expect(start).not.toContain('requestMicrophone');
-    // Speech decides only whether it has words: whatever `resolveRecognizer` answers, the
-    // session starts.
-    expect(start).toMatch(/resolveRecognizer\(locale: locale, mayAsk: false\) \{ speechRec, status in[\s\S]*startSession\(/);
+    expect(start).toContain('startSession(');
+    expect(start).not.toContain('resolveRecognizer');
+    const audio = bodyOf('private func processAudioBuffer(');
+    const write = audio.indexOf('writeToAudioFile(buffer)');
+    const recognizer = audio.indexOf('resolveRecognizer(locale: locale, mayAsk: false)');
+    expect(write).toBeGreaterThan(-1);
+    expect(recognizer).toBeGreaterThan(write);
+    expect(audio.indexOf('request?.append(buffer)')).toBeGreaterThan(recognizer);
     const prepare = bodyOf('func requestPermissions(');
     expect(prepare).toContain('requestMicrophone');
     expect(prepare).toContain('SFSpeechRecognizer.requestAuthorization');
@@ -142,7 +147,7 @@ describe('iOS voice recognition stays on the device', () => {
 
   it('prepares permissions separately, and start never raises a system sheet', () => {
     expect(bodyOf('func start(')).toContain('microphonePermissionIsGranted');
-    expect(bodyOf('func start(')).toContain('mayAsk: false');
+    expect(bodyOf('private func processAudioBuffer(')).toContain('mayAsk: false');
     expect(bodyOf('func start(')).not.toContain('requestMicrophone');
     expect(bodyOf('func requestPermissions(')).toContain('requestMicrophone');
   });

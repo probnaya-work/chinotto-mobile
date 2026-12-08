@@ -53,6 +53,7 @@ import { createTranscriptRetry } from './transcripts';
 import type { AudioPlaybackPort } from './playback';
 import { createRecordStore, type RecordStore } from './store';
 import { createVoiceCapture, finalAudioFailure, type VoiceEngine } from './voice';
+import { createRecordingMeter } from './recording-meter';
 import { readShare, type ShareIntake, type SharePayloadLike } from './share';
 import { createShareIntake, type ShareInboxPort } from './shareIntake';
 import { useSyncSurface, type SyncPorts } from './useSyncSurface';
@@ -236,6 +237,7 @@ export function ChinottoApp({ services }: { services: Services }) {
   const [updateDismissed, setUpdateDismissed] = useState(false);
 
   const [recording, setRecording] = useState<VoiceCaptureDisplayState | null>(null);
+  const [recordingMeter] = useState(createRecordingMeter);
   const [voiceIssue, setVoiceIssue] = useState<string | null>(null);
   useEffect(() => {
     if (!voiceIssue) return;
@@ -606,11 +608,7 @@ export function ChinottoApp({ services }: { services: Services }) {
             : current
         );
       },
-      onLevel: (level) => {
-        setRecording((current) =>
-          current?.phase === 'listening' ? { ...current, level } : current
-        );
-      },
+      onLevel: recordingMeter.sample,
       onTranscriptPartial: (text) => {
         if (!text.trim()) return;
         recordingTranscript.current = text;
@@ -626,7 +624,7 @@ export function ChinottoApp({ services }: { services: Services }) {
         recordingTranscript.current = '';
         setRecording((current) =>
           current && current.phase !== 'discarding'
-            ? { ...current, phase: 'saving', level: 0 }
+            ? { ...current, phase: 'saving' }
             : current
         );
         void voice
@@ -668,7 +666,7 @@ export function ChinottoApp({ services }: { services: Services }) {
         transcripts?.resumeAfterInteraction();
       },
     });
-  }, [services.voiceEngine, voice, transcripts]);
+  }, [services.voiceEngine, voice, transcripts, recordingMeter]);
 
   /** The elapsed counter only runs while something is being said. */
   useEffect(() => {
@@ -687,7 +685,8 @@ export function ChinottoApp({ services }: { services: Services }) {
     readbackActivity.current.recording = true;
     recordingTranscript.current = '';
     setVoiceIssue(null);
-    setRecording({ phase: 'starting', seconds: 0, transcript: '', level: 0 });
+    recordingMeter.reset();
+    setRecording({ phase: 'starting', seconds: 0, transcript: '', meter: recordingMeter });
     try {
       await voice.start();
       return true;
@@ -698,18 +697,18 @@ export function ChinottoApp({ services }: { services: Services }) {
       transcripts?.resumeAfterInteraction();
       return false;
     }
-  }, [voice, transcripts]);
+  }, [voice, transcripts, recordingMeter]);
 
   const stopVoice = useCallback(async () => {
     setRecording((current) =>
-      current ? { ...current, phase: 'saving', level: 0 } : current
+      current ? { ...current, phase: 'saving' } : current
     );
     voice.stop();
   }, [voice]);
 
   const cancelVoice = useCallback(async () => {
     setRecording((current) =>
-      current ? { ...current, phase: 'discarding', level: 0 } : current
+      current ? { ...current, phase: 'discarding' } : current
     );
     voice.cancel();
   }, [voice]);

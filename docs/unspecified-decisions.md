@@ -736,6 +736,23 @@ begins when the current session receives its first nonempty buffer. If the engin
 and no buffer arrives within three seconds, the app ends the attempt. The three seconds
 are a failure timeout and do not delay a microphone that is delivering audio. [Audio input tap](https://developer.apple.com/documentation/avfaudio/avaudionodetapblock)
 
+## Phone recording controls
+
+The microphone button responds as soon as capture starts opening and keeps the same
+touch target through the stop action. The waveform shows nine recent microphone samples
+and rests at its baseline in silence. Reduce Motion skips the transitions while retaining
+the level and elapsed time. Stop ends the live waveform immediately while the file closes.
+
+On iPhone, the first audio buffer is saved and its level update queued before local
+speech recognition starts. On Android, a closed recording returns to the Record even
+when speech recognition is still running. In that case the saved audio is queued for
+on-device readback, and any words already heard can still be kept if the audio write failed.
+
+On 8 December 2026, an iPhone 17 Pro simulator test opened the microphone, displayed
+the waveform and timer, stopped, and returned to capture with a saved M4A in the Record.
+The Android voice sources compiled against SDK 37 and Expo 58. Recording on an Android
+device and physical-phone latency still require verification.
+
 Ending a short recording keeps audio reported by the recorder. If an ordinary Stop finds
 no audio or words, the capture surface explains that the attempt recorded nothing. Delayed
 audio and speech callbacks from an earlier session cannot update the current one. Timing,

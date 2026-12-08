@@ -187,11 +187,7 @@ class VoiceCaptureModule : Module() {
     @Volatile private var feed: PcmFeed? = null
 
     private var finishing = false
-    private var reason = "manual"
-    private var audioClosed = false
     private var recognitionDone = false
-    private var gateAnswered = false
-    private var result: Pair<String, Long>? = null
 
     @Volatile private var heardSpeech = false
     @Volatile private var currentSegmentHeardAudio = false
@@ -336,37 +332,28 @@ class VoiceCaptureModule : Module() {
     }
 
     private fun onGate(verdict: OnDeviceGate.Verdict) {
-      gateAnswered = true
       if (verdict !is OnDeviceGate.Verdict.Ready) {
         synchronized(prerollLock) { preroll = null }
-        markRecognitionDone()
+        recognitionDone = true
         return
       }
-      if (capture !== this || (finishing && !audioCaptured())) {
+      if (capture !== this || finishing) {
         verdict.recognizer.destroy()
         synchronized(prerollLock) { preroll = null }
-        markRecognitionDone()
         return
       }
       recognizer = verdict.recognizer
       language = verdict.language
       recognition = "on_device"
       startSession(flushPreroll = true)
-      if (finishing) {
-        // Stopped while the gate was checking: read what was held, then finish.
-        session?.finishAudio()
-        main.postDelayed({ session?.cancel() }, FINAL_RESULT_WAIT_MS)
-      }
     }
-
-    /** True while every buffer so far is still held for the recogniser. */
-    private fun audioCaptured(): Boolean = synchronized(prerollLock) { !prerollOverflowed }
 
     private fun startSession(flushPreroll: Boolean) {
       val rec = recognizer ?: return
       val lang = language ?: return
       val s = RecognitionSession(rec, lang, SAMPLE_RATE, partials = true, listener = object : RecognitionSession.Listener {
         override fun onText(text: String) {
+          if (capture !== this@Capture) return
           if (text.isNotBlank()) heardSpeech = true
           sendEvent(PARTIAL_EVENT, mapOf("text" to join(heard.toString(), text)))
         }
@@ -381,7 +368,7 @@ class VoiceCaptureModule : Module() {
         recognition = "failed"
         releaseRecognizer()
         synchronized(prerollLock) { preroll = null }
-        markRecognitionDone()
+        recognitionDone = true
         return
       }
       synchronized(prerollLock) {
@@ -395,6 +382,7 @@ class VoiceCaptureModule : Module() {
     }
 
     private fun onSessionEnded(text: String, error: Int?) {
+      if (capture !== this) return
       session = null
       // A device may end one recognition session at a spoken pause even though capture is
       // still running. Hold every buffer between sessions so the first word after the pause
@@ -425,7 +413,7 @@ class VoiceCaptureModule : Module() {
       }
       synchronized(prerollLock) { preroll = null }
       releaseRecognizer()
-      markRecognitionDone()
+      recognitionDone = true
     }
 
     /**
@@ -459,7 +447,6 @@ class VoiceCaptureModule : Module() {
     fun finish(why: String) {
       if (finishing || capture !== this) return
       finishing = true
-      reason = why
       running = false
       main.removeCallbacks(maxDuration)
       try { record?.stop() } catch (_: Exception) {}
@@ -472,45 +459,31 @@ class VoiceCaptureModule : Module() {
         val duration = w?.durationMs ?: 0
         main.post {
           if (failure != null && audioFailure == null) audioFailure = failure
-          result = if (kept) Pair(audioPath!!, duration) else null
-          audioClosed = true
           record?.release()
           record = null
-          complete()
+          val audio = audioPath?.takeIf { kept }?.let { it to duration }
+          complete(why, audio)
         }
       }
 
-      val s = session
-      if (s != null) {
-        s.finishAudio()
-        // A recogniser that never answers must not hold the recording hostage.
-        main.postDelayed({ session?.cancel() }, FINAL_RESULT_WAIT_MS)
-      } else if (!gateAnswered) {
-        // The gate is still checking. Its answer decides whether this recording gets words.
-        main.postDelayed({ if (!gateAnswered) { gateAnswered = true; markRecognitionDone() } }, GATE_WAIT_MS)
-      } else {
-        markRecognitionDone()
-      }
+      session?.finishAudio()
     }
 
-    private fun markRecognitionDone() {
-      if (recognitionDone) return
-      recognitionDone = true
-      complete()
-    }
-
-    private fun complete() {
-      if (!audioClosed || !recognitionDone || capture !== this) return
+    private fun complete(reason: String, audio: Pair<String, Long>?) {
+      if (capture !== this) return
+      // Closing the audio ends capture. An unfinished recogniser can read it back later.
+      val text = join(heard.toString(), session?.text.orEmpty())
+      val finalRecognition = if (!recognitionDone && audio != null) "deferred" else recognition
+      capture = null
       releaseRecognizer()
       releaseFocus()
       stopWatching()
-      capture = null
       val payload = mutableMapOf<String, Any?>(
-        "text" to heard.toString().trim(),
+        "text" to text,
         "reason" to reason,
-        "recognition" to recognition,
+        "recognition" to finalRecognition,
       )
-      result?.let { (path, ms) ->
+      audio?.let { (path, ms) ->
         payload["audioPath"] = path
         payload["durationMs"] = ms.toDouble()
       }
@@ -724,8 +697,6 @@ class VoiceCaptureModule : Module() {
     const val LEVEL_INTERVAL_MS = 80L
 
     const val PREROLL_MAX_BYTES = SAMPLE_RATE * 2 * 10
-    const val FINAL_RESULT_WAIT_MS = 2_500L
-    const val GATE_WAIT_MS = 8_000L
     const val FILE_TIMEOUT_MS = 120_000L
 
     fun join(a: String, b: String): String {

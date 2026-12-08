@@ -183,9 +183,8 @@ export const edge = {
   /** The idle caret, standing in for the field. */
   caretWidth: 3,
   caretHeight: 30,
-  /** Hold-to-speak, at rest and while recording. */
+  /** The fixed hit target for hold-to-speak. */
   micSize: 56,
-  micRecordingSize: 72,
   sendSize: 48,
   fieldSize: 22,
   fieldMaxHeight: 220,
@@ -225,6 +224,3 @@ export const motion = {
   /** How long a just-saved moment stays open to change. */
   editWindow: 12000,
 } as const;
-
-/** The speaking bars, at the four durations the prototype gives them. */
-export const RECORDING_BAR_SECONDS = [0.9, 1.2, 0.7, 1.05] as const;

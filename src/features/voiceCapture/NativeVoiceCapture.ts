@@ -107,10 +107,11 @@ export async function acknowledgeVoiceRecording(id: string): Promise<void> {
  *   * `unavailable` — this phone has no local recogniser for the language right now
  *   * `denied`      — speech recognition is not authorised
  *   * `failed`      — recognised locally until the recogniser failed
+ *   * `deferred`    — audio finished before recognition, so words will be read from the file
  */
-export type VoiceRecognition = 'on_device' | 'unavailable' | 'denied' | 'failed';
+export type VoiceRecognition = 'on_device' | 'unavailable' | 'denied' | 'failed' | 'deferred';
 
-const RECOGNITIONS: readonly VoiceRecognition[] = ['on_device', 'unavailable', 'denied', 'failed'];
+const RECOGNITIONS: readonly VoiceRecognition[] = ['on_device', 'unavailable', 'denied', 'failed', 'deferred'];
 
 function asRecognition(value: unknown): VoiceRecognition | null {
   return RECOGNITIONS.includes(value as VoiceRecognition) ? (value as VoiceRecognition) : null;

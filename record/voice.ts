@@ -37,7 +37,7 @@ import type { CompletedVoice, RecordStore } from './store';
 export type RetainedAudio = { path: string; durationMs: number };
 
 /** What the native side says recognition did. `null` when it did not say. */
-export type VoiceRecognition = 'on_device' | 'unavailable' | 'denied' | 'failed';
+export type VoiceRecognition = 'on_device' | 'unavailable' | 'denied' | 'failed' | 'deferred';
 
 export function finalAudioFailure(reason: string, nativeFailure?: string): string | undefined {
   return nativeFailure ?? (reason === 'interruption' || reason === 'background' ? reason : undefined);
@@ -268,8 +268,8 @@ export function createVoiceCapture(deps: VoiceDeps) {
       removeFile(audioPath);
       return { kind: 'nothing' };
     }
-    const local = recognition === 'on_device' || recognition === 'failed';
-    const readbackQueued = !spoken && !audioMissing && local &&
+    const local = recognition === 'on_device' || recognition === 'failed' || recognition === 'deferred';
+    const readbackQueued = (!spoken || recognition === 'deferred') && !audioMissing && local &&
       Boolean(deps.engine.localStatus && deps.engine.transcribeFile);
 
     // The fragment is created FROM the audio. The body starts empty and the transcript is

@@ -182,11 +182,7 @@ final class VoiceCaptureModule: RCTEventEmitter {
 
       let localeIdentifier = options?["locale"] as? String
       let locale = localeIdentifier.map { Locale(identifier: $0) } ?? Locale.current
-      self.resolveRecognizer(locale: locale, mayAsk: false) { speechRec, status in
-        // The no-prompt check completes synchronously on this queue. A following Stop or
-        // Discard must land after this session starts.
-        self.startSession(options: options, recognizer: speechRec, recognition: status, resolve: resolve, reject: reject)
-      }
+      self.startSession(options: options, locale: locale, resolve: resolve, reject: reject)
     }
   }
 
@@ -480,8 +476,7 @@ final class VoiceCaptureModule: RCTEventEmitter {
 
   private func startSession(
     options: NSDictionary?,
-    recognizer speechRec: SFSpeechRecognizer?,
-    recognition status: Recognition,
+    locale: Locale,
     resolve: @escaping RCTPromiseResolveBlock,
     reject: @escaping RCTPromiseRejectBlock
   ) {
@@ -531,10 +526,8 @@ final class VoiceCaptureModule: RCTEventEmitter {
       silenceStopSeconds = burstSilenceStopSeconds
     }
 
-    // No local recogniser is not a reason to refuse to listen. It means this recording
-    // has no words yet — which the record already knows how to say.
-    recognizer = speechRec
-    recognition = status
+    recognizer = nil
+    recognition = .unavailable
 
     do {
       let session = AVAudioSession.sharedInstance()
@@ -574,14 +567,8 @@ final class VoiceCaptureModule: RCTEventEmitter {
     input.removeTap(onBus: 0)
     input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
       self?.workQueue.async {
-        self?.processAudioBuffer(buffer, generation: generation)
+        self?.processAudioBuffer(buffer, generation: generation, locale: locale)
       }
-    }
-
-    if let speechRec, !attachRecognitionTask(to: speechRec) {
-      // Could not start locally. The recording goes ahead without words.
-      recognizer = nil
-      recognition = .unavailable
     }
 
     do {
@@ -619,7 +606,7 @@ final class VoiceCaptureModule: RCTEventEmitter {
 
   // MARK: - Audio + recognition
 
-  private func processAudioBuffer(_ buffer: AVAudioPCMBuffer, generation: UInt64) {
+  private func processAudioBuffer(_ buffer: AVAudioPCMBuffer, generation: UInt64, locale: Locale) {
     let sampleRate = buffer.format.sampleRate
     guard captureGeneration == generation, isListening, !isFinalizing,
           buffer.frameLength > 0, sampleRate > 0 else { return }
@@ -628,10 +615,27 @@ final class VoiceCaptureModule: RCTEventEmitter {
     // failed or was torn down mid-session; that must not cost the audio.
     writeToAudioFile(buffer)
 
-    if !receivedInput {
+    let firstInput = !receivedInput
+    if firstInput {
       receivedInput = true
       DispatchQueue.main.async {
         self.sendEvent(withName: Self.stateEvent, body: ["state": "listening"])
+      }
+    }
+
+    let rms = rmsFloat(buffer)
+    emitLevelIfNeeded(rms: rms)
+
+    if firstInput {
+      // The first sample has been written and its meter update queued. The no-prompt
+      // lookup completes on this queue so the local task still receives the first buffer.
+      resolveRecognizer(locale: locale, mayAsk: false) { speechRec, status in
+        self.recognizer = speechRec
+        self.recognition = status
+        if let speechRec, !self.attachRecognitionTask(to: speechRec) {
+          self.recognizer = nil
+          self.recognition = .unavailable
+        }
       }
     }
 
@@ -639,8 +643,6 @@ final class VoiceCaptureModule: RCTEventEmitter {
     // Speech. Silence and idle handling below run either way.
     request?.append(buffer)
 
-    let rms = rmsFloat(buffer)
-    emitLevelIfNeeded(rms: rms)
     let dt = Double(buffer.frameLength) / sampleRate
 
     if rms >= speechRmsThreshold {

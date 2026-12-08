@@ -275,7 +275,7 @@ describe('the record surface', () => {
           store={h.store}
           bridge={h.bridge}
           {...defaults}
-          voice={{ ...voice, state: { phase: 'listening', seconds: 1, transcript: '', level: 0.5 } }}
+          voice={{ ...voice, state: { phase: 'listening', seconds: 1, transcript: '' } }}
         />
       );
       await Promise.resolve();
@@ -336,7 +336,7 @@ describe('the record surface', () => {
           store={h.store}
           bridge={h.bridge}
           {...defaults}
-          voice={{ ...voice, state: { phase: 'listening', seconds: 1, transcript: '', level: 0.5 } }}
+          voice={{ ...voice, state: { phase: 'listening', seconds: 1, transcript: '' } }}
         />
       );
       await Promise.resolve();
@@ -376,7 +376,7 @@ describe('the record surface', () => {
       ...defaults.voice,
       stop: jest.fn(async () => {}),
       cancel: jest.fn(async () => {}),
-      state: { phase: 'listening' as const, seconds: 3, transcript: 'not this one', level: 0.4 },
+      state: { phase: 'listening' as const, seconds: 3, transcript: 'not this one' },
     };
     await mount(h, { voice });
 
@@ -420,7 +420,7 @@ describe('the record surface', () => {
           store={h.store}
           bridge={h.bridge}
           {...defaults}
-          voice={{ ...voice, state: { phase: 'starting', seconds: 0, transcript: '', level: 0 } }}
+          voice={{ ...voice, state: { phase: 'starting', seconds: 0, transcript: '' } }}
         />
       );
       await Promise.resolve();
@@ -470,7 +470,7 @@ describe('the record surface', () => {
           store={h.store}
           bridge={h.bridge}
           {...defaults}
-          voice={{ ...voice, state: { phase: 'starting', seconds: 0, transcript: '', level: 0 } }}
+          voice={{ ...voice, state: { phase: 'starting', seconds: 0, transcript: '' } }}
         />
       );
       await Promise.resolve();
@@ -559,7 +559,7 @@ describe('the record surface', () => {
     const voice = {
       ...defaults.voice,
       stop: jest.fn(async () => {}),
-      state: { phase: 'listening' as const, seconds: 3, transcript: 'olá', level: 0.5 },
+      state: { phase: 'listening' as const, seconds: 3, transcript: 'olá' },
     };
     const view = await mount(h, { voice });
 

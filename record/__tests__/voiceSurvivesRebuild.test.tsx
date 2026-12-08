@@ -17,7 +17,7 @@ import { openTestDb } from '../__testsupport__/nodeSqliteDb';
 import { migrate } from '../migrate';
 import { createRecordStore } from '../store';
 import { ChinottoApp, type Services } from '../ChinottoApp';
-import type { VoiceEngine } from '../voice';
+import type { VoiceEngine, VoiceRecognition } from '../voice';
 import type { RecordDb } from '../db';
 
 jest.mock('../files', () => ({
@@ -31,7 +31,7 @@ type FinalHandler = (
   reason: string,
   audio: { path: string; durationMs: number } | null,
   audioFailure?: string,
-  recognition?: 'on_device'
+  recognition?: VoiceRecognition
 ) => void;
 
 type PartialHandler = (text: string) => void;
@@ -140,6 +140,7 @@ describe('a recording in flight', () => {
     const view = render(<ChinottoApp services={h.services('granted')} />);
     await act(async () => { fireEvent.press(screen.getByLabelText('start recording')); });
     expect(screen.getByText('opening microphone…')).toBeTruthy();
+    expect(screen.getByTestId('recording-waveform', { includeHiddenElements: true })).toBeTruthy();
     await act(async () => { h.final('', 'no_input', null); });
     expect(screen.getByText('No audio was captured. Try recording again.')).toBeTruthy();
     expect(await h.store.loadRecord()).toEqual([]);
@@ -164,7 +165,10 @@ describe('a recording in flight', () => {
     h.db.close();
   });
 
-  it('reopens the record control while the previous transcript is still pending', async () => {
+  it.each([
+    ['on_device', ''],
+    ['deferred', 'unfinished preview'],
+  ] as const)('reopens the record control while a %s transcript is still pending', async (recognition, preview) => {
     let finish!: (value: { status: 'ok'; text: string }) => void;
     const pending = new Promise<{ status: 'ok'; text: string }>((resolve) => { finish = resolve; });
     const transcribeFile = jest.fn(() => pending);
@@ -174,7 +178,11 @@ describe('a recording in flight', () => {
 
     await act(async () => { fireEvent.press(screen.getByLabelText('start recording')); });
     const { audioFileName: path } = h.started[0];
-    await act(async () => { h.final('', 'manual', { path, durationMs: 1800 }, undefined, 'on_device'); });
+    await act(async () => { h.state('listening'); h.partial(preview); });
+    await act(async () => { fireEvent.press(screen.getByLabelText('stop and save recording')); });
+    expect(screen.getByLabelText('saving recording')).toBeDisabled();
+    expect(screen.getByText('keeping it…')).toBeTruthy();
+    await act(async () => { h.final(preview, 'manual', { path, durationMs: 1800 }, undefined, recognition); });
     await waitFor(() => expect(transcribeFile).toHaveBeenCalledWith(path));
     expect(await h.store.loadRecord()).toEqual([expect.objectContaining({ transcriptState: 'pending', audioMissing: false })]);
 
