@@ -1012,16 +1012,17 @@ export function ChinottoApp({ services }: { services: Services }) {
           planCta={account.cta}
           onContinueWithPlan={() => void account.continueWithPlan()}
           onRestore={() => void account.restore()}
+          pendingWarning={sync.pendingError}
           errorMessage={
             account.error ??
             sync.deviceError ??
-            sync.pendingError ??
             (account.plansUnavailable ? 'plans could not be read right now' : null)
           }
           onContinueWithSignIn={(provider) => void account.continueWithSignIn(provider)}
           provider={account.provider}
           connectingLine="signing in…"
           devices={sync.devices}
+          deviceNoun={capabilities.deviceNoun}
           deviceListReady={sync.deviceListReady}
           justEnabled={account.justEnabled}
           linkCopyLabel={sync.copied ? 'copied' : 'copy the link'}

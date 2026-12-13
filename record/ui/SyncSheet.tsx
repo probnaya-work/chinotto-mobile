@@ -15,7 +15,9 @@
 
 import { useRecordTheme } from './appearance';
 import React from 'react';
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { AppleAuthenticationButton, AppleAuthenticationButtonStyle, AppleAuthenticationButtonType } from 'expo-apple-authentication';
+import { useFonts } from 'expo-font';
 
 import { PRIVACY_POLICY_URL, TERMS_OF_USE_URL } from '../../monetization/legalLinks';
 import { dayLabel, fmtTime, sameDay } from '../model/time';
@@ -62,12 +64,14 @@ export type SyncSheetProps = {
   onContinueWithPlan: () => void;
   onRestore: () => void;
   errorMessage: string | null;
+  pendingWarning?: string | null;
 
   onContinueWithSignIn: (provider?: 'apple' | 'google') => void;
   provider?: 'apple' | 'google' | 'both';
   connectingLine: string;
 
   devices: SyncDevice[];
+  deviceNoun: string;
   deviceListReady: boolean;
   justEnabled: boolean;
   linkCopyLabel: string;
@@ -109,7 +113,7 @@ export function SyncSheet(props: SyncSheetProps) {
   return (
     <Pressable
       onPress={props.onClose}
-      accessibilityLabel="close sync"
+      accessible={false}
       style={{
         position: 'absolute',
         top: 0,
@@ -124,6 +128,8 @@ export function SyncSheet(props: SyncSheetProps) {
       <Pressable
         // The sheet itself does not close when tapped; only the field behind it does.
         onPress={() => {}}
+        accessible={false}
+        accessibilityViewIsModal
         style={{
           backgroundColor: SURFACE,
           borderTopWidth: 1,
@@ -143,9 +149,9 @@ export function SyncSheet(props: SyncSheetProps) {
           }}
         >
           <Text style={type({ size: 12, width: 90, color: ink.meta })}>sync</Text>
-          <Text onPress={props.onClose} style={type({ size: 14, width: 90, color: ink.far })}>
-            close
-          </Text>
+          <Pressable accessibilityRole="button" onPress={props.onClose} hitSlop={8}>
+            <Text style={type({ size: 14, width: 90, color: ink.far })}>close</Text>
+          </Pressable>
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false}>
@@ -294,8 +300,12 @@ function SignIn(props: SyncSheetProps) {
       {both ? (
         <Text style={quiet}>use the sign-in you already use for this Record. you can link another in settings.</Text>
       ) : null}
-      {!google ? <Filled label="continue with apple" onPress={() => props.onContinueWithSignIn('apple')} /> : null}
-      {google || both ? <GoogleSignIn onPress={() => props.onContinueWithSignIn('google')} /> : null}
+      {google || both ? (
+        <View style={{ gap: 8 }}>
+          {both ? <AppleSignIn onPress={() => props.onContinueWithSignIn('apple')} /> : null}
+          <GoogleSignIn onPress={() => props.onContinueWithSignIn('google')} />
+        </View>
+      ) : <Filled label="continue with apple" onPress={() => props.onContinueWithSignIn('apple')} />}
       {props.errorMessage ? (
         <Text selectable accessibilityRole="alert" style={[quiet, { color: ink.far }]}>
           {props.errorMessage}
@@ -308,18 +318,63 @@ function SignIn(props: SyncSheetProps) {
   );
 }
 
-function GoogleSignIn({ onPress }: { onPress: () => void }) {
-  const { GoogleSignInButton } =
-    require('react-native-nitro-google-signin') as typeof import('react-native-nitro-google-signin');
+const providerButton = { minHeight: 48, borderRadius: 4, borderWidth: 1 } as const;
+const googleSignInFont = { 'GoogleSans-Medium': require('../../assets/auth/GoogleSans-Medium.ttf') };
+
+function AppleSignIn({ onPress }: { onPress: () => void }) {
+  const { mode } = useRecordTheme();
+  const dark = mode === 'dark';
   return (
-    <GoogleSignInButton
-      signInBehavior="none"
-      colorScheme="dark"
-      size="standard"
-      disabled={false}
-      accessibilityLabel="continue with Google"
+    <View style={{ ...providerButton, borderColor: dark ? '#8E918F' : '#747775' }}>
+      <AppleAuthenticationButton
+        buttonType={AppleAuthenticationButtonType.CONTINUE}
+        buttonStyle={dark ? AppleAuthenticationButtonStyle.BLACK : AppleAuthenticationButtonStyle.WHITE}
+        cornerRadius={3}
+        style={{ height: providerButton.minHeight - 2 }}
+        onPress={onPress}
+      />
+    </View>
+  );
+}
+
+function GoogleSignIn({ onPress }: { onPress: () => void }) {
+  const { mode } = useRecordTheme();
+  const dark = mode === 'dark';
+  const [fontReady] = useFonts(googleSignInFont);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Continue with Google"
       onPress={onPress}
-    />
+      style={({ pressed }) => ({
+        ...providerButton,
+        backgroundColor: dark ? '#131314' : '#FFFFFF',
+        borderColor: dark ? '#8E918F' : '#747775',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 12,
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        opacity: pressed ? 0.8 : 1,
+      })}
+    >
+      <Image
+        source={require('../../assets/auth/google-g.png')}
+        accessible={false}
+        resizeMode="contain"
+        style={{ width: 18, height: 18 }}
+      />
+      <Text style={{
+        flexShrink: 1,
+        fontFamily: fontReady ? 'GoogleSans-Medium' : undefined,
+        fontSize: 14,
+        lineHeight: 20,
+        color: dark ? '#E3E3E3' : '#1F1F1F',
+      }}>
+        Continue with Google
+      </Text>
+    </Pressable>
   );
 }
 
@@ -352,11 +407,8 @@ function On(props: SyncSheetProps & { pendingLine: string }) {
   const quiet = type({ size: 14, width: 90, lineHeight: 1.4, color: ink.meta });
 
   const others = props.devices.filter((d) => !d.isThisDevice);
-  const head = props.offline
-    ? 'sync is on. the phone is offline.'
-    : props.justEnabled
-      ? 'sync is on. now the mac.'
-      : 'sync is on.';
+  const head = props.offline ? 'sync is on. the phone is offline.' : 'sync is on.';
+  const showSetupHelp = !props.offline && props.justEnabled && props.deviceListReady && others.length === 0;
 
   return (
     <View style={{ gap: 18 }}>
@@ -375,11 +427,14 @@ function On(props: SyncSheetProps & { pendingLine: string }) {
         <Text style={quiet}>
           {`offline · ${props.pendingLine} waiting on the phone. they go the moment you’re back; nothing needs you.`}
         </Text>
+      ) : props.pending > 0 ? (
+        <Text style={quiet}>{`${props.pendingLine} waiting to sync.`}</Text>
       ) : null}
+      {props.pendingWarning ? <Text style={quiet}>{props.pendingWarning}</Text> : null}
 
-      {props.justEnabled && props.provider !== 'google' ? (
+      {showSetupHelp ? (
         <Text style={type({ size: 14, width: 90, lineHeight: 1.4, color: ink.far })}>
-          {'on your mac, open chinotto › settings › sync and point it here, or go to '}
+          {'on another device, open chinotto › settings › sync and use the same sign-in, or go to '}
           <Text style={{ color: ink.ink }}>getchinotto.app/sync</Text>
           {' · '}
           <Text onPress={props.onCopyLink} style={{ color: agency.ink, fontFamily: face(90, { weight: agency.weight }) }}>
@@ -409,8 +464,8 @@ function On(props: SyncSheetProps & { pendingLine: string }) {
                 backgroundColor: device.isThisDevice ? LIVE : ink.meta,
               }}
             />
-            <Text style={type({ size: 16, width: 94, color: ink.near })}>
-              {device.isThisDevice ? 'this iphone' : device.name}
+            <Text style={[type({ size: 16, width: 94, color: ink.near }), { flexShrink: 1 }]}>
+              {device.isThisDevice ? `this ${props.deviceNoun}` : device.name}
             </Text>
             <Text style={quiet}>{device.lastSeen}</Text>
             {!device.isThisDevice ? (
