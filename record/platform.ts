@@ -71,7 +71,7 @@ const IOS: PlatformCapabilities = {
     'On Mac, read back through the Record, follow a Line, or find words you remember. A Return brings an older moment back when recent writing gives it a reason.',
     'On iPhone, Chinotto is the pocket — capture with widget, voice, or share-in; Find and Continue are there when you want to pick something up.',
     'Not another notes app. A place to pick up unfinished thoughts months later.',
-    'Capture needs no account. Optional sync uses Sign in with Apple to carry words, dates, Lines and wording history between iPhone and Mac through the cloud. Original recordings stay on the device that captured them.',
+    'Capture needs no account. Optional sync carries words, dates, Lines and wording history to your connected devices through the cloud. Original recordings stay on the device that captured them.',
     'Local capture, reading, Find and audio playback need no subscription. Chinotto Pro enables iPhone sync. Sync on Mac is free; available iPhone plans and prices are shown before purchase.',
     'A private record of thoughts, encounters, and what continues between them.',
   ],
