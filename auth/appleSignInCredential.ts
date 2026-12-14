@@ -21,6 +21,14 @@ export class AppleUserCanceledError extends Error {
  * Caller applies via {@link import('firebase/auth').linkWithCredential}, {@link import('firebase/auth').signInWithCredential}, or {@link import('firebase/auth').reauthenticateWithCredential}.
  */
 export async function createFirebaseAppleCredential(): Promise<AuthCredential> {
+  const { credential } = await requestFirebaseAppleSignIn();
+  return credential;
+}
+
+export async function requestFirebaseAppleSignIn(): Promise<{
+  credential: AuthCredential;
+  authorizationCode: string | null;
+}> {
   const available = await AppleAuthentication.isAvailableAsync();
   if (!available) {
     throw new Error('Sign in with Apple is not available on this device');
@@ -56,8 +64,8 @@ export async function createFirebaseAppleCredential(): Promise<AuthCredential> {
   }
 
   const provider = new OAuthProvider('apple.com');
-  return provider.credential({
-    idToken,
-    rawNonce,
-  });
+  return {
+    credential: provider.credential({ idToken, rawNonce }),
+    authorizationCode: apple.authorizationCode,
+  };
 }

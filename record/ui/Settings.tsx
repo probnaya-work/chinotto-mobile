@@ -12,11 +12,12 @@
 
 import { useRecordTheme, useRecordAppearance } from './appearance';
 import React from 'react';
-import { NativeModules, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Linking, NativeModules, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { Mark } from './Mark';
 import { capabilitiesFor, type PlatformCapabilities } from '../platform';
 import type { SyncProvider } from '../../auth/mobileSyncIdentity';
+import { PRIVACY_POLICY_URL } from '../../monetization/legalLinks';
 
 import { face, type } from './type';
 
@@ -358,6 +359,12 @@ function Root(props: SettingsProps & { capabilities: PlatformCapabilities }) {
               </Text>
             </View>
           ) : null}
+          <SettingRow
+            title="privacy policy"
+            action="open ›"
+            onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)}
+            divider={false}
+          />
           {props.hasAccount ? (
             <SettingRow
               title="delete cloud account"

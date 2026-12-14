@@ -2,7 +2,7 @@ import { deleteUser, signOut, type User } from 'firebase/auth';
 
 import { AppleUserCanceledError } from '../auth/appleSignInCredential';
 import { GoogleUserCanceledError } from '../auth/googleSignInCredential';
-import { reauthenticateCurrentUserWithApple } from '../auth/reauthenticateApple';
+import { reauthenticateAndRevokeAppleForDeletion } from '../auth/reauthenticateApple';
 import { cleanupLocalSyncStateAfterAccountDeletion } from './accountDeletionCleanup';
 import { deleteAllFirestoreDataForUid } from './deleteUserFirestoreData';
 import { pauseSyncForCloudAccountDeletion } from './deviceRevocation';
@@ -51,7 +51,7 @@ async function finalizeDeletionAfterUserRemoved(user: User): Promise<void> {
  * Confirms the current identity before deleting any Firestore data.
  */
 export async function deleteChinottoAccountForCurrentUser(
-  reauthenticate = reauthenticateCurrentUserWithApple
+  reauthenticate = reauthenticateAndRevokeAppleForDeletion
 ): Promise<void> {
   const resumeSync = pauseSyncForCloudAccountDeletion();
   try {

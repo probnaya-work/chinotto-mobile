@@ -40,6 +40,12 @@
         }
       }
     },
+    "ios-app-store": {
+      "extends": "google-sync-candidate",
+      "env": {
+        "EXPO_PUBLIC_ENABLE_PAYWALL": "1"
+      }
+    },
     "google-sync-candidate": {
       "extends": "production",
       "environment": "production",

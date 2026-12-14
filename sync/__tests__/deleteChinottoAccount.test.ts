@@ -27,7 +27,7 @@ jest.mock('../accountDeletionCleanup', () => ({
 }));
 
 jest.mock('../../auth/reauthenticateApple', () => ({
-  reauthenticateCurrentUserWithApple: () => mockReauth(),
+  reauthenticateAndRevokeAppleForDeletion: () => mockReauth(),
 }));
 
 jest.mock('firebase/auth', () => ({
