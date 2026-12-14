@@ -3,8 +3,13 @@ import { requestFirebaseAppleSignIn } from '../appleSignInCredential';
 import { reauthenticateAndRevokeAppleForDeletion } from '../reauthenticateApple';
 
 const mockUser = { getIdToken: jest.fn(async () => 'firebase-id-token') };
-const mockAuth = { currentUser: mockUser as typeof mockUser | null, config: { apiKey: 'firebase-key' } };
+const mockAuth = {
+  currentUser: mockUser as typeof mockUser | null,
+  config: { apiKey: 'firebase-key' },
+  app: { options: { appId: 'firebase-ios-app-id' } },
+};
 
+jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { ios: { bundleIdentifier: 'com.chinotto.mobile' } } } }));
 jest.mock('../../sync/firebaseAuth', () => ({ getOrInitAuth: () => mockAuth }));
 jest.mock('firebase/auth', () => ({ reauthenticateWithCredential: jest.fn() }));
 jest.mock('../appleSignInCredential', () => ({ requestFirebaseAppleSignIn: jest.fn() }));
@@ -35,7 +40,11 @@ it('reauthenticates the Firebase user before revoking the Apple grant', async ()
     'https://identitytoolkit.googleapis.com/v2/accounts:revokeToken?key=firebase-key',
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Ios-Bundle-Identifier': 'com.chinotto.mobile',
+        'X-Firebase-GMPID': 'firebase-ios-app-id',
+      },
       body: JSON.stringify({ providerId: 'apple.com', tokenType: '3', token: 'apple-code', idToken: 'firebase-id-token' }),
     }
   );

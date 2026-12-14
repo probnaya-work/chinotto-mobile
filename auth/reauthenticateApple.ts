@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { reauthenticateWithCredential } from 'firebase/auth';
 
 import { getOrInitAuth } from '../sync/firebaseAuth';
@@ -12,6 +13,9 @@ export async function reauthenticateAndRevokeAppleForDeletion(): Promise<void> {
   if (!user) {
     throw new Error('No signed-in user');
   }
+  const bundleId = Constants.expoConfig?.ios?.bundleIdentifier;
+  const firebaseAppId = auth.app.options.appId;
+  if (!bundleId || !firebaseAppId) throw new Error('Apple sign-in is not configured in this build.');
   const { credential, authorizationCode } = await requestFirebaseAppleSignIn();
   if (!authorizationCode) throw new Error('Apple did not return an authorization code');
   await reauthenticateWithCredential(user, credential);
@@ -24,7 +28,11 @@ export async function reauthenticateAndRevokeAppleForDeletion(): Promise<void> {
     `https://identitytoolkit.googleapis.com/v2/accounts:revokeToken?key=${encodeURIComponent(auth.config.apiKey)}`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Ios-Bundle-Identifier': bundleId,
+        'X-Firebase-GMPID': firebaseAppId,
+      },
       body: JSON.stringify({ providerId: 'apple.com', tokenType: '3', token: authorizationCode, idToken }),
     }
   );
