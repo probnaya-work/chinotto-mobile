@@ -353,9 +353,8 @@ function Root(props: SettingsProps & { capabilities: PlatformCapabilities }) {
           {props.privacyOpen ? (
             <View style={{ borderLeftWidth: 1, borderLeftColor: rule.line, paddingLeft: 13 }}>
               <Text style={type({ size: 13, width: 90, lineHeight: 1.5, color: ink.meta })}>
-                only event names and counts — “fragment left”, “find used · 12 results”. never the
-                words, never what you searched for, never anything that identifies you. off unless
-                you turn it on.
+                event names and counts, screen size, and a temporary session id. your words, search
+                queries and account are private. off unless you turn it on.
               </Text>
             </View>
           ) : null}
