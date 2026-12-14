@@ -3,11 +3,12 @@
  */
 
 import React from 'react';
-import { NativeModules } from 'react-native';
+import { Linking, NativeModules } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { capabilitiesFor } from '../platform';
 import { Settings, settingsCopy, type SettingsProps } from '../ui/Settings';
+import { PRIVACY_POLICY_URL } from '../../monetization/legalLinks';
 
 describe('capabilities', () => {
   it('leaves the iPhone exactly as it ships', () => {
@@ -298,5 +299,17 @@ describe('settings on android', () => {
     expect(onSeeWidget).toHaveBeenCalledTimes(1);
     expect(onOpenQuietGuide).toHaveBeenCalledTimes(1);
     expect(onToggleAnalytics).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the public privacy policy without a sync account', () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    try {
+      render(<Settings {...props} hasAccount={false} capabilities={capabilitiesFor('ios')} />);
+      fireEvent.press(screen.getByRole('button', { name: 'privacy & protection' }));
+      fireEvent.press(screen.getByRole('button', { name: 'privacy policy, open ›' }));
+      expect(openURL).toHaveBeenCalledWith(PRIVACY_POLICY_URL);
+    } finally {
+      openURL.mockRestore();
+    }
   });
 });
