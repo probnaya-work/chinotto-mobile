@@ -34,6 +34,7 @@ import {
   type VoiceCaptureDisplayState,
 } from './ui/Edge';
 import { dismissKeyboard, useKeyboardInset } from './ui/useKeyboardInset';
+import { entryToShare, type SharedEntry } from '../sync/contactSharing';
 import { Focus, type QuietScrollPosition } from './ui/Focus';
 import { Launch, launchHoldFor } from './ui/Launch';
 import { Mark } from './ui/Mark';
@@ -82,6 +83,7 @@ export type RecordAppProps = {
   returnCovered?: boolean;
   /** The native splash has handed over and the privacy decision is known. */
   captureReady?: boolean;
+  onShareEntry?: (entry: SharedEntry) => void;
   onOpenSettings: () => void;
   /** Existing capture links focus this edge; Quiet uses its own return destination. */
   captureRequest?: number;
@@ -879,6 +881,11 @@ export function RecordApp(props: RecordAppProps) {
           onEnterQuietReading={enterQuietReading}
           onExitQuietReading={exitQuietReading}
           actionSheetOpen={editorOpen || aiOpen}
+          onShare={props.onShareEntry && (record.focus.body.trim() || record.focus.url || record.focus.selectedText) && !editorOpen && !aiOpen && !record.editingId
+            ? () => {
+              const f = record.focus!;
+              props.onShareEntry?.(entryToShare(f.id, f.body, f.selectedText, f.url));
+            } : undefined}
           onAskWithAi={!editorOpen && !aiOpen && !record.editingId && canAskWithAi(record.focus) ? () => {
             if (record.focus) setAiDraft(aiHandoffDraft(record.focus, randomUUID()));
           } : undefined}

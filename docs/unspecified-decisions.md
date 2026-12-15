@@ -844,3 +844,10 @@ owned by iOS. The header and reply row stack at the reader's 1.3 font-scale
 threshold. Touch targets stay at least 44pt and the native Paste frame grows
 with system text size. These are additions to the prototype's unspecified AI
 surface, using existing Record roles and fonts.
+
+
+## Contacts and entry sharing
+
+Signed-in people exchange a private, single-use invitation link. It expires after seven days. Accepting it adds both contacts by their chosen names. Sharing sends the selected entry’s current text, including its quoted text and source URL when present. The receiver edits their own entry. Removing a contact stops future deliveries and keeps entries already received.
+
+The desktop repository owns the Firestore rules. Publish the contact rules and the website’s `/invite` fallback and Apple app-site association before distributing either client. A link opens a sender preview on iPhone, including after account setup. Mac also accepts the link through Contacts. Older codes remain valid until they expire. On the sender’s open invitation screen, acceptance returns to the selected entry for explicit delivery. A transaction consumes the invitation and creates both contact rows. A separate transaction creates a recipient-owned entry and a private sender receipt. Its ID depends on both accounts, the source entry and the exact text. Account deletion removes invitations, both contact rows and sender receipts.

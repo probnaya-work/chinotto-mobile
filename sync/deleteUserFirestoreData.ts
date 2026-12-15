@@ -10,6 +10,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 
+import { deleteContactData } from './contactSharing';
 import { getOrInitFirestore } from './firebaseSync';
 
 const BATCH_MAX = 450;
@@ -49,6 +50,7 @@ async function deleteSubcollection(db: Firestore, collPath: string[]): Promise<v
  */
 export async function deleteAllFirestoreDataForUid(uid: string): Promise<void> {
   const db = getOrInitFirestore();
+  await deleteContactData(db, uid);
   await deleteSubcollection(db, ['users', uid, 'entries']);
   await deleteSubcollection(db, ['users', uid, 'user_themes']);
   await deleteSubcollection(db, ['users', uid, 'devices']);

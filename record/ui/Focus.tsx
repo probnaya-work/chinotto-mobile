@@ -96,6 +96,7 @@ export type FocusProps = {
 
   reminder?: { label: string; onOpen: () => void; notice: string | null };
   actionSheetOpen: boolean;
+  onShare?: () => void;
   onAskWithAi?: () => void;
   fromReminder?: boolean;
   positionAtMoment?: boolean;
@@ -203,6 +204,7 @@ export function Focus(props: FocusProps) {
     if (props.reminder) actions.push({ id: 'reminder', label: props.reminder.label, onPress: props.reminder.onOpen });
     if (canReadQuietly) actions.push({ id: 'quiet', label: 'quiet reading', onPress: readQuietly });
     if (canCompare) actions.push({ id: 'connection', label: 'look for a connection', onPress: lookForConnection });
+    if (props.onShare) actions.push({ id: 'share', label: 'share…', onPress: props.onShare });
     if (props.onAskWithAi) actions.push({ id: 'ai', label: 'ask with AI', onPress: props.onAskWithAi });
   }
 
@@ -682,7 +684,7 @@ function Moment({
           {returnContext ? <ReturnContext value={returnContext} now={props.now} /> : null}
 
           {isFocus && !quietReading && !props.continuing &&
-            (props.reminder?.notice || (showInlineActions && (props.reminder || onQuiet || props.onAskWithAi))) ? (
+            (props.reminder?.notice || (showInlineActions && (props.reminder || onQuiet || props.onShare || props.onAskWithAi))) ? (
             <View>
               {showInlineActions ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, alignItems: 'flex-start' }}>
@@ -700,6 +702,10 @@ function Moment({
                       <Text style={type({ size: 14, width: 94, color: ink.far })}>quiet reading</Text>
                     </Pressable>
                   ) : null}
+                  {props.onShare ? <Pressable accessibilityRole="button" onPress={props.onShare}
+                    style={{ minHeight: 48, justifyContent: 'center' }}>
+                    <Text style={type({ size: 14, width: 94, color: ink.far })}>share…</Text>
+                  </Pressable> : null}
                   {props.onAskWithAi ? (
                     <Pressable accessibilityRole="button" onPress={props.onAskWithAi}
                       style={{ minHeight: 48, minWidth: 48, justifyContent: 'center' }}>

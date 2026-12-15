@@ -33,6 +33,9 @@ import type { VoiceCaptureDisplayState } from './ui/Edge';
 import { Settings, settingsCopy, type SettingsPage } from './ui/Settings';
 import { NotificationSettings, ScheduledReminders } from './ui/NotificationSettings';
 import { ShareSurface, metBeforeLabel } from './ui/ShareSurface';
+import { contactInvitationFromUrl, type SharedEntry } from '../sync/contactSharing';
+import { ContactInvitationGate, Contacts } from './ui/Contacts';
+import { getOrInitAuth } from '../sync/firebaseAuth';
 import { SyncSheet } from './ui/SyncSheet';
 import { ForcedUpdate, WidgetPreview } from './ui/WidgetPreview';
 import { QuietHomeGuide } from './ui/QuietHomeGuide';
@@ -157,6 +160,10 @@ export function ChinottoApp({ services }: { services: Services }) {
   const closeIntro = useCallback(() => setIntroAvailable(false), []);
   const finishIntroLockup = useCallback(() => setIntroLockupFinished(true), []);
   const [surface, setSurface] = useState<Surface>({ kind: 'record' });
+  const [contactPicker, setContactPicker] = useState<{ uid: string; name: string; entry?: SharedEntry; invitation?: string } | null>(null);
+  const [pendingInvitation, setPendingInvitation] = useState<string | null>(null);
+  const invitationSignIn = useRef(false);
+  const closeContacts = useCallback(() => setContactPicker(null), []);
   const [quietRequest, setQuietRequest] = useState(0);
   const [quietPanel, setQuietPanel] = useState<'guide' | 'capture' | null>(null);
   const quietOpen = quietPanel !== null;
@@ -779,6 +786,13 @@ export function ChinottoApp({ services }: { services: Services }) {
     let current = true;
     let newerURL = false;
     const open = (url: string) => {
+      if (capabilities.syncSetup && contactInvitationFromUrl(url)) {
+        closeIntro();
+        setQuietPanel(null);
+        setContactPicker(null);
+        setPendingInvitation(url);
+        return true;
+      }
       if (firstLaunch && capabilities.syncSetup && isSyncDeepLinkUrl(url)) closeIntro();
       const action = parseWidgetDeepLink(url);
       if (!action || (action.type === 'quiet' && !capabilities.homeWidget)) return false;
@@ -858,6 +872,27 @@ export function ChinottoApp({ services }: { services: Services }) {
 
   /* --------------------------------------------------------------------- gate */
 
+  const contactsAvailable = readAllowed && sync.state === 'on' && isFirebaseSyncConfigured();
+  useEffect(() => { if (!contactsAvailable) closeContacts(); }, [contactsAvailable, closeContacts]);
+  const readyForInvitation = readAllowed && services.subscriptionLoaded && !services.update.forced;
+  useEffect(() => {
+    if (!pendingInvitation || !readyForInvitation || !contactsAvailable) return;
+    if (sync.open && (!invitationSignIn.current || account.phase !== 'idle')) return;
+    const user = getOrInitAuth().currentUser;
+    if (!user || user.isAnonymous) return;
+    if (invitationSignIn.current) sync.setOpen(false);
+    invitationSignIn.current = false;
+    setContactPicker({ uid: user.uid, name: user.displayName ?? '', invitation: pendingInvitation });
+    setPendingInvitation(null);
+  }, [pendingInvitation, readyForInvitation, contactsAvailable, sync.open, sync.setOpen, account.phase]);
+
+  function openContacts(entry?: SharedEntry) {
+    const user = getOrInitAuth().currentUser;
+    if (contactsAvailable && user && !user.isAnonymous) {
+      setContactPicker({ uid: user.uid, name: user.displayName ?? '', entry });
+    }
+  }
+
   if (services.update.forced) {
     return (
       <ForcedUpdate
@@ -892,6 +927,7 @@ export function ChinottoApp({ services }: { services: Services }) {
         coldStart={coldStart && fontsReady && !firstLaunch}
         captureReady={protection.ready && splashHidden && !introCoversCapture}
         returnCovered={quietOpen || surface.kind !== 'record' || Boolean(share) || sync.open || introCoversCapture}
+        onShareEntry={contactsAvailable ? openContacts : undefined}
         onOpenSettings={() => setSurface({ kind: 'settings', page: 'root' })}
         captureRequest={captureRequest}
         onCaptureInputActivity={markCaptureInput}
@@ -932,8 +968,15 @@ export function ChinottoApp({ services }: { services: Services }) {
       <Quiet visible={quietPanel === 'capture'} openRequest={quietRequest} capture={(body) => surfaceStore.capture({ body, origin: 'mobile' })}
         onExit={() => setQuietPanel(null)} />
 
+      {pendingInvitation && readyForInvitation && !contactsAvailable && !sync.open ? (
+        <ContactInvitationGate state={sync.state} configured={services.syncPorts.configured()}
+          onClose={() => { invitationSignIn.current = false; setPendingInvitation(null); }}
+          onSignIn={() => { invitationSignIn.current = true; openSync(); }} />
+      ) : null}
+      {contactPicker && contactsAvailable ? <Contacts key={contactPicker.uid + (contactPicker.invitation ?? '')} {...contactPicker} onClose={closeContacts} /> : null}
       {settingsVisible ? (
         <SettingsSurface
+          onOpenContacts={contactsAvailable ? () => openContacts() : undefined}
           page={surface.page}
           onRestored={() => setChangedAt((n) => n + 1)}
           setPage={(page) => setSurface({ kind: 'settings', page })}
@@ -1071,6 +1114,7 @@ export function ChinottoApp({ services }: { services: Services }) {
 
 /** Settings, with everything it needs to say what is true read from the real state. */
 function SettingsSurface(props: {
+  onOpenContacts?: () => void;
   onRestored: () => void;
   page: SettingsPage;
   setPage: (page: SettingsPage) => void;
@@ -1149,6 +1193,7 @@ function SettingsSurface(props: {
   };
   return (
     <Settings
+      onOpenContacts={props.onOpenContacts}
       page={props.page}
       onClose={props.onClose}
       onBack={() => {

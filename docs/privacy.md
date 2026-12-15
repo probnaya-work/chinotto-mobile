@@ -75,3 +75,8 @@ staging is removed after use or retried on launch. The file picker may download 
 chosen Files provider. Chinotto itself does not send archive contents to a server. If sync is
 already enabled, restored text/history/links join its normal sync path; original audio stays
 local. See [portable archives](record-archive.md) for recovery locations and compatibility.
+
+
+### Sharing with contacts
+
+Creating an invitation stores your chosen name and a one-use code in Firebase. The code travels in the private link’s fragment. Give the link to the person you want to invite. They can preview your name and accept within seven days. You can then see each other's chosen names and send individual entries. Sending places the selected text and its included links in the other person's account. Their copy survives edits, contact removal and deletion of your account.

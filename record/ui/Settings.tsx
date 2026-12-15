@@ -34,6 +34,7 @@ export type SettingsProps = {
   /** `on · this iphone and aleks's macbook.` — what is true, in a sentence. */
   syncLine: string;
   syncVerb: string;
+  onOpenContacts?: () => void;
   onOpenSync: () => void;
   audioUsage?: string;
   restoreContent?: React.ReactNode;
@@ -180,6 +181,7 @@ function Root(props: SettingsProps & { capabilities: PlatformCapabilities }) {
             onPress={props.onOpenSync}
           />
         ) : null}
+        {props.onOpenContacts ? <SettingRow title="contacts" action="open ›" onPress={props.onOpenContacts} /> : null}
         {props.hasAccount && props.cloudSignIns?.providers.length ? (
           <CloudSignIns signIns={props.cloudSignIns} />
         ) : null}

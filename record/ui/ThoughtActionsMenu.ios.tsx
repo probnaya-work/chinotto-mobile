@@ -4,7 +4,7 @@ import { accessibilityLabel, buttonStyle, contentShape, frame, shapes } from '@e
 import { useRecordTheme } from './appearance';
 import type { ThoughtActionsMenuProps } from './ThoughtActionsMenu';
 
-const symbols = { reminder: 'bell', quiet: 'book', connection: 'link', ai: 'text.bubble' } as const;
+const symbols = { reminder: 'bell', quiet: 'book', connection: 'link', ai: 'text.bubble', share: 'person.2' } as const;
 const triggerFrame = frame({ width: 44, height: 44 });
 const triggerModifiers = [triggerFrame, contentShape(shapes.rectangle())];
 const menuModifiers = [buttonStyle('plain'), accessibilityLabel('thought actions')];

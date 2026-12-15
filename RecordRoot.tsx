@@ -514,7 +514,7 @@ function RecordRootContent() {
         currentUserId: () => {
           if (!configured) return null;
           const user = getOrInitAuth().currentUser;
-          if (!user || (ANDROID_GOOGLE_SYNC && !isAndroidSyncAccount(user.uid))) return null;
+          if (!user || user.isAnonymous || (ANDROID_GOOGLE_SYNC && !isAndroidSyncAccount(user.uid))) return null;
           return user.uid;
         },
         blockedByPaywall: () => isSyncAccessBlocked(),
