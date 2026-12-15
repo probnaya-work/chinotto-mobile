@@ -1,7 +1,7 @@
 {
   "cli": {
     "version": ">= 14.0.0",
-    "appVersionSource": "remote"
+    "appVersionSource": "local"
   },
   "build": {
     "development": {
@@ -58,6 +58,14 @@
         "env": {
           "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "306103103972-amumq31grp3lqbk24tn90oepvnk1mgr2.apps.googleusercontent.com"
         }
+      }
+    },
+    "iphone-google-sync-internal": {
+      "extends": "google-sync-candidate",
+      "distribution": "internal",
+      "autoIncrement": false,
+      "env": {
+        "EXPO_PUBLIC_ENABLE_PAYWALL": "0"
       }
     }
   },
