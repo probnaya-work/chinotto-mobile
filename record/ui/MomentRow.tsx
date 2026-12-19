@@ -154,6 +154,11 @@ export function MomentRow(props: MomentRowProps) {
     />
   );
 
+  const byline = material.receivedFrom ? (
+    <Text style={[type({ size: 12, width: 94, italic: true, color: palette.LIVE }), { marginTop: 2 }]}>
+      {`from ${material.receivedFrom}`}
+    </Text>
+  ) : null;
   if (compact) {
     return (
       <Pressable onPress={props.onTap} style={{ marginBottom: gap }}>
@@ -165,7 +170,7 @@ export function MomentRow(props: MomentRowProps) {
               spec={voiceChip.compact}
             />
           ) : null}
-          <View style={{ flex: 1 }}>{body}</View>
+          <View style={{ flex: 1 }}>{body}{byline}</View>
         </View>
       </Pressable>
     );
@@ -214,7 +219,7 @@ export function MomentRow(props: MomentRowProps) {
               onPlay={props.onPlay}
             />
           ) : null}
-          <View style={{ flex: 1 }}>{body}</View>
+          <View style={{ flex: 1 }}>{body}{byline}</View>
         </View>
 
         {meta ? <Text style={[metaStyle, { marginTop: 4 }]}>{meta}</Text> : null}

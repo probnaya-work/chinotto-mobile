@@ -31,3 +31,11 @@ it('does not promise retained audio when the file is missing or incomplete', () 
   view.rerender(<MomentRow {...props} material={{ ...recording, audioIncomplete: true }} />);
   expect(screen.getByText('partial audio kept · no transcript')).toBeTruthy();
 });
+
+it.each([0, 3] as const)('shows who sent a copy inside the tappable thought at tier %s', tier => {
+  const view = render(<MomentRow tier={tier} gap={4} now={0} onTap={jest.fn()}
+    material={{ ...recording, method: 'typed', body: 'Rain again.', receivedFrom: 'Alex' }} />);
+  expect(screen.getByText('from Alex')).toBeTruthy();
+  view.rerender(<MomentRow tier={tier} gap={4} now={0} onTap={jest.fn()} material={recording} />);
+  expect(screen.queryByText('from Alex')).toBeNull();
+});

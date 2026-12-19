@@ -90,6 +90,7 @@ export type CompletedVoice = {
 type FragmentRow = {
   id: string;
   body: string;
+  sender_name: string | null;
   captured_at: string;
   capture_method: CaptureMethod;
   capture_origin: string | null;
@@ -124,7 +125,7 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
   // A moment has one row in the stream even when an archive retains several sources.
   // Its earliest encounter represents it here; encountersOf keeps every source available.
   const SELECT = `
-    SELECT f.id, f.body, f.captured_at, f.capture_method, f.capture_origin,
+    SELECT f.id, f.body, src.sender_name, f.captured_at, f.capture_method, f.capture_origin,
            f.corrected_at, f.correction_count, f.removed_at,
            li.root_id                AS line_root,
            (SELECT r.body FROM fragment_revisions r
@@ -135,6 +136,7 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
            v.duration_ms, v.audio_missing, v.audio_incomplete,
            vt.state AS transcript_state
       FROM fragments f
+      LEFT JOIN received_entry_sources src ON src.fragment_id = f.id
       LEFT JOIN line_index li ON li.fragment_id = f.id
       LEFT JOIN encounters e ON e.id = (SELECT id FROM encounters WHERE fragment_id=f.id ORDER BY id LIMIT 1)
       LEFT JOIN encounter_enrichment en ON en.encounter_id = e.id
@@ -156,6 +158,7 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
       lineId: r.line_root,
       url: r.url_raw,
       urlKey: r.url_key,
+      ...(r.sender_name ? { receivedFrom: r.sender_name } : {}),
       sourceApp: r.source_app,
       selectedText: r.selected_text,
       domain: r.domain,

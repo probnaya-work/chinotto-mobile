@@ -117,8 +117,12 @@ export async function sendEntry(db: Firestore, uid: string, other: string, text:
   try {
     return await runTransaction(db, async tx => {
       if ((await tx.get(receipt)).exists()) return 'already sent';
+      // Snapshot the name established with this recipient, including when our profile name changes.
+      const membership = await tx.get(doc(db, 'users', other, 'contacts', uid));
+      if (!membership.exists()) throw new Error('This person is no longer in your contacts.');
+      const sharedFrom = contactName(String(membership.get('name') ?? ''));
       tx.set(doc(db, 'users', other, 'entries', deliveryId), {
-        text, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+        text, sharedFrom, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
       });
       tx.set(receipt, { sentAt: serverTimestamp() });
       return 'sent';

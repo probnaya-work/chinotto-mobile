@@ -29,7 +29,7 @@ import { relabelUnconfirmedTranscripts } from './transcripts';
 import { RECORD_SYNC_SCHEMA } from './syncSchema';
 
 /** Schema version this build expects. Bump when adding a step below. */
-export const TARGET_VERSION = 11;
+export const TARGET_VERSION = 12;
 
 /**
  * The v1 schema, byte-for-byte what shipped. Owned here so the boot path and the migration
@@ -225,6 +225,15 @@ export async function migrate(db: RecordDb): Promise<MigrationReport> {
         CHECK (delivery IN ('alert', 'in-app'));
       ALTER TABLE thought_reminders ADD COLUMN discreet INTEGER NOT NULL DEFAULT 0
         CHECK (discreet IN (0, 1));
+    `));
+  }
+
+  if (from < 12) {
+    await step(db, 12, report, async () => db.execAsync(`
+      CREATE TABLE IF NOT EXISTS received_entry_sources (
+        fragment_id TEXT PRIMARY KEY NOT NULL REFERENCES fragments(id) ON DELETE CASCADE,
+        sender_name TEXT NOT NULL
+      );
     `));
   }
 

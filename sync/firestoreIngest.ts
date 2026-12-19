@@ -37,11 +37,12 @@ import {
 } from './firestoreThemeIngest';
 import { flushSyncTombstoneOutbox } from './tombstoneFlush';
 import { flushSyncUserThemeOutbox } from './userThemeFlush';
-import { ingestRecordMetadata } from './recordMetadataSync';
+import { ingestRecordMetadata, ingestReceivedSource } from './recordMetadataSync';
 
 async function ingestActiveRows(rows: FirestoreIngestRow[]): Promise<number> {
   let changed = await ingestRemoteFirestoreRows(rows);
   for (const row of rows) {
+    if (row.sharedFrom && await ingestReceivedSource(row.id, row.text, row.createdAt, row.sharedFrom)) changed += 1;
     if (row.record === undefined) continue;
     try {
       if (await ingestRecordMetadata(row.id, row.text, row.createdAt, row.record)) changed += 1;
@@ -100,6 +101,8 @@ function partitionFirestoreSnapshotDocs(
     const theme = parseEntryThemeField(data);
     activeRows.push({ id: d.id, text, createdAt,
       ...(theme !== undefined ? { theme } : {}),
+      ...(typeof data.sharedFrom === 'string' && data.sharedFrom.trim() && data.sharedFrom.length <= 80
+        ? { sharedFrom: data.sharedFrom.trim() } : {}),
       ...(data.record !== undefined ? { record: data.record } : {}),
     });
   }

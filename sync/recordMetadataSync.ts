@@ -51,3 +51,15 @@ export async function ingestRecordMetadata(
   return (await prepareStoredRecord(db, id, digest, { wire: value, text }, runSerializedDb)) !== null;
 }
 
+
+/** Keep the sender separate from the editable thought and its authorship metadata. */
+export async function ingestReceivedSource(id: string, text: string, createdAt: string, sender: string): Promise<boolean> {
+  if (isSyncAccessBlocked()) return false;
+  const db = await getDatabase();
+  return runSerializedDb(async () => {
+    if (!await ensureIncomingSyncFragment(db, id, text, createdAt)) return false;
+    const result = await db.runAsync(
+      'INSERT OR IGNORE INTO received_entry_sources (fragment_id, sender_name) VALUES (?, ?)', id, sender);
+    return result.changes > 0;
+  });
+}

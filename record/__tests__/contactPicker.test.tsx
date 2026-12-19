@@ -26,6 +26,7 @@ it('requires choosing a person and sending explicitly, and reuses the delivery I
     expect(sendEntry).toHaveBeenCalledTimes(attempt);
     await act(async () => { await view.result.current.actions.find(a => a.label === 'send')!.run(); });
     expect(view.result.current.message).toBe('Sent to Sam.');
+    expect(view.result.current).toMatchObject({ stage: 'sent', recipient: 'Sam', entryPreview: entry.body });
     view.unmount();
   }
   const [first, retry] = jest.mocked(sendEntry).mock.calls;

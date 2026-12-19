@@ -39,6 +39,7 @@ export type Material = {
   /** Encounter — what actually arrived. Null when this fragment met nothing external. */
   url: string | null;
   urlKey: string | null;
+  receivedFrom?: string;
   sourceApp: string | null;
   /** Material the source supplied, distinct from the person's own words. */
   selectedText: string | null;
