@@ -140,6 +140,13 @@ export async function ensureIncomingSyncFragment(db: RecordDb, id: string, text:
      VALUES (?, ?, ?, 'imported', 'sync', ?)`, id, text, createdAt, id);
   return true;
 }
+export async function storeReceivedSource(db: RecordDb, id: string, text: string, createdAt: string, sender: string): Promise<boolean> {
+  if (!await ensureIncomingSyncFragment(db, id, text, createdAt)) return false;
+  const result = await db.runAsync(
+    'INSERT OR IGNORE INTO received_entry_sources (fragment_id, sender_name) VALUES (?, ?)', id, sender);
+  return result.changes > 0;
+}
+
 export async function pendingRecordSyncIds(db: RecordDb, limit = 25): Promise<string[]> {
   const rows = await db.getAllAsync<{ fragment_id: string }>(
     `SELECT s.fragment_id FROM record_sync_state s JOIN fragments f ON f.id = s.fragment_id

@@ -3,7 +3,7 @@ import { getDatabase } from '../storage/db';
 import { runSerializedDb } from '../storage/runSerializedDb';
 import { applyRemoteTombstoneDeletes } from '../storage/entryRepository';
 import { isSyncAccessBlocked } from '../monetization/syncAccessPolicy';
-import { acknowledgeRecordSync, activateRecordSyncUser, ensureIncomingSyncFragment, pendingRecordSyncIds, prepareStoredRecord } from '../record/syncStorage';
+import { acknowledgeRecordSync, activateRecordSyncUser, ensureIncomingSyncFragment, storeReceivedSource, pendingRecordSyncIds, prepareStoredRecord } from '../record/syncStorage';
 import { readRecordWire } from '../record/syncProtocol';
 import { getOrInitAuth } from './firebaseAuth';
 import { getOrInitFirestore } from './firebaseSync';
@@ -56,10 +56,5 @@ export async function ingestRecordMetadata(
 export async function ingestReceivedSource(id: string, text: string, createdAt: string, sender: string): Promise<boolean> {
   if (isSyncAccessBlocked()) return false;
   const db = await getDatabase();
-  return runSerializedDb(async () => {
-    if (!await ensureIncomingSyncFragment(db, id, text, createdAt)) return false;
-    const result = await db.runAsync(
-      'INSERT OR IGNORE INTO received_entry_sources (fragment_id, sender_name) VALUES (?, ?)', id, sender);
-    return result.changes > 0;
-  });
+  return runSerializedDb(() => storeReceivedSource(db, id, text, createdAt, sender));
 }

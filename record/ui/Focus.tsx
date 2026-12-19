@@ -523,7 +523,7 @@ function Moment({
   onQuiet?: () => void;
   showInlineActions: boolean;
 }) {
-  const { ink, agency, rule, mode } = useRecordTheme();
+  const { ink, agency, rule, mode, LIVE } = useRecordTheme();
 
   const m = entry.material;
   const isFocus = m.id === props.focus.id;
@@ -675,6 +675,9 @@ function Moment({
                     ]}
                   />
                 ))}
+                {m.receivedFrom && <Text style={[type({ size: 12, width: 94, italic: true, color: LIVE }), { marginTop: 2 }]}>
+                  {'from ' + m.receivedFrom}
+                </Text>}
               </View>
             </View>
           </Pressable>
