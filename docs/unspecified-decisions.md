@@ -851,3 +851,11 @@ surface, using existing Record roles and fonts.
 Signed-in people exchange a private, single-use invitation link. It expires after seven days. Accepting it adds both contacts by their chosen names. Sharing sends the selected entry’s current text, including its quoted text and source URL when present. The receiver edits their own entry. Removing a contact stops future deliveries and keeps entries already received.
 
 The desktop repository owns the Firestore rules. Publish the contact rules and the website’s `/invite` fallback and Apple app-site association before distributing either client. A link opens a sender preview on iPhone, including after account setup. Mac also accepts the link through Contacts. Older codes remain valid until they expire. On the sender’s open invitation screen, acceptance returns to the selected entry for explicit delivery. A transaction consumes the invitation and creates both contact rows. A separate transaction creates a recipient-owned entry and a private sender receipt. Its ID depends on both accounts, the source entry and the exact text. Account deletion removes invitations, both contact rows and sender receipts.
+
+## Touch targets and multiline corrections
+
+Even a one-line thought has a full-width touch target at least 48 points high in
+the Record. Actions under a selected thought and the correction editor use
+separate buttons at least 48 points high, with spacing and room to wrap.
+Return inserts a line break while correcting a thought. Save commits the
+current wording, and Cancel discards the draft.

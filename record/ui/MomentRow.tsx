@@ -17,10 +17,11 @@ import { useRecordTheme } from './appearance';
 import React from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
+import { ThoughtActionButton } from './ThoughtActionButton';
 import { Marked } from './Marked';
 import { bandGap, tierClamp, tierTextStyle, voiceChip } from './tiers';
 import { VoiceChip } from './VoiceChip';
-import { face, type } from './type';
+import { type } from './type';
 import type { Tier } from '../model/bands';
 import {
   displayText,
@@ -108,7 +109,7 @@ function bodyParts(material: Material, tier: Tier, highlight?: (string | null)[]
 
 export function MomentRow(props: MomentRowProps) {
   const palette = useRecordTheme();
-  const { ink, agency, rule, wash } = palette;
+  const { ink, rule, wash } = palette;
   const { fontScale } = useWindowDimensions();
   const metaStyle = type({ size: 12, width: 90, lineHeight: 1.3, color: ink.meta });
 
@@ -161,7 +162,10 @@ export function MomentRow(props: MomentRowProps) {
   ) : null;
   if (compact) {
     return (
-      <Pressable onPress={props.onTap} style={{ marginBottom: gap }}>
+      <Pressable onPress={props.onTap} accessibilityRole="button"
+        style={({ pressed }) => ({
+          minHeight: 48, justifyContent: 'center', marginBottom: gap, opacity: pressed ? 0.7 : 1,
+        })}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
           {voice ? (
             <VoiceChip
@@ -180,18 +184,17 @@ export function MomentRow(props: MomentRowProps) {
     <View style={{ marginBottom: gap }}>
       <Pressable
         onPress={props.onTap}
-        style={
-          props.selected
-            ? {
-                backgroundColor: wash.selected,
-                // The wash bleeds past the text to the frame's edge, so a selected row reads
-                // as a band of the surface rather than as a highlighted paragraph.
-                marginHorizontal: -16,
-                paddingHorizontal: 16,
-                paddingVertical: 12,
-              }
-            : undefined
-        }
+        style={({ pressed }) => [
+          { minHeight: 48, justifyContent: 'center', opacity: pressed ? 0.7 : 1 },
+          props.selected && {
+            backgroundColor: wash.selected,
+            // The wash bleeds past the text to the frame's edge, so a selected row reads
+            // as a band of the surface rather than as a highlighted paragraph.
+            marginHorizontal: -16,
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+          },
+        ]}
       >
         {quote ? (
           <Text
@@ -237,79 +240,33 @@ export function MomentRow(props: MomentRowProps) {
         {props.justSaved ? (
           <Text style={[metaStyle, { marginTop: 6, lineHeight: 18 }]}>
             {`still yours to change · ${props.editSecondsLeft ?? 0}s`}
-            {props.continuationOffer ? (
-              <Text>
-                {' · continues '}
-                <Text style={{ color: ink.quoted }}>{`“${props.continuationOffer.text}”`}</Text>
-                {'? '}
-                <Text onPress={props.onAcceptContinuation} style={{ color: agency.ink, fontFamily: face(90, { weight: agency.weight }) }}>
-                  yes
-                </Text>
-                {' · '}
-                <Text onPress={props.onRejectContinuation}>no</Text>
-              </Text>
-            ) : null}
           </Text>
         ) : null}
       </Pressable>
 
+      {props.justSaved && props.continuationOffer ? (
+        <View style={{ gap: 8, marginTop: 6 }}>
+          <Text style={metaStyle}>
+            {'continues '}
+            <Text style={{ color: ink.quoted }}>{`“${props.continuationOffer.text}”`}</Text>
+            {'?'}
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            <ThoughtActionButton label="yes" onPress={props.onAcceptContinuation} />
+            <ThoughtActionButton label="no" quiet onPress={props.onRejectContinuation} />
+          </View>
+        </View>
+      ) : null}
+
       {props.selected ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
-          <Verb label="continue" filled onPress={props.onContinue} />
-          <Verb label={props.held ? 'release' : 'hold'} onPress={props.onHold} />
-          <Verb label="correct" onPress={props.onCorrect} />
-          <Verb label="×" narrow quiet onPress={props.onRemove} />
+          <ThoughtActionButton label="continue" filled onPress={props.onContinue} />
+          <ThoughtActionButton label={props.held ? 'release' : 'hold'} onPress={props.onHold} />
+          <ThoughtActionButton label="correct" onPress={props.onCorrect} />
+          <ThoughtActionButton label="×" narrow quiet onPress={props.onRemove} />
         </View>
       ) : null}
     </View>
-  );
-}
-
-/** A 44pt target, which is the smallest thing a thumb should be asked to hit. */
-function Verb({
-  label,
-  filled,
-  narrow,
-  quiet,
-  onPress,
-}: {
-  label: string;
-  filled?: boolean;
-  narrow?: boolean;
-  quiet?: boolean;
-  onPress?: () => void;
-}) {
-  const { ink, agency } = useRecordTheme();
-  const { fontScale } = useWindowDimensions();
-
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label === '×' ? 'remove' : label}
-      style={{
-        flexGrow: narrow ? 0 : 1,
-        flexBasis: narrow ? undefined : 80 * fontScale,
-        width: narrow ? 44 : undefined,
-        minHeight: 44,
-        paddingVertical: 10,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: filled ? agency.ink : 'transparent',
-        borderWidth: filled ? 0 : 1,
-        borderColor: ink.faint,
-      }}
-    >
-      <Text
-        style={{
-          fontFamily: face(92, { weight: agency.weight }),
-          fontSize: 15,
-          color: filled ? agency.ground : quiet ? ink.meta : agency.ink,
-        }}
-      >
-        {label}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -340,18 +297,19 @@ export function HeldRow({
           backgroundColor: rule.line,
         }}
       />
-      <Text
-        onPress={onOpen}
-        style={type({ size: 16, width: 100, lineHeight: 1.3, color: ink.near })}
-      >
-        {firstLine(material)}
-      </Text>
-      <Text style={[type({ size: 11, width: 90, color: ink.meta }), { marginTop: 2 }]}>
-        {`held · from ${dayLabel} · `}
-        <Text onPress={onRelease} style={{ color: agency.quiet, fontFamily: face(90, { weight: agency.weight }) }}>
-          release
+      <Pressable onPress={onOpen} accessibilityRole="button"
+        style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+        <Text style={type({ size: 16, width: 100, lineHeight: 1.3, color: ink.near })}>
+          {firstLine(material)}
         </Text>
-      </Text>
+      </Pressable>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+        <Text style={type({ size: 12, width: 90, color: ink.meta })}>{`held · from ${dayLabel}`}</Text>
+        <Pressable onPress={onRelease} accessibilityRole="button"
+          style={({ pressed }) => ({ minHeight: 48, minWidth: 48, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+          <Text style={type({ size: 16, width: 92, color: agency.quiet, weight: agency.weight })}>release</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
