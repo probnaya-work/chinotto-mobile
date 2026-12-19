@@ -32,7 +32,6 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
-import { ThoughtActionButton } from './ThoughtActionButton';
 import { Marked } from './Marked';
 import { ReturnContext } from './ReturnBlock';
 import { ConnectionPanel, type ConnectionData, type ConnectionPanelHandle } from './ConnectionPanel';
@@ -552,17 +551,17 @@ function Moment({
       />
 
       {/* Refresh measured native text on a size change. The scroll view and editors stay mounted. */}
-      <View key={`dates:${fontScale}`} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 4 }}>
+      <View key={`dates:${fontScale}`} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 4 }}>
         <Text style={type({ size: 12, width: 90, color: ink.meta })}>
           {`${when} · ${fmtTime(m.at)} · ${sourceOf(m)}`}
         </Text>
         {m.correctionCount > 0 && !quietReading ? (
-          <Pressable onPress={() => props.onTogglePrevious(m.id)} accessibilityRole="button"
-            style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-            <Text style={type({ size: 16, width: 92, color: ink.far })}>
-              {`corrected · ${props.shownPrevious[m.id] ? 'hide' : 'show'}`}
-            </Text>
-          </Pressable>
+          <Text
+            onPress={() => props.onTogglePrevious(m.id)}
+            style={type({ size: 12, width: 90, color: ink.meta })}
+          >
+            {`corrected · ${props.shownPrevious[m.id] ? 'hide' : 'show'}`}
+          </Text>
         ) : null}
       </View>
 
@@ -588,14 +587,26 @@ function Moment({
               },
             ]}
           />
-          <View key={fontScale} style={{ gap: 8, marginTop: 8 }}>
+          <View key={fontScale} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 8 }}>
+            {/* The sentence states the contract of a correction, before you commit to it. */}
             <Text style={type({ size: 12, width: 90, color: ink.meta })}>
               wording only · date and earlier wording stay
             </Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              <ThoughtActionButton label="save" filled onPress={props.onSaveEdit} />
-              <ThoughtActionButton label="cancel" quiet onPress={props.onCancelEdit} />
-            </View>
+            <Text
+              onPress={props.onSaveEdit}
+              style={[
+                type({ size: 12, width: 90, color: agency.ink, weight: agency.weight }),
+                { marginLeft: 'auto' },
+              ]}
+            >
+              save
+            </Text>
+            <Text
+              onPress={props.onCancelEdit}
+              style={type({ size: 12, width: 90, color: ink.meta })}
+            >
+              cancel
+            </Text>
           </View>
         </>
       ) : (
@@ -617,7 +628,6 @@ function Moment({
           ) : null}
 
           <Pressable accessible={quietReading ? false : undefined}
-            style={quietReading ? undefined : { minHeight: 48, justifyContent: 'center' }}
             onPress={quietReading ? undefined : () => props.onSelect(selected ? null : m.id)}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
               {voice && !quietReading ? (
@@ -736,10 +746,25 @@ function Moment({
           ) : null}
 
           {selected ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
-              <ThoughtActionButton label="correct" onPress={() => props.onCorrect(m)} />
-              <ThoughtActionButton label={props.heldIds.has(m.id) ? 'release' : 'hold'} onPress={() => props.onHold(m)} />
-              <ThoughtActionButton label="remove" quiet onPress={() => props.onRemove(m)} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 10 }}>
+              <Text
+                onPress={() => props.onCorrect(m)}
+                style={type({ size: 14, width: 92, color: agency.ink, weight: agency.weight })}
+              >
+                correct
+              </Text>
+              <Text
+                onPress={() => props.onHold(m)}
+                style={type({ size: 14, width: 92, color: agency.ink, weight: agency.weight })}
+              >
+                {props.heldIds.has(m.id) ? 'release' : 'hold'}
+              </Text>
+              <Text
+                onPress={() => props.onRemove(m)}
+                style={type({ size: 14, width: 92, color: ink.meta })}
+              >
+                remove
+              </Text>
             </View>
           ) : null}
         </React.Fragment>

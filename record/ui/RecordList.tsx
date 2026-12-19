@@ -215,7 +215,7 @@ export function RecordList(props: RecordListProps) {
   ).current;
 
   const renderItem = useCallback(
-    ({ item }: ListRenderItemInfo<Row>) => {
+    ({ item, index }: ListRenderItemInfo<Row>) => {
       switch (item.kind) {
         case 'return':
           return props.renderReturn();
@@ -253,36 +253,48 @@ export function RecordList(props: RecordListProps) {
         case 'moment': {
           const focusRole = scrollFocusRoleFor(item.key, props.selectedId, scrollFocus);
 
-          return (
-            <ScrollFocusMotion role={focusRole}>
-              <MomentRow
-                material={item.material}
-                tier={item.tier}
-                gap={item.gap}
-                focused={focusRole === 'active'}
-                now={props.now}
-                highlight={props.highlight}
-                selected={props.selectedId === item.material.id}
-                justSaved={props.justSavedId === item.material.id}
-                editSecondsLeft={props.editSecondsLeft}
-                continuationOffer={
-                  props.justSavedId === item.material.id ? props.continuationOffer : null
-                }
-                playing={props.playingId === item.material.id}
-                held={props.heldIds.has(item.material.id)}
-                lineLength={props.lines[item.material.id]?.length}
-                lineStartedAt={props.lines[item.material.id]?.startedAt}
-                onTap={() => props.onTapMoment(item.material, item.tier)}
-                onPlay={() => props.onPlay(item.material)}
-                onContinue={() => props.onContinue(item.material)}
-                onHold={() => props.onHold(item.material)}
-                onCorrect={() => props.onCorrect(item.material)}
-                onRemove={() => props.onRemove(item.material)}
-                onAcceptContinuation={props.onAcceptContinuation}
-                onRejectContinuation={props.onRejectContinuation}
-              />
-            </ScrollFocusMotion>
+          // Indices increase upwards in the inverted list. Headers and full-size
+          // rows keep their own hit areas at the ends of each compact run.
+          const above = props.rows[index + 1];
+          const below = props.rows[index - 1];
+          const offset = (row: Row) => scrollFocusMotionTarget(
+            scrollFocusRoleFor(row.key, props.selectedId, scrollFocus)
+          ).translateY;
+          const neighbours = item.tier > 0 ? {
+            offset: scrollFocusMotionTarget(focusRole).translateY,
+            above: above?.kind === 'moment' && above.tier > 0 ? { gap: above.gap, offset: offset(above) } : null,
+            below: below?.kind === 'moment' && below.tier > 0 ? { offset: offset(below) } : null,
+          } : undefined;
+          const moment = (
+            <MomentRow
+              material={item.material}
+              tier={item.tier}
+              gap={item.gap}
+              compactNeighbours={neighbours}
+              focused={focusRole === 'active'}
+              now={props.now}
+              highlight={props.highlight}
+              selected={props.selectedId === item.material.id}
+              justSaved={props.justSavedId === item.material.id}
+              editSecondsLeft={props.editSecondsLeft}
+              continuationOffer={
+                props.justSavedId === item.material.id ? props.continuationOffer : null
+              }
+              playing={props.playingId === item.material.id}
+              held={props.heldIds.has(item.material.id)}
+              lineLength={props.lines[item.material.id]?.length}
+              lineStartedAt={props.lines[item.material.id]?.startedAt}
+              onTap={() => props.onTapMoment(item.material, item.tier)}
+              onPlay={() => props.onPlay(item.material)}
+              onContinue={() => props.onContinue(item.material)}
+              onHold={() => props.onHold(item.material)}
+              onCorrect={() => props.onCorrect(item.material)}
+              onRemove={() => props.onRemove(item.material)}
+              onAcceptContinuation={props.onAcceptContinuation}
+              onRejectContinuation={props.onRejectContinuation}
+            />
           );
+          return neighbours ? moment : <ScrollFocusMotion role={focusRole}>{moment}</ScrollFocusMotion>;
         }
 
         case 'bandLabel':

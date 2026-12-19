@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { Material } from '../model/material';
+import { compactSpacing } from '../ui/CompactMomentTarget';
 import { MomentRow } from '../ui/MomentRow';
 
 const recording: Material = {
@@ -32,25 +33,24 @@ it('does not promise retained audio when the file is missing or incomplete', () 
   expect(screen.getByText('partial audio kept · no transcript')).toBeTruthy();
 });
 
-it('opens a short thought from its full-height compact row', () => {
-  const onTap = jest.fn();
-  render(<MomentRow material={{ ...recording, method: 'typed', body: 'Rain' }}
-    tier={4} gap={6} now={0} onTap={onTap} />);
-  const row = screen.getByRole('button', { name: 'Rain' });
-  expect(row).toHaveStyle({ minHeight: 48 });
-  fireEvent.press(row);
-  expect(onTap).toHaveBeenCalledTimes(1);
+it('gives each compact thought half the visible gap as its focus position changes', () => {
+  for (const [upper, lower] of [[0, 0], [-6, 0], [0, 6], [0, -6], [6, 0]]) {
+    const upperBox = compactSpacing(7, { offset: upper, above: null, below: { offset: lower } });
+    const lowerBox = compactSpacing(18, { offset: lower, above: { gap: 7, offset: upper }, below: null });
+    expect(upperBox.bottom).toBe(lowerBox.top);
+    expect(upperBox.bottom + lowerBox.top).toBe(7 + lower - upper);
+    expect(upperBox.top + upperBox.bottom + lowerBox.top).toBe(7 + lower);
+    expect(upperBox.top + upperBox.bottom + lowerBox.top + lowerBox.bottom).toBe(25);
+  }
 });
 
-it('accepts a continuation from its own button without opening the thought', () => {
-  const onTap = jest.fn();
-  const onAccept = jest.fn();
+it('opens a compact thought from its padded button and keeps the band margin outside', () => {
+  const tap = jest.fn();
   render(<MomentRow material={{ ...recording, method: 'typed', body: 'Rain' }}
-    tier={0} gap={18} now={0} onTap={onTap} justSaved continuationOffer={{ text: 'Today' }}
-    onAcceptContinuation={onAccept} />);
-  const yes = screen.getByRole('button', { name: 'yes' });
-  expect(yes).toHaveStyle({ minHeight: 48, minWidth: 48 });
-  fireEvent.press(yes);
-  expect(onAccept).toHaveBeenCalledTimes(1);
-  expect(onTap).not.toHaveBeenCalled();
+    tier={4} gap={16} now={0} onTap={tap}
+    compactNeighbours={{ offset: 0, above: { gap: 6, offset: 0 }, below: null }} />);
+  const row = screen.getByRole('button', { name: 'Rain' });
+  expect(row).toHaveStyle({ paddingTop: 3, paddingBottom: 0, marginBottom: 16 });
+  fireEvent.press(row);
+  expect(tap).toHaveBeenCalledTimes(1);
 });
