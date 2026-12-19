@@ -33,3 +33,25 @@ it('requires choosing a person and sending explicitly, and reuses the delivery I
   expect(first).toEqual(retry);
   expect(first.slice(1, 4)).toEqual(['author', 'partner', 'Книги\n1. Первая\n2. Вторая\n\nhttps://example.test/books']);
 });
+
+it('keeps recipient selection, invitations and incoming links in their own contexts', () => {
+  jest.mocked(watchContacts).mockImplementation((_db, _uid, receive) => {
+    receive([]);
+    return () => {};
+  });
+  const mount = (sharing: boolean) => renderHook(() => useContactPicker(
+    db, 'author', 'Alex', sharing ? entry : undefined, () => 'unused', hash, jest.fn(),
+  ));
+  const share = mount(true);
+  expect(share.result.current.actions.map(action => action.placement)).toEqual(['invite']);
+  act(() => share.result.current.actions[0].run());
+  expect(share.result.current.stage).toBe('invite');
+  act(() => share.result.current.actions.find(action => action.placement === 'back')!.run());
+  expect(share.result.current.entryPreview).toBe(entry.body);
+  share.unmount();
+
+  const settings = mount(false);
+  act(() => settings.result.current.actions.find(action => action.placement === 'secondary')!.run());
+  expect(settings.result.current.stage).toBe('join');
+  settings.unmount();
+});

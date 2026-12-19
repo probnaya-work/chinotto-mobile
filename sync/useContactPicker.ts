@@ -4,12 +4,13 @@ import { acceptInvitation, invitationMessage, inviteContact, parseInvitation, pr
   deliveryIdFor, sendEntry, watchContacts, type Contact, type Invitation, type SharedEntry } from './contactSharing';
 
 type Field = { label: string; value: string; change: (s: string) => void; maxLength?: number };
-type Action = { contactUid?: string; label: string; run: () => void };
+type Action = { placement?: 'invite' | 'back' | 'secondary'; contactUid?: string; label: string; run: () => void };
 type Stage = 'opening' | 'unavailable' | 'contacts' | 'invite' | 'join' | 'preview' | 'created' | 'send' | 'sent' | 'remove';
 
 export function useContactPicker(db: Firestore, uid: string, initialName: string, entry: SharedEntry | undefined,
   uuid: () => string, hash: (text: string) => Promise<string>, shareCode: (message: string) => Promise<string | void>, initialInvitation?: string) {
   const [people, setPeople] = useState<Contact[] | null>(null);
+  const [contactsFailed, setContactsFailed] = useState(false);
   const [stage, stageTo] = useState<Stage>(initialInvitation ? 'opening' : 'contacts');
   const [name, setName] = useState(initialName);
   const [code, setCode] = useState('');
@@ -21,7 +22,9 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
   const active = useRef(true);
   useEffect(() => {
     active.current = true;
-    const stop = watchContacts(db, uid, setPeople, () => say('Contacts could not be loaded. Check your connection and reopen Contacts.'));
+    const stop = watchContacts(db, uid, contacts => {
+      setPeople(contacts); setContactsFailed(false);
+    }, () => setContactsFailed(true));
     return () => { active.current = false; stop(); };
   }, [db, uid]);
 
@@ -89,18 +92,19 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
   } else if (stage === 'contacts') {
     title = entry === undefined ? 'contacts' : 'share a thought';
     if (entry && people?.length) hint = 'Send a copy to';
-    if (!people) hint = 'Loading contacts…';
-    else if (!people.length) hint = 'Invite someone to share entries in Chinotto.';
+    if (contactsFailed) hint = 'Contacts could not be loaded. Check your connection and reopen Contacts.';
+    else if (!people) hint = 'Loading contacts…';
+    else if (!people.length) hint = 'No contacts yet.';
     for (const person of people ?? []) actions.push({ contactUid: person.uid, label: person.name, run: () => {
       select(person); go(entry === undefined ? 'remove' : 'send');
     } });
-    actions.push({ label: 'invite someone', run: () => go('invite') },
-      { label: 'use an invitation', run: () => { setCode(''); go('join'); } });
+    actions.push({ placement: 'invite', label: 'invite someone', run: () => go('invite') });
+    if (!entry) actions.push({ placement: 'secondary', label: 'use an invitation', run: () => { setCode(''); go('join'); } });
   } else if (stage === 'invite' || stage === 'preview') {
-    title = stage === 'invite' ? 'invite someone' : 'invitation from ' + invite?.name;
-    hint = 'You choose which thoughts to send to each other.';
+    title = stage === 'invite' ? 'Invite a contact' : 'invitation from ' + invite?.name;
+    hint = stage === 'invite' ? 'This is the name they’ll see on your invitation.' : 'You choose which thoughts to send to each other.';
     fields.push({ label: 'Your name', value: name, change: setName, maxLength: 80 });
-    actions.push(stage === 'invite' ? { label: 'create invitation', run: () => perform(async () => {
+    actions.push(stage === 'invite' ? { label: 'Create invitation link', run: () => perform(async () => {
       const result = await inviteContact(db, uid, name, uuid());
       if (active.current) { setCode(result); go('created'); }
     }) } : { label: 'accept invitation', run: () => perform(async () => {
@@ -111,11 +115,11 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
   } else if (stage === 'created') {
     title = 'your invitation';
     hint = 'Send this link privately. One person can accept within seven days.';
-    actions.push({ label: 'share invitation', run: () => perform(async () => {
+    actions.push({ label: 'Send link…', run: () => perform(async () => {
       const feedback = await shareCode(invitationMessage(code));
       if (feedback) say(feedback);
     }) },
-      { label: 'cancel invitation', run: () => perform(async () => {
+      { placement: 'secondary', label: 'Cancel link', run: () => perform(async () => {
         await deleteDoc(doc(db, 'users', uid, 'contactInvites', parseInvitation(code).token)); go('contacts');
       }) });
   } else if (stage === 'join') {
@@ -147,7 +151,7 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
       }) });
     }
   }
-  if (stage !== 'contacts' && stage !== 'opening' && stage !== 'sent') actions.push({ label: 'back to contacts', run: () => go('contacts') });
-  return { stage, title, hint, recipient: stage === 'send' || stage === 'sent' ? selected?.name : undefined,
+  if (stage !== 'contacts' && stage !== 'opening' && stage !== 'sent') actions.push({ placement: 'back', label: 'back to contacts', run: () => go('contacts') });
+  return { stage, title, hint, canInvite: people !== null || contactsFailed, recipient: stage === 'send' || stage === 'sent' ? selected?.name : undefined,
     entryPreview: ['contacts', 'send', 'sent'].includes(stage) ? entry?.body : undefined, fields, actions, busy, message };
 }
