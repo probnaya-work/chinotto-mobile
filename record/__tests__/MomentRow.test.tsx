@@ -31,3 +31,26 @@ it('does not promise retained audio when the file is missing or incomplete', () 
   view.rerender(<MomentRow {...props} material={{ ...recording, audioIncomplete: true }} />);
   expect(screen.getByText('partial audio kept · no transcript')).toBeTruthy();
 });
+
+it('opens a short thought from its full-height compact row', () => {
+  const onTap = jest.fn();
+  render(<MomentRow material={{ ...recording, method: 'typed', body: 'Rain' }}
+    tier={4} gap={6} now={0} onTap={onTap} />);
+  const row = screen.getByRole('button', { name: 'Rain' });
+  expect(row).toHaveStyle({ minHeight: 48 });
+  fireEvent.press(row);
+  expect(onTap).toHaveBeenCalledTimes(1);
+});
+
+it('accepts a continuation from its own button without opening the thought', () => {
+  const onTap = jest.fn();
+  const onAccept = jest.fn();
+  render(<MomentRow material={{ ...recording, method: 'typed', body: 'Rain' }}
+    tier={0} gap={18} now={0} onTap={onTap} justSaved continuationOffer={{ text: 'Today' }}
+    onAcceptContinuation={onAccept} />);
+  const yes = screen.getByRole('button', { name: 'yes' });
+  expect(yes).toHaveStyle({ minHeight: 48, minWidth: 48 });
+  fireEvent.press(yes);
+  expect(onAccept).toHaveBeenCalledTimes(1);
+  expect(onTap).not.toHaveBeenCalled();
+});

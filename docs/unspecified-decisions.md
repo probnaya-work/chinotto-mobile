@@ -844,3 +844,11 @@ owned by iOS. The header and reply row stack at the reader's 1.3 font-scale
 threshold. Touch targets stay at least 44pt and the native Paste frame grows
 with system text size. These are additions to the prototype's unspecified AI
 surface, using existing Record roles and fonts.
+
+## Touch targets and multiline corrections
+
+Even a one-line thought has a full-width touch target at least 48 points high in
+the Record. Actions under a selected thought and the correction editor use
+separate buttons at least 48 points high, with spacing and room to wrap.
+Return inserts a line break while correcting a thought. Save commits the
+current wording, and Cancel discards the draft.

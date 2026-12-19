@@ -152,13 +152,12 @@ describe('the record surface', () => {
     h.db.close();
   });
 
-  it('keeps the last letter of a correction, and of a continue', async () => {
+  it('keeps line breaks in a correction and commits the latest wording on Save', async () => {
     const h = harness();
     await migrate(h.db);
     const m = await h.store.capture({ body: 'ferry at 18:40' });
     await mount(h);
 
-    // Open the moment, then correct it and press return in the same breath.
     await act(async () => {
       fireEvent.press(screen.getByText('ferry at 18:40'));
       await Promise.resolve();
@@ -168,15 +167,23 @@ describe('the record surface', () => {
       await Promise.resolve();
     });
     const field = screen.getByLabelText('correct the wording');
-    await act(async () => {
-      fireEvent.changeText(field, 'ferry at 16:40');
-      fireEvent(field, 'submitEditing');
-      await Promise.resolve();
-    });
+    expect(field.props.submitBehavior).toBe('newline');
+    fireEvent.changeText(field, 'ferry at\n16:40');
+    expect(screen.getByLabelText('correct the wording')).toHaveDisplayValue('ferry at\n16:40');
+    expect((await h.store.getFragment(m.id))?.body).toBe('ferry at 18:40');
 
+    const save = screen.getByRole('button', { name: 'save' });
+    const cancel = screen.getByRole('button', { name: 'cancel' });
+    expect(save).toHaveStyle({ minHeight: 48, minWidth: 48 });
+    expect(cancel).toHaveStyle({ minHeight: 48, minWidth: 48 });
+    await act(async () => {
+      fireEvent.changeText(field, 'ferry at\n16:40!');
+      fireEvent.press(save);
+    });
     await waitFor(async () => {
-      const rows = await h.store.loadRecord();
-      expect(rows.find((r) => r.id === m.id)?.body).toBe('ferry at 16:40');
+      expect(await h.store.getFragment(m.id)).toMatchObject({
+        body: 'ferry at\n16:40!', previousBody: 'ferry at 18:40', at: m.at,
+      });
     });
     h.db.close();
   });
