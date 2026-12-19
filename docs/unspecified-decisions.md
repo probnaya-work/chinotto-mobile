@@ -858,3 +858,14 @@ Adjacent compact thoughts share the space between them. Each row handles taps
 up to the midpoint of the visible gap, including the spacing around the
 scroll-focused thought. Headers and the capture edge keep their own space.
 Return inserts a newline when correcting wording. Save commits the correction.
+
+### Contact sharing on iPhone
+
+The share picker previews the selected text at 19 pt, with a 16 pt title, 15 pt contact rows,
+13 pt supporting copy, 12 pt italic attribution, 20 pt side insets and 44–48 pt action targets.
+The independent copy uses the same contour as its source. Outer strands stay still while inner
+strands move over 6.4 seconds. Reduce Motion stops the animation. Confirmation lights the
+recipient contour only after the send transaction completes. Received copies keep the contact
+name established at acceptance, separate from the editable body. Old copies have no sender
+information. The additive Firestore rules in the desktop repository must be available before
+distributing the updated client.
