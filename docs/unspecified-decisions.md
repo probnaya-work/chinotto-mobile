@@ -854,8 +854,7 @@ The desktop repository owns the Firestore rules. Publish the contact rules and t
 
 ## Touch targets and multiline corrections
 
-Even a one-line thought has a full-width touch target at least 48 points high in
-the Record. Actions under a selected thought and the correction editor use
-separate buttons at least 48 points high, with spacing and room to wrap.
-Return inserts a line break while correcting a thought. Save commits the
-current wording, and Cancel discards the draft.
+Adjacent compact thoughts share the space between them. Each row handles taps
+up to the midpoint of the visible gap, including the spacing around the
+scroll-focused thought. Headers and the capture edge keep their own space.
+Return inserts a newline when correcting wording. Save commits the correction.
