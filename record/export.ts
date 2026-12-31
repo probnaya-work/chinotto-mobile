@@ -164,7 +164,7 @@ export async function exportLocalRecord(db: RecordDb, signal?: AbortSignal, snap
     const zip = new RecordZipWriter({ writeBytes: (bytes) => output.writeBytesSync(bytes) });
     zip.start('chinotto-record/README.txt');
     zip.write(encoder.encode(
-      'Chinotto Record export\n\nrecord.txt is readable in date order. record.jsonl contains one JSON object per moment, including correction history, relationships, source metadata and audio filenames. audio/ contains original retained recordings. archived.jsonl contains older user-authored material preserved through migration. Restore this archive in a current Chinotto build to add its moments without replacing an existing Record. It contains private material; keep it somewhere you trust.\n'
+      'Chinotto Record export\n\nrecord.txt is readable in date order. record.jsonl contains one JSON object per thought, including correction history, relationships, source metadata and audio filenames. audio/ contains original retained recordings. archived.jsonl contains older user-authored material preserved through migration. Restore this archive in a current Chinotto build to add its thoughts without replacing your Record. This copy is private and unencrypted. Keep it somewhere you trust.\n'
     ));
     zip.end();
     zip.start('chinotto-record/manifest.json');

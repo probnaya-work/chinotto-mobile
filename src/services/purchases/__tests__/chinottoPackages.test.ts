@@ -15,6 +15,9 @@ describe('chinottoPackages', () => {
     expect(storeProductIdToKind('chinotto.pro.monthly')).toBe('monthly');
     expect(storeProductIdToKind('chinotto.pro.yearly')).toBe('yearly');
     expect(storeProductIdToKind('chinotto.pro.unlock')).toBe('lifetime');
+    expect(storeProductIdToKind('chinotto.pro:monthly')).toBe('monthly');
+    expect(storeProductIdToKind('chinotto.pro:yearly')).toBe('yearly');
+    expect(storeProductIdToKind('chinotto.pro:weekly')).toBeNull();
     expect(storeProductIdToKind('unknown')).toBeNull();
   });
 

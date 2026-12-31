@@ -7,10 +7,10 @@
  * distance. D3 and D4 remain identical on mobile. See `docs/unspecified-decisions.md` §3.3.
  */
 
-import type { TextStyle, ViewStyle } from 'react-native';
+import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 
 import { ink } from './tokens';
-import { paletteFor, type Palette } from './palette';
+import { darkFocus, paletteFor, type Palette } from './palette';
 import { type as typeStyle, type Width } from './type';
 import type { Tier } from '../model/bands';
 
@@ -23,28 +23,25 @@ export type TierSpec = {
   color: string;
   /** Lines before the text is cut. `null` = as many as it takes. */
   clamp: number | null;
-  /** Between moments inside a band. */
+  /** Minimum gap, split across the two neighbouring touch targets. */
   gap: number;
-  /** Below the band. */
+  /** Gap at a band boundary, including the space already inside the targets. */
   marginBottom: number;
 };
 
+// Short thoughts fill the tap target. Longer thoughts grow with the text.
+export const momentMinHeight = Platform.OS === 'ios' ? 44 : 48;
+
 export const TIERS: Record<Tier, TierSpec> = {
-  0: { size: 21, lineHeight: 1.28, tracking: -0.01, width: 100, color: ink.ink, clamp: 4, gap: 18, marginBottom: 22 },
-  1: { size: 17, lineHeight: 1.3, width: 88, color: ink.far, clamp: 2, gap: 9, marginBottom: 22 },
-  2: { size: 15, lineHeight: 1.3, width: 80, color: ink.dim, clamp: 1, gap: 7, marginBottom: 18 },
-  3: { size: 14, lineHeight: 1.3, width: 76, color: ink.meta, clamp: 1, gap: 6, marginBottom: 16 },
-  4: { size: 14, lineHeight: 1.3, width: 76, color: ink.meta, clamp: 1, gap: 6, marginBottom: 16 },
+  0: { size: 21, lineHeight: 1.28, tracking: -0.01, width: 100, color: ink.ink, clamp: 4, gap: 14, marginBottom: 14 },
+  1: { size: 17, lineHeight: 1.3, width: 88, color: ink.far, clamp: 2, gap: 9, marginBottom: 19 },
+  2: { size: 15, lineHeight: 1.3, width: 80, color: ink.dim, clamp: 1, gap: 7, marginBottom: 16 },
+  3: { size: 14, lineHeight: 1.3, width: 76, color: ink.meta, clamp: 1, gap: 6, marginBottom: 14 },
+  4: { size: 14, lineHeight: 1.3, width: 76, color: ink.meta, clamp: 1, gap: 6, marginBottom: 14 },
 };
 
-/** A small lift for the thought currently standing at the centre of the record. */
-export const FOCUSED_TIER_COLORS: Record<Tier, string> = {
-  0: '#e9e7e0',
-  1: '#d8d6cf',
-  2: '#cbc9c2',
-  3: '#b8b6af',
-  4: '#b8b6af',
-};
+/** The thought at the current reading position. */
+export const FOCUSED_TIER_COLORS = darkFocus;
 
 /**
  * The text style for a moment at a tier.
@@ -55,19 +52,23 @@ export const FOCUSED_TIER_COLORS: Record<Tier, string> = {
  */
 export function tierTextStyle(
   tier: Tier,
-  options: { voice?: boolean; borrowedWords?: boolean; focused?: boolean; palette?: Palette; fontScale?: number } = {}
+  options: {
+    voice?: boolean;
+    borrowedWords?: boolean;
+    focused?: boolean;
+    adjacent?: boolean;
+    palette?: Palette;
+    fontScale?: number;
+  } = {}
 ): TextStyle {
   const spec = TIERS[tier];
   const palette = options.palette ?? paletteFor('dark');
-  const tones = [palette.ink.ink, palette.ink.far, palette.ink.dim, palette.ink.meta, palette.ink.meta];
+  const { ink } = palette;
   const quieted = tier === 0 && (options.voice || options.borrowedWords);
-  const color = options.focused
-    ? quieted
-      ? palette.focused[1]
-      : palette.focused[tier]
-    : quieted
-      ? palette.ink.far
-      : tones[tier];
+  const tones = [quieted ? ink.dim : ink.far, ink.dim, ink.dim, ink.meta, ink.meta];
+  let color = tones[tier];
+  if (options.adjacent) color = quieted ? ink.near : palette.adjacent;
+  if (options.focused) color = palette.focused[quieted ? 1 : tier];
   return typeStyle({
     size: spec.size,
     width: (options.fontScale ?? 1) >= 1.3 && spec.width < 88 ? 88 : spec.width,

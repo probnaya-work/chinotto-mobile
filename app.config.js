@@ -6,7 +6,7 @@ const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '.env'), quiet: true });
 
 const {
-  assertEasPaywallHasProductionRevenueCatIosKey,
+  assertEasPaywallHasStoreKey,
   parseEnableSyncPaywall,
 } = require('./scripts/easRevenueCatEnvGuard.cjs');
 const { assertIosArchiveHasFirebaseConfig } = require('./scripts/iosSyncEnvGuard.cjs');
@@ -30,7 +30,7 @@ module.exports = ({ config: expo }) => {
     assertGoogleSyncBuildEnv();
   }
   assertIosArchiveHasFirebaseConfig();
-  assertEasPaywallHasProductionRevenueCatIosKey();
+  assertEasPaywallHasStoreKey();
 
   const includeExperimentalIosHomeWidget = process.env.EXPO_PUBLIC_EXPERIMENTAL_IOS_HOME_WIDGET === '1';
 
@@ -53,7 +53,15 @@ module.exports = ({ config: expo }) => {
     );
 
   const { googleServicesFile: _unused, ...androidWithoutFirebase } = expo.android ?? {};
-  const android = androidFirebaseConfigured ? expo.android : androidWithoutFirebase;
+  const baseAndroid = androidFirebaseConfigured ? expo.android : androidWithoutFirebase;
+  const playBilling = process.env.EXPO_PUBLIC_ENABLE_ANDROID_PRO === '1'
+    && parseEnableSyncPaywall(process.env.EXPO_PUBLIC_ENABLE_PAYWALL)
+    && process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY?.trim().startsWith('goog_');
+  // Keep the default manifest free of billing. Play Billing declares this permission itself.
+  const android = playBilling ? {
+    ...baseAndroid,
+    blockedPermissions: baseAndroid?.blockedPermissions?.filter(p => p !== 'com.android.vending.BILLING'),
+  } : baseAndroid;
   const iosGoogleClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim();
   if (process.env.EXPO_PUBLIC_ENABLE_GOOGLE_SYNC === '1' && iosGoogleClientId) {
     plugins.push([

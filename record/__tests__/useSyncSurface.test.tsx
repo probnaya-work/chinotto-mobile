@@ -44,8 +44,8 @@ it('waits for the current iPhone before showing older registrations and their re
   await act(async () => { await result.current.refresh(); });
   expect(result.current.deviceListReady).toBe(true);
   expect(result.current.devices).toEqual([
-    { id: 'current', name: 'iPhone', lastSeen: 'now', isThisDevice: true },
-    { id: 'old', name: 'iPhone', lastSeen: 'last seen yesterday', isThisDevice: false },
+    { id: 'current', name: 'iPhone', lastSeenAt: clock, lastSeen: 'now', isThisDevice: true },
+    { id: 'old', name: 'iPhone', lastSeenAt: old.lastSeenAt, lastSeen: 'last seen yesterday', isThisDevice: false },
   ]);
   act(() => result.current.askRemoveDevice('current'));
   expect(result.current.confirming).toBeNull();

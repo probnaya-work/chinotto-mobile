@@ -21,22 +21,22 @@ export function lineOf(focus: Material, material: Material[]): Material[] {
     .sort((a, b) => a.at - b.at);
 }
 
-/** `a fragment · 12 mar 2024` / `a line · 7 moments · 2019 → today`. */
+/** `a thought · 12 mar 2024` / `a line · 7 thoughts · 2019 → today`. */
 export function lineHeading(line: Material[], focus: Material, now: number): string {
-  if (line.length <= 1) return `a fragment · ${fullDate(focus.at)}`;
+  if (line.length <= 1) return `a thought · ${fullDate(focus.at)}`;
   const first = line[0];
   const last = line[line.length - 1];
   const endsToday = dayLabel(last.at, now) === 'today';
-  return `a line · ${line.length} moments · ${new Date(first.at).getFullYear()} → ${
+  return `a line · ${line.length} thoughts · ${new Date(first.at).getFullYear()} → ${
     endsToday ? 'today' : new Date(last.at).getFullYear()
   }`;
 }
 
-/** The meta a D0 row shows for a line: `↳ a line · 7 moments · since mar 2023`. */
+/** The meta a D0 row shows for a line: `↳ a line · 7 thoughts · since mar 2023`. */
 export function lineMeta(line: Material[], now: number): string | null {
   if (line.length <= 1) return null;
   const earliest = Math.min(...line.map((m) => m.at));
-  return `↳ a line · ${line.length} moments · since ${monthLabel(earliest, now, true)}`;
+  return `↳ a line · ${line.length} thoughts · since ${monthLabel(earliest, now, true)}`;
 }
 
 /** A fold marker in place of the middle of a long line. */

@@ -20,7 +20,7 @@
       "internalID" : "6761345545",
       "localizations" : [
         {
-          "description" : "Unlock sync forever",
+          "description" : "Chinotto Pro lifetime access",
           "displayName" : "Chinotto Pro",
           "locale" : "en_US"
         }
@@ -133,7 +133,7 @@
           "codeOffers" : [
 
           ],
-          "displayPrice" : "4.99",
+          "displayPrice" : "3.99",
           "familyShareable" : false,
           "groupNumber" : 1,
           "internalID" : "6761345388",
@@ -155,7 +155,7 @@
           ],
           "localizations" : [
             {
-              "description" : "Unlock sync and full access across devices",
+              "description" : "300 Ask with AI questions per month",
               "displayName" : "Chinotto Pro",
               "locale" : "en_US"
             }
@@ -185,7 +185,7 @@
           ],
           "localizations" : [
             {
-              "description" : "Unlock sync and full access across devices",
+              "description" : "300 Ask with AI questions per month",
               "displayName" : "Chinotto Pro",
               "locale" : "en_US"
             }

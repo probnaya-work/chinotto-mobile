@@ -13,7 +13,7 @@ Capture them instantly — without projects, folders, or workspaces.
 Structure can come later — when you revisit on desktop.
 
 Local-first. Capture and local reading work offline.
-Optional sync with Chinotto desktop on iOS (Chinotto Pro).
+In the next mobile version, optional sync and contact sharing are free. Reminders are free on iPhone. The test service allows five questions per month or 300 with Chinotto Pro per account. Production allowances are configured separately.
 
 The iPhone 3.0.1 release adds [Chinotto Quiet](docs/quiet.md). See the [release notes](docs/release-notes.md) for its scope and verification status.
 
@@ -46,7 +46,7 @@ The upcoming Android app receives the shared Record and runtime improvements alo
 - **Local storage** — the Record starts on your device in SQLite
 - **Export** — a user-initiated ZIP of the Record, correction history and original audio; no account or subscription needed
 - **Restore** — preview a Chinotto archive and add missing moments without duplicating existing ones; a local recovery copy precedes the merge
-- **Account deletion** — when signed in for sync, remove cloud data from Settings → Account
+- **Account deletion** — when signed in for sync, remove the synced Record from Settings → privacy & protection → delete cloud account
 
 See [Privacy](docs/privacy.md) for local storage, optional sync, and analytics.
 

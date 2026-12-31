@@ -163,17 +163,17 @@ describe('a Line', () => {
 
   it('heads a fragment with its date and a line with its span', () => {
     const lone = corpus.find((m) => m.lineId === null)!;
-    expect(lineHeading([lone], lone, NOW)).toMatch(/^a fragment · \d{1,2} \w{3} \d{4}$/);
+    expect(lineHeading([lone], lone, NOW)).toMatch(/^a thought · \d{1,2} \w{3} \d{4}$/);
 
     const line = lineOf(anyOfLine, corpus);
     expect(lineHeading(line, anyOfLine, NOW)).toMatch(
-      /^a line · \d+ moments · \d{4} → (today|\d{4})$/
+      /^a line · \d+ thoughts · \d{4} → (today|\d{4})$/
     );
   });
 
   it('states a line on a row as a count and a start', () => {
     const line = lineOf(anyOfLine, corpus);
-    expect(lineMeta(line, NOW)).toBe(`↳ a line · ${line.length} moments · since mar 2021`);
+    expect(lineMeta(line, NOW)).toBe(`↳ a line · ${line.length} thoughts · since mar 2021`);
     expect(lineMeta([anyOfLine], NOW)).toBeNull();
   });
 

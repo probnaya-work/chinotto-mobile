@@ -17,7 +17,8 @@ import { useRecordTheme, AppearanceProvider } from './record/ui/appearance';
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Linking, NativeModules, Platform, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
-import Constants from 'expo-constants';
+import { modelName } from 'expo-device';
+import { deviceIdentity } from './record/deviceIdentity';
 import { useIncomingShare } from 'expo-sharing';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
@@ -62,19 +63,14 @@ import { startBackgroundSync } from './sync/syncEngine';
 import { signOut as firebaseSignOut } from 'firebase/auth';
 
 import {
-  getCachedHasSyncEntitlement,
   loadSubscriptionState,
 } from './monetization/subscriptionState';
-import { isPaywallEnabled } from './monetization/paywallConfig';
-import { openSyncPurchaseFlow } from './monetization/syncPurchaseFlow';
 import { AppleUserCanceledError, enableAppleSyncWithFirebase } from './auth/enableAppleSync';
 import { createFirebaseAppleCredential } from './auth/appleSignInCredential';
 import { createFirebaseGoogleCredential, GoogleUserCanceledError } from './auth/googleSignInCredential';
 import { googleOAuthClients } from './auth/googleSyncConfig';
 import { assertSyncUser, linkSyncProvider, reauthenticateSyncUser, signInForSync, type SyncProvider } from './auth/mobileSyncIdentity';
 import { bindAndroidSyncAccount, clearAndroidSyncAccount, isAndroidSyncAccount, loadAndroidSyncAccount, savedAndroidSyncAccount } from './sync/androidSyncAccount';
-import { loadCurrentChinottoOffering } from './src/services/purchases/offerings';
-import { restorePurchases } from './src/services/purchases/revenueCat';
 import { processSyncQueue } from './sync/syncEngine';
 import { flushSyncTombstoneOutbox } from './sync/tombstoneFlush';
 import { flushSyncUserThemeOutbox } from './sync/userThemeFlush';
@@ -117,7 +113,7 @@ const CAPABILITIES = capabilitiesFor(Platform.OS, ANDROID_GOOGLE_SYNC);
  * an invented name.
  */
 const deviceName = (): string =>
-  (Constants.deviceName as string | undefined)?.trim() || `this ${CAPABILITIES.deviceNoun}`;
+  modelName?.trim() || `this ${CAPABILITIES.deviceNoun}`;
 
 /**
  * Turning sync on and off, as the shipping app does it.
@@ -128,29 +124,6 @@ const deviceName = (): string =>
  * rather than what this surface prefers.
  */
 const syncAccount: SyncAccountPorts = {
-  paywallEnabled: () => !ANDROID_GOOGLE_SYNC && isPaywallEnabled(),
-  hasSyncAccess: () => getCachedHasSyncEntitlement(),
-
-  loadPlans: async () => {
-    const offering = await loadCurrentChinottoOffering();
-    // `null` means the offering could not be read at all, which is different from an
-    // offering that exists and sells nothing.
-    return offering.ok ? offering.packages : null;
-  },
-
-  purchase: (kind, preloaded) =>
-    openSyncPurchaseFlow({
-      packageKind: kind,
-      ...(preloaded.length > 0 ? { preloadedPackages: preloaded } : {}),
-    }),
-
-  restore: async () => {
-    const info = await restorePurchases();
-    // A null `info` means the store was never reached; an entitlement that is still absent
-    // after a successful call means there was genuinely nothing to restore.
-    return { hasAccess: getCachedHasSyncEntitlement(), reached: info != null };
-  },
-
   signInWithApple: async () => {
     try {
       await enableAppleSyncWithFirebase();
@@ -296,17 +269,6 @@ function RecordRootContent() {
     void setCurrentAppIconVariantId(next);
   }, []);
 
-  /**
-   * Permission state is read without prompting. An unanswered state remains `ask`; the
-   * circle raises the system sheet once, separately from recording, and stores its answer.
-   */
-  /**
-   * Whether the subscription state has been read at all.
-   *
-   * Not the same as "subscribed": until this is true nothing is known, and the sync surface
-   * must not claim either way. It gates the paywall the same way it does in the shipping
-   * app, so a plan sheet is never drawn against an unread entitlement.
-   */
   /** This install's identity. Generated once, never regenerated — see `record/devices.ts`. */
   const [thisDevice, setThisDevice] = useState<ThisDevice | null>(null);
   const [deviceRegistrationRevision, refreshRegisteredDevices] = useReducer((n: number) => n + 1, 0);
@@ -342,7 +304,7 @@ function RecordRootContent() {
   useEffect(() => {
     let alive = true;
     void (async () => {
-      // Local flags first, so the gate is answerable offline; RevenueCat then corrects it.
+      // Load local state before resuming account work. Sync never waits for the store.
       await loadSubscriptionState().catch(() => {});
       if (ANDROID_GOOGLE_SYNC) {
         await Promise.allSettled([loadAndroidSyncAccount(), getOrInitAuth().authStateReady()]);
@@ -426,6 +388,7 @@ function RecordRootContent() {
   }, [sharePayloads]);
 
   useEffect(() => {
+    let retry: ReturnType<typeof setTimeout> | undefined;
     let alive = true;
     void (async () => {
       // `getDatabase` runs the ladder. Nothing renders before it resolves, because a
@@ -434,14 +397,20 @@ function RecordRootContent() {
       await recoverInterruptedRestores(opened);
       if (!alive) return;
       setDb(opened);
-      const registered = await ensureThisDevice(opened as unknown as RecordDb, {
-        newId: randomUUID,
-        deviceName: () => deviceName(),
-        now: Date.now,
-      });
-      if (alive) setThisDevice(registered);
+      const register = async () => {
+        try {
+          const registered = await ensureThisDevice(opened as unknown as RecordDb, {
+            newId: randomUUID, deviceName, now: Date.now,
+          }, deviceIdentity);
+          if (alive) setThisDevice(registered);
+        } catch {
+          if (alive) retry = setTimeout(register, 15000);
+        }
+      };
+      await register();
     })();
     return () => {
+      if (retry) clearTimeout(retry);
       alive = false;
     };
   }, []);

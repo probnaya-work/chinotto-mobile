@@ -454,3 +454,20 @@ describe('what arrives over the wire', () => {
     h.db.close();
   });
 });
+
+it('retains the chosen final newline and the original wording after a repeated sync', async () => {
+  const { db, store, bridge, tick } = await fresh();
+  const m = await store.capture({body:'first'});
+  await bridge.mirrorFragment(m.id);
+  const remote = {id:m.id,text:'first\n',createdAt:new Date(T0).toISOString()};
+  await bridge.projectEntry(remote);
+  const [found] = await bridge.openConflicts();
+  tick(60000);
+  await bridge.projectEntry(remote);
+  expect((await bridge.openConflicts())[0].noticedAt).toBe(found.noticedAt);
+  await bridge.resolveConflict(m.id,'remote',store.correct);
+  await bridge.mirrorFragment(m.id);
+  expect((await entries(db))[0].text).toBe(remote.text);
+  expect((await store.wordingHistory(m.id)).map(r=>r.body)).toEqual(['first','first\n']);
+  db.close();
+});

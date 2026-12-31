@@ -1,14 +1,7 @@
-/**
- * The record stops where the edge begins.
- *
- * The edge is opaque and in front of the record, and it is not one height: it grows with
- * every notice stacked over the capture row, and again with every line the field gains. The
- * record reserved a constant for it — the height of the quietest case — so in every other
- * case the newest material was simply covered. On a phone that read as a thought cut off
- * mid-line, with the undo notice sitting just under the cut.
- */
-
+// Capture floats over scrolled rows. The resting position of the newest
+// thought must still clear the entire measured capture area.
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { openTestDb } from '../__testsupport__/nodeSqliteDb';
@@ -34,11 +27,13 @@ const defaults = {
   update: { soft: false, availableVersion: null, onUpdate: jest.fn(), onLater: jest.fn() },
 };
 
-/** The viewport's floor, as a number of points above the bottom of the screen. */
 function floor(): number {
-  const style = screen.getByTestId('record-viewport').props.style;
-  const bottom = (Array.isArray(style) ? Object.assign({}, ...style) : style).bottom;
-  return typeof bottom === 'number' ? bottom : bottom.__getValue();
+  const list = screen.getByTestId('record-scroll');
+  const reserved = StyleSheet.flatten(list.props.contentContainerStyle).paddingTop;
+  const glass = screen.getByTestId('capture-backdrop', { includeHiddenElements: true });
+  expect(StyleSheet.flatten(glass.props.style).height).toBe(reserved);
+  expect(glass.props.pointerEvents).toBe('none');
+  return reserved;
 }
 
 function reportEdgeHeight(height: number) {
@@ -61,8 +56,16 @@ describe('how much room the record leaves the edge', () => {
     expect(floor()).toBe(frame.bottom);
   });
 
+  it('keeps multiline capture and its backdrop aligned without shortening the scroll view', () => {
+    const viewport = () => StyleSheet.flatten(screen.getByTestId('record-viewport').props.style).bottom;
+    const initial = viewport();
+    act(() => reportEdgeHeight(284));
+    expect(floor()).toBe(284);
+    expect(viewport()).toEqual(initial);
+  });
+
   it('gets out of the way when the edge grows', () => {
-    // A notice over a capture row: taller than the constant, and opaque.
+    // The reservation grows with notices and multiline input.
     act(() => reportEdgeHeight(frame.bottom + 48));
     expect(floor()).toBe(frame.bottom + 48);
   });

@@ -136,8 +136,8 @@ describe('entryRepository', () => {
     });
 
     it('rejects empty or whitespace-only input', async () => {
-      await expect(saveEntry('')).rejects.toThrow('Cannot save empty entry');
-      await expect(saveEntry('   \t  ')).rejects.toThrow('Cannot save empty entry');
+      await expect(saveEntry('')).rejects.toThrow('Cannot save an empty thought');
+      await expect(saveEntry('   \t  ')).rejects.toThrow('Cannot save an empty thought');
       expect(withTransactionAsync).not.toHaveBeenCalled();
       expect(runAsync).not.toHaveBeenCalled();
       expect(mockInsertPendingSyncItem).not.toHaveBeenCalled();
@@ -169,10 +169,10 @@ describe('entryRepository', () => {
     });
 
     it('rejects empty text and missing entries', async () => {
-      await expect(updateEntryText('e1', '   ')).rejects.toThrow('Cannot save empty entry');
+      await expect(updateEntryText('e1', '   ')).rejects.toThrow('Cannot save an empty thought');
 
       getFirstAsync.mockResolvedValueOnce(null);
-      await expect(updateEntryText('missing', 'hello')).rejects.toThrow('Entry not found');
+      await expect(updateEntryText('missing', 'hello')).rejects.toThrow('Thought not found');
     });
   });
 
@@ -364,7 +364,7 @@ describe('entryRepository', () => {
     it('rejects when entry id is missing', async () => {
       getFirstAsync.mockResolvedValueOnce(undefined);
 
-      await expect(deleteEntry('missing')).rejects.toThrow('Entry not found');
+      await expect(deleteEntry('missing')).rejects.toThrow('Thought not found');
       expect(withTransactionAsync).toHaveBeenCalled();
     });
 

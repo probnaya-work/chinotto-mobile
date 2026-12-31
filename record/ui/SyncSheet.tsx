@@ -1,7 +1,7 @@
 /**
  * Sync: one sheet, every state.
  *
- * Six of them, and the sheet is the same sheet throughout — off, choosing a plan, signing in,
+ * The sheet stays in place through sign-in,
  * connecting, on (with or without another device, online or offline), sign-in expired, and
  * one moment worded twice. Nothing here is a separate screen, because they are all the same
  * question seen at different moments.
@@ -13,20 +13,20 @@
  * genuinely unknown — which is exactly why this asks instead of resolving.
  */
 
+import { deviceGroups } from '../deviceGroups';
+import { useSwipe } from './Swipe';
 import { useRecordTheme } from './appearance';
 import React from 'react';
-import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Animated, Image, StyleSheet, Pressable, ScrollView, Text, View } from 'react-native';
 import { AppleAuthenticationButton, AppleAuthenticationButtonStyle, AppleAuthenticationButtonType } from 'expo-apple-authentication';
 import { useFonts } from 'expo-font';
 
-import { PRIVACY_POLICY_URL, TERMS_OF_USE_URL } from '../../monetization/legalLinks';
 import { dayLabel, fmtTime, sameDay } from '../model/time';
 
 import { face, type } from './type';
 
 export type SyncState =
   | 'off'
-  | 'plan'
   | 'sign-in'
   | 'connecting'
   | 'checking'
@@ -39,6 +39,7 @@ export type SyncDevice = {
   name: string;
   /** `now`, `a moment ago`, `last seen 16:38`. Never invented. */
   lastSeen: string;
+  lastSeenAt?: number | null;
   isThisDevice: boolean;
 };
 
@@ -57,12 +58,6 @@ export type SyncSheetProps = {
   pending: number;
   onClose: () => void;
 
-  plans: { id: string; name: string; price: string; note: string }[];
-  chosenPlan: string;
-  onPickPlan: (id: string) => void;
-  planCta: string;
-  onContinueWithPlan: () => void;
-  onRestore: () => void;
   errorMessage: string | null;
   pendingWarning?: string | null;
 
@@ -77,6 +72,7 @@ export type SyncSheetProps = {
   linkCopyLabel: string;
   onCopyLink: () => void;
   confirming: 'device' | 'stop' | null;
+  confirmingDeviceSeen?: string | null;
   confirmingDeviceName: string | null;
   onAskRemoveDevice: (id: string) => void;
   onRemoveDevice: () => void;
@@ -94,26 +90,17 @@ export type SyncSheetProps = {
 
 
 
-/**
- * A standalone link that can actually be hit.
- *
- * Fourteen-point text is about twenty points tall, and `restore a purchase` is on the one
- * surface where missing costs somebody money or a subscription they already own. The padding
- * grows the touch target to the platform's forty-four; the negative margin gives the space
- * back, so nothing moves. Links that sit *inside* a sentence are left alone — they belong to
- * the line they are in, and cannot be boxed without breaking it.
- */
+// Increase the hit area of a standalone text link without moving its neighbours.
 const linkPad = { paddingVertical: 12, marginVertical: -12 } as const;
 
 export function SyncSheet(props: SyncSheetProps) {
   const { ink, rule, SURFACE, veil } = useRecordTheme();
 
-  const pendingLine = props.pending === 1 ? '1 moment is' : `${props.pending} moments are`;
+  const swipe = useSwipe('down', props.onClose, props.state === 'connecting');
+  const pendingLine = props.pending === 1 ? '1 thought is' : `${props.pending} thoughts are`;
 
   return (
-    <Pressable
-      onPress={props.onClose}
-      accessible={false}
+    <View
       style={{
         position: 'absolute',
         top: 0,
@@ -125,12 +112,12 @@ export function SyncSheet(props: SyncSheetProps) {
         justifyContent: 'flex-end',
       }}
     >
-      <Pressable
-        // The sheet itself does not close when tapped; only the field behind it does.
-        onPress={() => {}}
-        accessible={false}
+      <Pressable onPress={props.onClose} accessible={false} style={StyleSheet.absoluteFill} />
+      <Animated.View {...swipe.handlers} testID="sync-swipe"
         accessibilityViewIsModal
+        onAccessibilityEscape={props.onClose}
         style={{
+          transform: [{ translateY: swipe.offset }],
           backgroundColor: SURFACE,
           borderTopWidth: 1,
           borderTopColor: rule.line,
@@ -154,12 +141,10 @@ export function SyncSheet(props: SyncSheetProps) {
           </Pressable>
         </View>
 
-        <ScrollView showsVerticalScrollIndicator={false}>
+        <ScrollView {...swipe.scrollProps} showsVerticalScrollIndicator={false}>
           {props.conflict ? (
             <Conflict {...props} conflict={props.conflict} />
-          ) : props.state === 'plan' || props.state === 'off' ? (
-            <Plan {...props} />
-          ) : props.state === 'sign-in' ? (
+          ) : props.state === 'off' || props.state === 'sign-in' ? (
             <SignIn {...props} />
           ) : props.state === 'connecting' ? (
             <Connecting {...props} />
@@ -181,96 +166,7 @@ export function SyncSheet(props: SyncSheetProps) {
             <On {...props} pendingLine={pendingLine} />
           )}
         </ScrollView>
-      </Pressable>
-    </Pressable>
-  );
-}
-
-function Plan(props: SyncSheetProps) {
-  const { ink, agency, rule } = useRecordTheme();
-  const body = type({ size: 16, width: 94, lineHeight: 1.4, color: ink.near });
-  const quiet = type({ size: 14, width: 90, lineHeight: 1.4, color: ink.meta });
-
-  return (
-    <View style={{ gap: 18 }}>
-      <Text
-        style={type({ size: 22, width: 100, lineHeight: 1.3, tracking: -0.01, color: ink.ink })}
-      >
-        the record can follow you to your mac.
-      </Text>
-      <Text style={body}>
-        local by default. sync is the one thing chinotto charges for — it pays for the server
-        the record travels through.
-      </Text>
-
-      <View style={{ gap: 10 }}>
-        {props.plans.map((plan) => (
-          <Pressable
-            key={plan.id}
-            onPress={() => props.onPickPlan(plan.id)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: props.chosenPlan === plan.id }}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 14,
-              minHeight: 52,
-              paddingVertical: 8,
-              paddingHorizontal: 16,
-              borderWidth: 1,
-              borderColor: props.chosenPlan === plan.id ? agency.ink : rule.line,
-            }}
-          >
-            <View
-              style={{
-                width: 8,
-                height: 8,
-                borderWidth: 1,
-                borderColor: ink.meta,
-                backgroundColor: props.chosenPlan === plan.id ? agency.ink : 'transparent',
-              }}
-            />
-            <Text style={type({ size: 16, width: 94, color: ink.ink })}>{plan.name}</Text>
-            <Text style={quiet}>{plan.note}</Text>
-            <Text
-              style={[type({ size: 16, width: 94, color: ink.ink }), { marginLeft: 'auto' }]}
-            >
-              {plan.price}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <Filled label={props.planCta} onPress={props.onContinueWithPlan} />
-
-      <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
-        <Text onPress={props.onRestore} style={[quiet, linkPad]}>
-          restore a purchase
-        </Text>
-        <Text
-          onPress={() => void Linking.openURL(TERMS_OF_USE_URL)}
-          accessibilityRole="link"
-          style={[quiet, linkPad]}
-        >
-          terms
-        </Text>
-        <Text
-          onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)}
-          accessibilityRole="link"
-          style={[quiet, linkPad]}
-        >
-          privacy
-        </Text>
-        <Text onPress={props.onClose} style={[quiet, linkPad, { marginLeft: 'auto' }]}>
-          not now
-        </Text>
-      </View>
-
-      {props.errorMessage ? (
-        <Text style={type({ size: 14, width: 90, lineHeight: 1.4, color: ink.far })}>
-          {props.errorMessage}
-        </Text>
-      ) : null}
+      </Animated.View>
     </View>
   );
 }
@@ -291,8 +187,8 @@ function SignIn(props: SyncSheetProps) {
       </Text>
       <Text style={body}>
         {google || both
-          ? 'sync sends your words, dates and links to your cloud record. recordings stay on this phone.'
-          : 'apple id only. chinotto never sees a password, and the record is tied to nothing else.'}
+          ? 'sync and sharing are free. signing in syncs your Record, including text, dates, links and earlier wording. original audio stays out of sync.'
+          : 'signing in with Apple syncs text, dates, links and earlier wording. original audio stays out of sync.'}
       </Text>
       {google ? (
         <Text style={quiet}>already sync with Apple? link Google to your Record on your iPhone or Mac first.</Text>
@@ -406,6 +302,9 @@ function On(props: SyncSheetProps & { pendingLine: string }) {
   const body = type({ size: 16, width: 94, lineHeight: 1.4, color: ink.near });
   const quiet = type({ size: 14, width: 90, lineHeight: 1.4, color: ink.meta });
 
+  const [expanded, setExpanded] = React.useState(false);
+  const now = Date.now();
+  const { recent, earlier } = deviceGroups(props.devices, now, d => d.lastSeenAt === undefined ? now : d.lastSeenAt);
   const others = props.devices.filter((d) => !d.isThisDevice);
   const head = props.offline ? 'sync is on. the phone is offline.' : 'sync is on.';
   const showSetupHelp = !props.offline && props.justEnabled && props.deviceListReady && others.length === 0;
@@ -420,12 +319,12 @@ function On(props: SyncSheetProps & { pendingLine: string }) {
       <Text style={body}>
         {props.offline
           ? 'everything you leave still lands here first.'
-          : 'new moments go across in the background. nothing here waits on it.'}
+          : 'new thoughts sync in the background.'}
       </Text>
 
       {props.offline ? (
         <Text style={quiet}>
-          {`offline · ${props.pendingLine} waiting on the phone. they go the moment you’re back; nothing needs you.`}
+          {`offline · ${props.pendingLine} waiting to sync. sync resumes when you reconnect.`}
         </Text>
       ) : props.pending > 0 ? (
         <Text style={quiet}>{`${props.pendingLine} waiting to sync.`}</Text>
@@ -455,7 +354,7 @@ function On(props: SyncSheetProps & { pendingLine: string }) {
         >
           devices registered for sync
         </Text>
-        {props.devices.map((device) => (
+        {(expanded ? [...recent, ...earlier] : recent).map((device) => (
           <View key={device.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View
               style={{
@@ -466,25 +365,33 @@ function On(props: SyncSheetProps & { pendingLine: string }) {
             />
             <Text style={[type({ size: 16, width: 94, color: ink.near }), { flexShrink: 1 }]}>
               {device.isThisDevice ? `this ${props.deviceNoun}` : device.name}
+              {device.isThisDevice && /^iPhone .+/i.test(device.name) ? ` · ${device.name}` : ''}
             </Text>
             <Text style={quiet}>{device.lastSeen}</Text>
             {!device.isThisDevice ? (
               <Text
                 onPress={() => props.onAskRemoveDevice(device.id)}
-                style={[quiet, { marginLeft: 'auto', color: agency.quiet, fontFamily: face(90, { weight: agency.weight }) }]}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${device.name}, ${device.lastSeen}`}
+                style={[quiet, { marginLeft: 'auto', paddingVertical: 13, color: agency.quiet, fontFamily: face(90, { weight: agency.weight }) }]}
               >
                 remove
               </Text>
             ) : null}
           </View>
         ))}
+        {earlier.length > 0 && <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+          onPress={() => { props.onCancelConfirm(); setExpanded(v => !v); }}
+          style={{ minHeight: 46, justifyContent: 'center' }}>
+          <Text style={quiet}>{expanded ? 'hide earlier installations ↑' : `earlier installations · ${earlier.length} ↓`}</Text>
+        </Pressable>}
         {!props.deviceListReady ? <Text style={quiet}>checking devices…</Text> : null}
         {props.deviceListReady && others.length === 0 && !props.justEnabled ? (
           <Text style={quiet}>no other device yet.</Text>
         ) : null}
         {props.confirming === 'device' ? (
           <Text style={type({ size: 14, width: 90, lineHeight: 1.4, color: ink.far })}>
-            {`remove ${props.confirmingDeviceName ?? 'it'} from this record? what’s already on it stays; it just stops receiving. `}
+            {`remove ${props.confirmingDeviceName ?? 'it'}${props.confirmingDeviceSeen ? ' (' + props.confirmingDeviceSeen + ')' : ''} from this record? what’s already on it stays; it just stops receiving. `}
             <Text onPress={props.onRemoveDevice} style={{ color: agency.quiet, fontFamily: face(90, { weight: agency.weight }) }}>
               remove
             </Text>
@@ -507,7 +414,7 @@ function On(props: SyncSheetProps & { pendingLine: string }) {
 
       {props.confirming === 'stop' ? (
         <Text style={type({ size: 14, width: 90, lineHeight: 1.4, color: ink.far })}>
-          {'stop syncing on this phone? the record stays here in full — it just stops travelling. '}
+          {'stop syncing on this phone? this phone keeps its Record. your cloud copy and other devices stay as they are. '}
           <Text onPress={props.onStop} style={{ color: agency.quiet, fontFamily: face(90, { weight: agency.weight }) }}>
             stop
           </Text>
@@ -570,11 +477,11 @@ function Conflict(props: SyncSheetProps & { conflict: WordingConflict }) {
       <Text
         style={type({ size: 22, width: 100, lineHeight: 1.3, tracking: -0.01, color: ink.ink })}
       >
-        one moment was worded twice
+        one thought has two versions
       </Text>
       <Text style={body}>
-        you corrected the same moment on both devices while they were apart. both wordings are
-        here; neither was thrown away.
+        both versions are saved.{props.conflict.localText.trim() === props.conflict.remoteText.trim()
+          ? ' Only the spacing at the beginning or end differs.' : ''}
       </Text>
 
       {sides.map((side) => (
@@ -608,7 +515,7 @@ function Conflict(props: SyncSheetProps & { conflict: WordingConflict }) {
         <Text onPress={props.onSettleConflict} style={{ color: agency.ink, fontFamily: face(90, { weight: agency.weight }) }}>
           that’s settled
         </Text>
-        {' · the other stays under the moment as earlier wording.'}
+        {' · the other version stays in this thought’s history.'}
       </Text>
     </View>
   );

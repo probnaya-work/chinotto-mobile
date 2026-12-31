@@ -26,16 +26,16 @@ describe('syncEntitlement', () => {
     await loadSubscriptionState();
   });
 
-  it('treats everyone as premium when paywall feature is off', () => {
-    expect(isPremiumUser()).toBe(true);
+  it('free sync does not grant Pro', () => {
+    expect(isPremiumUser()).toBe(false);
     expect(isSyncBlockedByPaywall()).toBe(false);
   });
 
-  it('blocks sync when paywall is on and user is not subscribed after hydration', async () => {
+  it('allows free sync when paywall is on and user is not subscribed after hydration', async () => {
     mockPaywall.mockReturnValue(true);
     await loadSubscriptionState();
     expect(isPremiumUser()).toBe(false);
-    expect(isSyncBlockedByPaywall()).toBe(true);
+    expect(isSyncBlockedByPaywall()).toBe(false);
   });
 
   it('allows sync when paywall is on and user is subscribed', async () => {

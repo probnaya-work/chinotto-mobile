@@ -111,8 +111,25 @@ export async function removeContact(db: Firestore, uid: string, other: string) {
   await batch.commit();
 }
 
+export async function blockedContacts(db: Firestore, uid: string): Promise<Contact[]> {
+  const snapshot = await getDocsFromServer(collection(db, 'users', uid, 'contactBlocks'));
+  return snapshot.docs.map(row => ({ uid: row.id, name: String(row.get('name')) }));
+}
+
+export async function blockContact(db: Firestore, uid: string, person: Contact, report: boolean) {
+  // The block, mutual disconnect and optional report succeed together.
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'users', uid, 'contacts', person.uid));
+  batch.delete(doc(db, 'users', person.uid, 'contacts', uid));
+  batch.set(doc(db, 'users', uid, 'contactBlocks', person.uid), { name: person.name });
+  if (report) batch.set(doc(collection(db, 'users', uid, 'reports')), {
+    kind: 'contact', other: person.uid, createdAt: serverTimestamp(),
+  });
+  await batch.commit();
+}
+
 export async function sendEntry(db: Firestore, uid: string, other: string, text: string, deliveryId: string) {
-  if (!text.trim()) throw new Error('Choose an entry with text.');
+  if (!text.trim()) throw new Error('Choose a thought with text.');
   const receipt = doc(db, 'users', uid, 'contactDeliveries', deliveryId);
   try {
     return await runTransaction(db, async tx => {
@@ -138,7 +155,7 @@ export async function sendEntry(db: Firestore, uid: string, other: string, text:
 
 export async function deleteContactData(db: Firestore, uid: string) {
   // Close the outstanding invitations and remove both ends of each relationship first.
-  for (const kind of ['contactInvites', 'contacts', 'contactDeliveries']) {
+  for (const kind of ['contactInvites', 'contacts', 'contactDeliveries', 'contactBlocks']) {
     const rows = query(collection(db, 'users', uid, kind), limit(100));
     for (;;) {
       const page = await getDocsFromServer(rows);

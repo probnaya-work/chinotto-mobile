@@ -86,9 +86,9 @@ export function openArchiveZip(source: ArchiveSource) {
         while ((index = buffer.indexOf('\n')) >= 0) {
           const line = buffer.slice(0, index); buffer = buffer.slice(index + 1);
           if (line.trim()) rows.push(JSON.parse(line));
-          if (rows.length > 100000) throw new Error('This archive contains too many moments.');
+          if (rows.length > 100000) throw new Error('This archive contains too many thoughts.');
         }
-        if (buffer.length > 2 * 1024 ** 2) throw new Error('A moment in this archive is too large.');
+        if (buffer.length > 2 * 1024 ** 2) throw new Error('A thought in this archive is too large.');
       };
       await this.extract(name, (chunk) => consume(decoder.decode(chunk, { stream: true })), signal);
       consume(decoder.decode());

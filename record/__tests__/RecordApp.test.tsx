@@ -8,9 +8,14 @@
  */
 
 import React from 'react';
-import { AppState, Appearance, Dimensions, Platform, ScrollView, Share, StatusBar, StyleSheet } from 'react-native';
+import { AppState, Appearance, Dimensions, Platform, ScrollView, StatusBar, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getStringAsync, setStringAsync } from 'expo-clipboard';
+import { askThought } from '../askThought';
+jest.mock('../askThought', () => ({
+  watchQuestionAccount: jest.fn(), reportReply: jest.fn(), askThought: jest.fn(),
+  questionAllowance: jest.fn(async () => ({remaining: 5, limit: 5, pro: false, proLimit: 300, inFlight: 0, resetsAt: '2035-01-01T00:00:00Z'})),
+  QuestionLimit: class extends Error {},
+}));
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { openTestDb } from '../__testsupport__/nodeSqliteDb';
@@ -675,7 +680,7 @@ describe('the record surface', () => {
     });
 
     expect(screen.queryByText('possible connection')).toBeNull();
-    await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'look for a connection' })); });
+    await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'find a connection' })); });
     expect(screen.getByText('possible connection')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^this thought .*three words/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^another thought .*clear conscience/ })).toBeTruthy();
@@ -694,7 +699,7 @@ describe('the record surface', () => {
     expect(judged).toEqual([{ related_id: 'f1', judgement: 'rejected', kind: 'connection' }]);
     expect(await h.store.connectionRejections('f1')).toEqual([mine.id]);
     expect(await h.store.connectionRejections('other')).toEqual([]);
-    await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'look for a connection' })); });
+    await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'find a connection' })); });
     expect(screen.getByText('no clear connection found')).toBeTruthy();
     h.db.close();
   });
@@ -708,11 +713,11 @@ describe('the record surface', () => {
     const view = await mount(h);
     await act(async () => { fireEvent.press(screen.getByText(mine.body)); });
     await act(async () => { fireEvent.press(screen.getByText(mine.body)); });
-    await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'look for a connection' })); });
+    await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'find a connection' })); });
     const passage = screen.getByRole('button', { name: /^another thought .*clear conscience/ });
     expect(passage.props.accessibilityLabel).toContain(fullDate(olderAt));
     await act(async () => { fireEvent.press(passage); });
-    expect(screen.getByText(`a fragment · ${fullDate(olderAt)}`)).toBeTruthy();
+    expect(screen.getByText(`a thought · ${fullDate(olderAt)}`)).toBeTruthy();
     expect(screen.queryByText('possible connection')).toBeNull();
     expect((await h.store.getFragment(other.id))?.lineId).toBeNull();
     view.unmount();
@@ -736,12 +741,12 @@ describe('the record surface', () => {
       if (iosVersion >= 26) {
         fireEvent.press(screen.getByRole('button', { name: 'thought actions' }));
       }
-      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'look for a connection' })); });
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'find a connection' })); });
       expect(screen.getByText('a possible similarity in meaning · compared on this device')).toBeTruthy();
       const passage = screen.getByRole('button', { name: /another thought .*Silence feels harder/ });
       expect(passage.props.accessibilityLabel).toContain(fullDate(earlier.at));
       await act(async () => { fireEvent.press(passage); });
-      expect(screen.getByText(`a fragment · ${fullDate(earlier.at)}`)).toBeTruthy();
+      expect(screen.getByText(`a thought · ${fullDate(earlier.at)}`)).toBeTruthy();
     } finally { view.unmount(); platformVersion.mockRestore(); h.db.close(); }
   });
 
@@ -763,7 +768,7 @@ describe('the record surface', () => {
       await act(async () => {
         view.rerender(<RecordApp {...defaults} {...props} bridge={h.bridge} privacy={{ ...privacy, locked: false }} />);
       });
-      expect(screen.getByText(`a fragment · ${fullDate(thought.at)}`)).toBeTruthy();
+      expect(screen.getByText(`a thought · ${fullDate(thought.at)}`)).toBeTruthy();
       expect(onReminderHandled).toHaveBeenCalledWith(reminderRequest, false);
     } finally { view.unmount(); h.db.close(); }
   });
@@ -819,7 +824,7 @@ describe('the record surface', () => {
       fireEvent.press(screen.getByText('the folder thing again'));
     });
     await waitFor(() => expect(screen.getByText('‹ Record')).toBeTruthy());
-    expect(screen.getByText(/^a fragment · /)).toBeTruthy();
+    expect(screen.getByText(/^a thought · /)).toBeTruthy();
     h.db.close();
   });
 
@@ -979,9 +984,9 @@ describe('the record surface', () => {
       await act(async () => { fireEvent.press(screen.getByText(quote.texts[0])); });
       expect(screen.getByText(`“${quote.texts[0]}”`)).toBeTruthy();
       expect(screen.getByRole('link', { name: 'open source · example.com' })).toBeTruthy();
-      expect(screen.getByText(`a fragment · ${fullDate(quote.capturedAtMs)}`)).toBeTruthy();
+      expect(screen.getByText(`a thought · ${fullDate(quote.capturedAtMs)}`)).toBeTruthy();
       await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'continue' })); });
-      const field = screen.getByLabelText('a new moment, dated now');
+      const field = screen.getByLabelText('a new thought, dated now');
       const draft = 'keep capture on one surface';
       await h.db.execAsync("CREATE TEMP TRIGGER fail_link BEFORE INSERT ON continuations BEGIN SELECT RAISE(ABORT, 'write failed'); END;");
       await act(async () => { fireEvent.changeText(field, draft); fireEvent(field, 'submitEditing'); });
@@ -1076,41 +1081,28 @@ describe('the record surface', () => {
       body: 'note for review', method: 'shared', origin: 'share', at: T0 - MS_DAY,
       encounter: { urlRaw: source, selectedText: 'Leave room for the first thought.' },
     });
-    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.dismissedAction, activityType: undefined });
-    jest.mocked(setStringAsync).mockClear();
+    jest.mocked(askThought).mockReset();
     const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue('18.0');
     const view = await mount(h);
     try {
       await act(async () => { fireEvent.press(screen.getByText(original.body)); });
       await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'ask with AI' })); });
-      expect(share).not.toHaveBeenCalled();
-      expect(setStringAsync).not.toHaveBeenCalled();
-      expect(getStringAsync).not.toHaveBeenCalled();
-      expect(screen.queryByLabelText('AI reply')).toBeNull();
-      expect(screen.queryByLabelText('reply source link')).toBeNull();
+      expect(askThought).not.toHaveBeenCalled();
       const question = 'How would this work on a small screen?';
       await act(async () => { fireEvent.changeText(screen.getByLabelText('question for AI'), question); });
-      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'share prompt' })); });
-      expect(share).toHaveBeenCalledWith({ message:
-        `My question:\n${question}\n\nContext for reference:\nSaved quotation:\nLeave room for the first thought.\n\nMy note:\n${original.body}`,
-      });
-      expect(await h.store.loadRecord()).toHaveLength(2);
-      expect(screen.getByDisplayValue(question)).toBeTruthy();
-
-      await act(async () => { fireEvent.press(screen.getByRole('checkbox', { name: 'include source link' })); });
-      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'copy prompt' })); });
-      expect(setStringAsync).toHaveBeenCalledWith(expect.stringContaining(`Source link:\n${source}`), { ios: { localOnly: true } });
-      expect(screen.getByText('prompt copied. paste it into your AI app.')).toBeTruthy();
       const reply = 'Keep the capture edge visible.\n' + 'A complete observation.\n'.repeat(500) + 'END REPLY';
       await h.db.execAsync("CREATE TEMP TRIGGER fail_ai_link BEFORE INSERT ON continuations BEGIN SELECT RAISE(ABORT, 'write failed'); END;");
-      await act(async () => { fireEvent.press(screen.getByTestId('paste-ai-reply'), { type: 'text', text: reply }); });
+      jest.mocked(askThought).mockResolvedValueOnce({answer: reply, truncated: false});
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Send to Google Gemini' })); });
+      expect(askThought).toHaveBeenCalledWith(question, 'Saved quotation:\nLeave room for the first thought.\n\nMy thought:\n' + original.body);
       expect(screen.getByText(reply)).toBeTruthy();
-      expect(screen.getByRole('alert')).toHaveTextContent('could not save the reply. try saving again.');
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Save with this thought' })); });
+      expect(screen.getByRole('alert')).toHaveTextContent(/Could not save this reply/);
       expect(await h.store.loadRecord()).toHaveLength(2);
 
       await h.db.execAsync('DROP TRIGGER fail_ai_link');
       await act(async () => {
-        const save = screen.getByRole('button', { name: 'try saving again' });
+        const save = screen.getByRole('button', { name: 'Save with this thought' });
         fireEvent.press(save);
         fireEvent.press(save);
       });
@@ -1122,8 +1114,7 @@ describe('the record surface', () => {
         .toEqual({ continues_id: original.id });
       expect(await h.store.getFragment(original.id)).toMatchObject({ body: original.body, url: source });
       expect(screen.getByText(/today.*AI reply/)).toBeTruthy();
-      expect(getStringAsync).not.toHaveBeenCalled();
-    } finally { view.unmount(); share.mockRestore(); version.mockRestore(); h.db.close(); }
+    } finally { view.unmount(); version.mockRestore(); h.db.close(); }
   });
 
   it('conceals the AI composer during relock and restores its draft after unlock', async () => {
@@ -1142,7 +1133,8 @@ describe('the record surface', () => {
       await act(async () => { fireEvent.changeText(screen.getByLabelText('question for AI'), question); });
       await h.db.execAsync("CREATE TEMP TRIGGER fail_ai_relock BEFORE INSERT ON continuations BEGIN SELECT RAISE(ABORT, 'write failed'); END;");
       const reply = 'A reply retained while the Record is locked.';
-      await act(async () => { fireEvent.press(screen.getByTestId('paste-ai-reply'), { type: 'text', text: reply }); });
+      jest.mocked(askThought).mockResolvedValueOnce({ answer: reply, truncated: false });
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Send to Google Gemini' })); });
       expect(screen.getByText(reply)).toBeTruthy();
       allowed = false;
       await act(async () => {
@@ -1156,11 +1148,11 @@ describe('the record surface', () => {
       await act(async () => {
         view.rerender(<RecordApp {...defaults} store={store} bridge={h.bridge} privacy={privacy} />);
       });
-      await waitFor(() => expect(screen.getByDisplayValue(question)).toBeTruthy());
+      await waitFor(() => expect(screen.getByText(question)).toBeTruthy());
       expect(screen.getByText(reply)).toBeTruthy();
       expect(await h.store.loadRecord()).toHaveLength(1);
       await h.db.execAsync('DROP TRIGGER fail_ai_relock');
-      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'try saving again' })); });
+      await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Save with this thought' })); });
       expect((await h.store.loadRecord()).filter((m) => m.origin === 'ai-reply')).toEqual([
         expect.objectContaining({ body: reply, lineId: moment.id }),
       ]);
@@ -1512,7 +1504,7 @@ describe('first-week Returns on the real Record', () => {
     expect((await h.store.returnStatus()).open).toBeNull();
 
     await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'continue' })); });
-    const continuation = screen.getByLabelText('a new moment, dated now');
+    const continuation = screen.getByLabelText('a new thought, dated now');
     await act(async () => {
       fireEvent.changeText(continuation, 'now I leave the window open');
       fireEvent(continuation, 'submitEditing');
@@ -1724,7 +1716,23 @@ describe('thought actions menu', () => {
     jest.useRealTimers();
   });
 
-  it('uses one menu to schedule and edit a reminder, enter quiet reading, and look for a connection', async () => {
+  it('opens the recipient picker only after choosing send to contact', async () => {
+    const h = harness();
+    await migrate(h.db);
+    const thought = await h.store.capture({ body: 'rain in the morning' });
+    const onShareEntry = jest.fn();
+    const view = await mount(h, { onShareEntry });
+    await act(async () => { fireEvent.press(screen.getByText(thought.body)); });
+    await act(async () => { fireEvent.press(screen.getByText(thought.body)); });
+    fireEvent.press(screen.getByRole('button', { name: 'thought actions' }));
+    expect(onShareEntry).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByRole('button', { name: 'send to contact' }));
+    expect(onShareEntry).toHaveBeenCalledTimes(1);
+    expect(onShareEntry).toHaveBeenCalledWith({ id: thought.id, body: thought.body });
+    view.unmount();
+  });
+
+  it('uses one menu to schedule and edit a reminder, enter quiet reading, and find a connection', async () => {
     const h = harness();
     await migrate(h.db);
     await h.store.capture({ body: 'sorting is procrastination with a clear conscience' });
@@ -1737,7 +1745,7 @@ describe('thought actions menu', () => {
     expect(screen.queryByRole('button', { name: 'thought actions' })).toBeNull();
     await act(async () => { fireEvent.press(screen.getByText(thought.body)); });
     await act(async () => { fireEvent.press(screen.getByText(thought.body)); });
-    for (const name of ['remind me', 'quiet reading', 'look for a connection', 'ask with AI']) {
+    for (const name of ['remind me', 'quiet reading', 'find a connection', 'ask with AI']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
 
@@ -1748,7 +1756,7 @@ describe('thought actions menu', () => {
     await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'set reminder' })); });
     expect(await reminders.get(thought.id)).not.toBeNull();
     fireEvent.press(menu());
-    await act(async () => { fireEvent.press(screen.getByRole('button', { name: /^reminder · / })); });
+    await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'edit reminder' })); });
     expect(screen.getByRole('button', { name: /postpone one day/ })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'close' }));
 
@@ -1758,9 +1766,9 @@ describe('thought actions menu', () => {
     fireEvent.press(screen.getByRole('button', { name: 'exit quiet reading' }));
 
     fireEvent.press(menu());
-    await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'look for a connection' })); });
+    await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'find a connection' })); });
     expect(screen.getByRole('button', { name: /^another thought .*clear conscience/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'look for a connection' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'find a connection' })).toBeNull();
 
     view.unmount();
     h.db.close();
@@ -1791,7 +1799,7 @@ describe('thought actions menu', () => {
       fireEvent.press(menu());
       expect(screen.getByRole('button', { name: 'quiet reading' })).toBeTruthy();
       fireEvent.press(screen.getByRole('button', { name: 'continue' }));
-      expect(screen.getByLabelText('a new moment, dated now')).toBeTruthy();
+      expect(screen.getByLabelText('a new thought, dated now')).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'thought actions' })).toBeNull();
     } finally {
       view.unmount();
@@ -1812,7 +1820,7 @@ describe('quiet reading', () => {
     const view = await mount(h);
     await act(async () => { fireEvent.press(screen.getByText(current.body)); });
     await act(async () => { fireEvent.press(screen.getByText(current.body)); });
-    expect(screen.getByRole('button', { name: 'look for a connection' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'find a connection' })).toBeTruthy();
     const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
     fireEvent.scroll(screen.getByTestId('thought-reader'), { nativeEvent: { contentOffset: { x: 0, y: 120 } } });
 
@@ -1820,17 +1828,17 @@ describe('quiet reading', () => {
     expect(screen.getByRole('button', { name: 'exit quiet reading' })).toBeTruthy();
     expect(screen.queryByLabelText('capture')).toBeNull();
     expect(screen.getByText('past morning under the trees')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'look for a connection' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'find a connection' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'hold' })).toBeNull();
     fireEvent.scroll(screen.getByTestId('thought-reader'), { nativeEvent: { contentOffset: { x: 0, y: 40 } } });
 
     await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'continue' })); });
-    fireEvent.changeText(screen.getByLabelText('a new moment, dated now'), 'a draft in the same Line');
+    fireEvent.changeText(screen.getByLabelText('a new thought, dated now'), 'a draft in the same Line');
     await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'exit quiet reading' })); });
     await act(async () => { await jest.advanceTimersByTimeAsync(32); });
     expect(scrollTo).toHaveBeenLastCalledWith({ y: 120, animated: false });
     scrollTo.mockRestore();
-    expect(screen.getByLabelText('a new moment, dated now').props.value).toBe('a draft in the same Line');
+    expect(screen.getByLabelText('a new thought, dated now').props.value).toBe('a draft in the same Line');
     expect(screen.getByRole('button', { name: '‹ Record' })).toBeTruthy();
     expect(screen.getByLabelText('capture')).toBeTruthy();
     expect(await h.store.loadRecord()).toHaveLength(2);
@@ -1850,13 +1858,13 @@ describe('quiet reading', () => {
     await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'quiet reading' })); });
     fireEvent.scroll(screen.getByTestId('thought-reader'), { nativeEvent: { contentOffset: { x: 0, y: 80 } } });
     await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'continue' })); });
-    fireEvent.changeText(screen.getByLabelText('a new moment, dated now'), 'keep these exact words');
+    fireEvent.changeText(screen.getByLabelText('a new thought, dated now'), 'keep these exact words');
 
     unlocked = false;
     view.rerender(<RecordApp {...defaults} store={store} bridge={h.bridge} backRef={backRef}
       privacy={{ ...privacy, locked: true }} />);
     expect(screen.queryByText(thought.body)).toBeNull();
-    expect(screen.queryByLabelText('a new moment, dated now')).toBeNull();
+    expect(screen.queryByLabelText('a new thought, dated now')).toBeNull();
     expect(backRef.current?.()).toBe(false);
 
     unlocked = true;
@@ -1865,10 +1873,10 @@ describe('quiet reading', () => {
     });
     expect(screen.getByRole('button', { name: 'exit quiet reading' })).toBeTruthy();
     expect(screen.getByTestId('thought-reader').props.contentOffset).toEqual({ x: 0, y: 80 });
-    expect(screen.getByLabelText('a new moment, dated now').props.value).toBe('keep these exact words');
+    expect(screen.getByLabelText('a new thought, dated now').props.value).toBe('keep these exact words');
     await act(async () => { expect(backRef.current?.()).toBe(true); });
     expect(screen.queryByRole('button', { name: 'exit quiet reading' })).toBeNull();
-    expect(screen.getByLabelText('a new moment, dated now').props.value).toBe('keep these exact words');
+    expect(screen.getByLabelText('a new thought, dated now').props.value).toBe('keep these exact words');
     view.unmount(); h.db.close();
   });
 
@@ -1880,7 +1888,7 @@ describe('quiet reading', () => {
     await act(async () => { fireEvent.press(screen.getByText(thought.body)); });
     await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'quiet reading' })); });
     await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'continue' })); });
-    const draft = screen.getByLabelText('a new moment, dated now');
+    const draft = screen.getByLabelText('a new thought, dated now');
     await act(async () => {
       jest.setSystemTime(T0 + 60000);
       fireEvent.changeText(draft, 'the room finally felt like mine');
@@ -1922,10 +1930,10 @@ describe('quiet reading', () => {
 
       await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'quiet reading' })); });
       await act(async () => { fireEvent.press(continueButton()); });
-      const draft = screen.getByLabelText('a new moment, dated now');
+      const draft = screen.getByLabelText('a new thought, dated now');
       fireEvent.changeText(draft, 'the cup is still here');
       await act(async () => { setFontScale(3.5); });
-      expect(screen.getByLabelText('a new moment, dated now')).toBe(draft);
+      expect(screen.getByLabelText('a new thought, dated now')).toBe(draft);
       expect(draft.props.value).toBe('the cup is still here');
       expect(screen.getByRole('button', { name: 'exit quiet reading' })).toBeTruthy();
     } finally {

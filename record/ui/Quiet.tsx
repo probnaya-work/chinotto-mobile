@@ -1,3 +1,4 @@
+import { SwipeBack } from './Swipe';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, Text, View, type TextInputInstance } from 'react-native';
 import { initialWindowMetrics, SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -90,7 +91,8 @@ export function Quiet({ visible, openRequest, capture, onExit }: {
   };
 
   if (!visible) return null;
-  return <View testID="quiet" accessibilityViewIsModal style={{ position: 'absolute', inset: 0,
+  const leave = () => { dismissKeyboard(); onExit(); };
+  return <SwipeBack back={editing ? cancel : leave} disabled={saving || messaging} testID="quiet" accessibilityViewIsModal style={{ position: 'absolute', inset: 0,
     backgroundColor: SURFACE, zIndex: 12 }}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1,
       paddingTop: Math.max(insets.top, 54) + 18, paddingBottom: Math.max(insets.bottom, 24) + 18,
@@ -121,7 +123,7 @@ export function Quiet({ visible, openRequest, capture, onExit }: {
           style={{ minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' }}>
           <Text style={type({ size: 19, width: 94, weight: agency.weight, color: agency.ink })}>{messaging ? 'Opening Messages…' : 'Message'}</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to Record" onPress={() => { dismissKeyboard(); onExit(); }}
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to Record" onPress={leave}
           style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
           <Text style={type({ size: 15, width: 94, color: ink.meta })}>Back to Record</Text>
         </Pressable>
@@ -132,5 +134,5 @@ export function Quiet({ visible, openRequest, capture, onExit }: {
       anchored={false} onClearAnchor={() => {}} findSummary={null} recording={null} voice={false}
       onStartRecording={() => {}} onStopRecording={() => {}} onCancelRecording={() => {}}
       notices={[]} keyboardInset={keyboardInset} /> : null}
-  </View>;
+  </SwipeBack>;
 }

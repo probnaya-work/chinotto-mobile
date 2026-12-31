@@ -276,7 +276,8 @@ export function Edge(props: EdgeProps) {
             extrapolate: 'clamp',
           }),
           paddingHorizontal: 24,
-          backgroundColor: SURFACE,
+          // RecordMist draws the continuous frosted background behind this layer.
+          backgroundColor: props.captureOnly ? SURFACE : 'transparent',
           zIndex: 2,
         }}
       >

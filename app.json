@@ -3,14 +3,14 @@
     "name": "Chinotto",
     "owner": "bogart-labs",
     "slug": "chinotto-mobile",
-    "version": "3.1.5",
+    "version": "3.2.0",
     "scheme": "chinotto",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
-      "buildNumber": "64",
+      "buildNumber": "75",
       "bundleIdentifier": "com.chinotto.mobile",
       "googleServicesFile": "./GoogleService-Info.plist",
       "associatedDomains": ["applinks:getchinotto.app"],
@@ -35,14 +35,14 @@
         },
         "UIDeviceFamily": [1],
         "ITSAppUsesNonExemptEncryption": false,
-        "NSMicrophoneUsageDescription": "Chinotto uses the microphone so you can tap the circle and speak instead of typing. The recording itself is kept on this iPhone as part of your record, so you can hear a moment back later — not only read what was heard.",
+        "NSMicrophoneUsageDescription": "Chinotto uses the microphone so you can tap the circle and speak instead of typing. The recording itself is kept on this iPhone so you can listen to it later.",
         "NSPhotoLibraryUsageDescription": "Chinotto uses the iOS share sheet for items you explicitly choose to share. The system may request photo-library access in that flow; Chinotto does not browse your library or access photos in the background.",
         "NSSpeechRecognitionUsageDescription": "Chinotto turns what you say into text on this iPhone, as a first draft of the words. The recording stays on the device and remains the original.",
         "NSFaceIDUsageDescription": "Chinotto uses Face ID to open your protected Record. You can always capture a new thought without unlocking."
       }
     },
     "android": {
-      "versionCode": 10,
+      "versionCode": 17,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#141416",
@@ -88,6 +88,9 @@
       [
         "expo-build-properties",
         {
+          "android": {
+            "extraProguardRules": "# Expo constructs GLView reflectively. Keep the GL bridge in optimized release builds.\n-keep class expo.modules.gl.** { *; }"
+          },
           "ios": {
             "useFrameworks": "static",
             "deploymentTarget": "16.4"

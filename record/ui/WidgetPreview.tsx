@@ -9,6 +9,7 @@
  * demonstrate it: it closes settings and puts the caret in the field.
  */
 
+import { SwipeBack } from './Swipe';
 import { useRecordTheme } from './appearance';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -31,17 +32,13 @@ export function WidgetPreview(props: WidgetPreviewProps) {
   const { ink, rule, SURFACE, veil } = useRecordTheme();
 
   return (
+    <SwipeBack back={props.onClose} style={{ position: 'absolute', inset: 0, zIndex: 8 }}>
     <Pressable
       onPress={props.onClose}
       accessibilityLabel="close the widget preview"
       style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
+        flex: 1,
         backgroundColor: veil,
-        zIndex: 8,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: 24,
@@ -125,6 +122,7 @@ export function WidgetPreview(props: WidgetPreviewProps) {
         </Text>
       </View>
     </Pressable>
+    </SwipeBack>
   );
 }
 

@@ -1,7 +1,7 @@
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { Platform } from 'react-native';
 
-import { getSyncAccessPolicyDebug, hasSyncAccess } from '../monetization/syncAccessPolicy';
+import { hasSyncAccess } from '../monetization/syncAccessPolicy';
 import { isValidDesktopSyncSessionId } from '../linking/syncDeepLink';
 import { clearDesktopSyncSessionId, peekDesktopSyncSessionId } from '../linking/desktopSyncSessionStash';
 
@@ -26,7 +26,7 @@ export async function mirrorChinottoSyncAccessToFirestore(options?: {
    */
   forceInactive?: boolean;
 }): Promise<void> {
-  // The Android pilot has no store entitlement to mirror for this account.
+  // Only iOS handles the legacy desktop QR pairing mirror.
   if (Platform.OS === 'android' || !isFirebaseSyncConfigured()) {
     return;
   }
@@ -36,12 +36,6 @@ export async function mirrorChinottoSyncAccessToFirestore(options?: {
     return;
   }
   const active = options?.forceInactive === true ? false : hasSyncAccess();
-  if (__DEV__ && !active && !options?.forceInactive) {
-    console.warn('[chinotto sync] mirror: hasSyncAccess() is false — check paywall + subscription hydration + entitlement', {
-      ...getSyncAccessPolicyDebug(),
-      uid: user.uid,
-    });
-  }
   const db = getOrInitFirestore();
   const uid = user.uid;
 

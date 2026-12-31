@@ -190,6 +190,7 @@ jest.mock('@expo/ui/swift-ui', () => {
   const Passthrough = (p) => React.createElement(View, p, p.children);
   return {
     Host: Passthrough,
+    Divider: () => null,
     Image: () => null,
     Button: ({ label, onPress }) => React.createElement(Pressable, {
       accessibilityRole: 'button', accessibilityLabel: label, onPress,

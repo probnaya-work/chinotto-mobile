@@ -37,7 +37,7 @@ describe('retiring recall themes', () => {
     expect(archive!.body).toContain('boiler, deposit, radiator');
     expect(archive!.body).toContain('you filed it');
     expect(archive!.body).toContain('chinotto guessed');
-    expect(archive!.body).toContain('3 themes · 120 classified moments');
+    expect(archive!.body).toContain('3 themes · 120 classified thoughts');
     // And the readable copy is the same material.
     expect(written['chinotto-themes-archive.txt']).toBe(archive!.body);
     fx.db.close();

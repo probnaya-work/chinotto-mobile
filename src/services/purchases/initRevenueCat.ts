@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import Purchases, { LOG_LEVEL, type CustomerInfoUpdateListener } from 'react-native-purchases';
 
+import { androidProKey } from './proAvailability';
 import { isPaywallEnabled } from '../../../monetization/paywallConfig';
 
 function iosStoreKitVersionFromEnv():
@@ -37,8 +38,7 @@ let didConfigure = false;
  * - Verbose logs in development unless `EXPO_PUBLIC_REVENUECAT_QUIET` — then a no-op log handler is set
  *   **before** `configure` so the SDK does not attach the default `console.*` bridge (avoids LogBox banners).
  * - iOS: uses {@link REVENUECAT_IOS_API_KEY}.
- * - Android: never configures. Whether and how Android sells Chinotto Pro is undecided
- *   (`docs/unspecified-decisions.md` §10), so no key — in `.env` or on EAS — may switch it on.
+ * - Android: only in builds explicitly configured for Play checkout.
  * - Web / unsupported: no-op.
  *
  * Must run on a **development build** with native code (not Expo Go).
@@ -47,8 +47,8 @@ export function initRevenueCat(): void {
   if (didConfigure) {
     return;
   }
-  // Only the iPhone sells anything. Android and web never touch the native SDK at all.
-  if (Platform.OS !== 'ios') {
+  const androidKey = androidProKey();
+  if (Platform.OS !== 'ios' && !androidKey) {
     return;
   }
 
@@ -92,7 +92,7 @@ export function initRevenueCat(): void {
         ...(storeKitVersion != null ? { storeKitVersion } : {}),
       });
     } else {
-      return;
+      Purchases.configure({ apiKey: androidKey });
     }
 
     didConfigure = true;
@@ -115,7 +115,7 @@ export function initRevenueCat(): void {
  * App root: configure SDK (once) + initial CustomerInfo fetch into entitlement cache.
  */
 export async function bootstrapRevenueCat(): Promise<void> {
-  if (Platform.OS !== 'ios') return;
+  if (Platform.OS !== 'ios' && !androidProKey()) return;
   initRevenueCat();
   const info = await refreshEntitlementCacheFromRevenueCat();
   await logRevenueCatSubscriptionsAndProducts(info, 'bootstrap');

@@ -38,11 +38,11 @@ describe('syncAccessPolicy', () => {
     });
   });
 
-  it('blocks sync when paywall is on and user is not entitled after hydration', async () => {
+  it('allows free sync when paywall is on and user is not entitled after hydration', async () => {
     mockPaywall.mockReturnValue(true);
     await loadSubscriptionState();
-    expect(hasSyncAccess()).toBe(false);
-    expect(isSyncAccessBlocked()).toBe(true);
+    expect(hasSyncAccess()).toBe(true);
+    expect(isSyncAccessBlocked()).toBe(false);
   });
 
   it('allows sync when paywall is on and user is subscribed', async () => {

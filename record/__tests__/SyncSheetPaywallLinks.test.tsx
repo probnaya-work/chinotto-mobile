@@ -1,9 +1,7 @@
 import React from 'react';
-import { Linking } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { SyncSheet, type SyncSheetProps } from '../ui/SyncSheet';
-import { PRIVACY_POLICY_URL, TERMS_OF_USE_URL } from '../../monetization/legalLinks';
 
 jest.mock('expo-apple-authentication', () => {
   const { Pressable } = jest.requireActual('react-native');
@@ -16,22 +14,12 @@ jest.mock('expo-apple-authentication', () => {
   };
 });
 
-// The paywall must expose functional Privacy Policy and Terms of Use links (required by App
-// Review for any screen offering an auto-renewable subscription). Regression test for a bug
-// where "terms"/"privacy" were plain <Text> with no onPress and no URL anywhere in the app.
-
 function baseProps(overrides: Partial<SyncSheetProps> = {}): SyncSheetProps {
   return {
-    state: 'plan',
+    state: 'off',
     offline: false,
     pending: 0,
     onClose: jest.fn(),
-    plans: [{ id: 'yearly', name: 'yearly', price: '$29.99', note: '' }],
-    chosenPlan: 'yearly',
-    onPickPlan: jest.fn(),
-    planCta: 'continue',
-    onContinueWithPlan: jest.fn(),
-    onRestore: jest.fn(),
     errorMessage: null,
     onContinueWithSignIn: jest.fn(),
     connectingLine: '',
@@ -57,20 +45,10 @@ function baseProps(overrides: Partial<SyncSheetProps> = {}): SyncSheetProps {
   };
 }
 
-describe('SyncSheet paywall legal links', () => {
-  it('opens the Terms of Use URL when "terms" is pressed', () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    render(<SyncSheet {...baseProps()} />);
-    fireEvent.press(screen.getByText('terms'));
-    expect(openURL).toHaveBeenCalledWith(TERMS_OF_USE_URL);
-  });
-
-  it('opens the Privacy Policy URL when "privacy" is pressed', () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    render(<SyncSheet {...baseProps()} />);
-    fireEvent.press(screen.getByText('privacy'));
-    expect(openURL).toHaveBeenCalledWith(PRIVACY_POLICY_URL);
-  });
+it('shows sign-in immediately even on the first frame of the free sync sheet', () => {
+  render(<SyncSheet {...baseProps({ provider: 'both' })} />);
+  expect(screen.getByText(/sync and sharing are free/)).toBeTruthy();
+  expect(screen.queryByText(/restore a purchase/)).toBeNull();
 });
 
 it('keeps the Apple sign-in error visible beside the retry button', () => {
@@ -148,6 +126,23 @@ it('shows pending uploads on the connected device screen', () => {
   const pendingWarning = 'some history or links could not be sent · kept here; sync will retry';
   render(<SyncSheet {...baseProps({ state: 'on', pending: 1, pendingWarning })} />);
 
-  expect(screen.getByText('1 moment is waiting to sync.')).toBeTruthy();
+  expect(screen.getByText('1 thought is waiting to sync.')).toBeTruthy();
   expect(screen.getByText(pendingWarning)).toBeTruthy();
+});
+
+it('separates older registrations without merging recent phones or revoking anything', () => {
+  const now=Date.now();
+  const props=baseProps({state:'on', deviceListReady:true, devices:[
+    {id:'self',name:'iPhone 15',lastSeen:'now',lastSeenAt:now,isThisDevice:true},
+    {id:'other',name:'iPhone 15',lastSeen:'a moment ago',lastSeenAt:now-30000,isThisDevice:false},
+    {id:'old',name:'iPhone',lastSeen:'last week',lastSeenAt:now-7*86400000,isThisDevice:false},
+    {id:'older',name:'Windows',lastSeen:'last month',lastSeenAt:now-31*86400000,isThisDevice:false},
+  ]});
+  render(<SyncSheet {...props}/>);
+  expect(screen.getByText('a moment ago')).toBeTruthy();
+  expect(screen.queryByText('last week')).toBeNull();
+  fireEvent.press(screen.getByText('earlier installations · 2 ↓'));
+  expect(screen.getByText('last week')).toBeTruthy();
+  expect(screen.getByText('last month')).toBeTruthy();
+  expect(props.onRemoveDevice).not.toHaveBeenCalled();
 });

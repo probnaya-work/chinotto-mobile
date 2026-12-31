@@ -10,6 +10,7 @@
  * exactly like a busy one, which is the opposite of what a density strip is for.
  */
 
+import { SwipeBack } from './Swipe';
 import { useRecordTheme } from './appearance';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -35,17 +36,13 @@ export function YearsOverlay({
   const { ink, agency, rule, SURFACE } = useRecordTheme();
 
   return (
+    <SwipeBack back={onClose} style={{ position: 'absolute', inset: 0, zIndex: 5 }}>
     <Pressable
       onPress={onClose}
       accessibilityLabel="close the years"
       style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
+        flex: 1,
         backgroundColor: SURFACE,
-        zIndex: 5,
       }}
     >
       <View style={{ height: 54 }} />
@@ -140,5 +137,6 @@ export function YearsOverlay({
         </Text>
       </View>
     </Pressable>
+    </SwipeBack>
   );
 }

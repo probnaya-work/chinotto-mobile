@@ -17,8 +17,8 @@
  *
  * Four families, and they do not borrow from each other:
  *
- *   1. MATERIAL (`ink`) — your words, and Chinotto's voice. Lightness only: no hue, no
- *      weight. 12.27:1 at the top.
+ *   1. MATERIAL (`ink`) — your words, and Chinotto's voice. Neutral at rest. The two thoughts
+ *      at the reading edge take on a sage tint from the appearance palette.
  *   2. AGENCY (`agency`) — every verb, every filled primary, the single recovery in any
  *      error. Lightness AND weight together (`agency.weight`, 540). Neither alone is enough
  *      at 12–14px, which is where most verbs are drawn.

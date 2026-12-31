@@ -187,3 +187,24 @@ describe('two durable Record clients', () => {
 
 });
 
+
+it('preserves imported spacing in the legacy projection and does not re-date the same difference', async () => {
+  const {db} = await client();
+  const id = 'untrimmed';
+  const at = '2026-11-01T10:00:00.000Z';
+  const body = 'a thought\n';
+  try {
+    await ensureIncomingSyncFragment(db,id,body,at);
+    await db.runAsync('INSERT OR IGNORE INTO entries (id, text, created_at) VALUES (?, ?, ?)',id,body,at);
+    const snapshot = (await readSyncSnapshot(db,id))!;
+    const remote = await prepareRecordSync({...snapshot,body:'another saved version'},digest);
+    await prepareStoredRecord(db,id,digest,{wire:remote.wire,text:remote.body});
+    await db.runAsync('UPDATE wording_conflicts SET noticed_at = ? WHERE fragment_id = ?',at,id);
+    const next = await readSyncSnapshot(db,id);
+    const commit = await prepareRecordSync(next!,digest,{wire:remote.wire,text:remote.body});
+    commit.state += ' ';
+    await commitRecordSync(db,commit);
+    expect(await db.getFirstAsync('SELECT text FROM entries WHERE id = ?',id)).toEqual({text:body});
+    expect(await db.getFirstAsync('SELECT noticed_at FROM wording_conflicts WHERE fragment_id = ?',id)).toEqual({noticed_at:at});
+  } finally { db.close(); }
+});

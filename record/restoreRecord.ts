@@ -22,7 +22,7 @@ export async function previewRecordRestore(db: RecordDb, archive: RecordArchive,
   added.forEach((m) => live.add(String(m.fragment.id)));
   for (const m of archive.moments) {
     const row = existing.get(String(m.fragment.id));
-    if (row && Date.parse(row.captured_at) !== Date.parse(String(m.fragment.captured_at))) throw new Error('A moment ID belongs to a different capture. The archive cannot be combined safely.');
+    if (row && Date.parse(row.captured_at) !== Date.parse(String(m.fragment.captured_at))) throw new Error('A thought in this archive has the same ID as a different thought. The archive cannot be combined safely.');
   }
   const newHolds = added.filter((m) => m.holds.some((h) => h.released_at === null)).length;
   if (held + newHolds > 5) throw new Error(`Release ${held + newHolds - 5} held thoughts before restoring this archive.`);

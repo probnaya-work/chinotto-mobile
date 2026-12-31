@@ -1,5 +1,6 @@
+import { useSwipe } from './Swipe';
 import React, { useEffect, useState } from 'react';
-import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
+import { Animated, AppState, Pressable, ScrollView, Text, View } from 'react-native';
 import { ReminderError, type ReminderDelivery, type Reminders, type ReminderStatus, type ThoughtReminder } from '../reminders';
 import { postponeReminder, reminderDate, reminderPresets, reminderTime } from '../reminderTime';
 import { useRecordTheme } from './appearance';
@@ -44,6 +45,7 @@ export function ReminderSheet({ draft, change, reminders, done, close, openSetti
   const existing = draft.existing;
   const existingId = existing?.id;
   const { step, at, openedAt } = draft;
+  const swipe = useSwipe('down', close, busy);
 
   useEffect(() => {
     if (!existing || step !== 'manage') return;
@@ -165,10 +167,11 @@ export function ReminderSheet({ draft, change, reminders, done, close, openSetti
       position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 6,
       backgroundColor: veil, justifyContent: 'flex-end',
     }}>
-      <View
+      <Animated.View {...swipe.handlers} testID="reminder-swipe"
         accessibilityViewIsModal
         onAccessibilityEscape={busy ? undefined : close}
         style={{
+          transform: [{ translateY: swipe.offset }],
           backgroundColor: SURFACE, maxHeight: '90%', paddingHorizontal: 24, paddingBottom: 40,
           borderTopLeftRadius: 16, borderTopRightRadius: 16, borderTopWidth: 1, borderColor: rule.line,
         }}
@@ -183,7 +186,9 @@ export function ReminderSheet({ draft, change, reminders, done, close, openSetti
           </Text>
           {action('close', close)}
         </View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+        <ScrollView {...swipe.scrollProps}
+          onTouchStart={draft.custom && step === 'choose' ? swipe.blockScroll : swipe.scrollProps.onTouchStart}
+          keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
           {step === 'choose' ? <>
             {readout(at)}
             {draft.custom ? <>
@@ -252,7 +257,7 @@ export function ReminderSheet({ draft, change, reminders, done, close, openSetti
           </>}
           {error ? <Text accessibilityRole="alert" style={type({ size: 14, width: 94, color: ink.ink })}>{error}</Text> : null}
         </ScrollView>
-      </View>
+      </Animated.View>
     </View>
   );
 }

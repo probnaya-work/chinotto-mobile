@@ -6,28 +6,12 @@ import { getOrInitAuth } from '../sync/firebaseAuth';
 import { isPaywallEnabled } from './paywallConfig';
 import { getCachedHasSyncEntitlement, isSubscriptionHydrated } from './subscriptionState';
 
-/**
- * Whether the user may use cloud sync under current product rules.
- * When paywall feature is off, everyone is treated as entitled.
- */
+// The access mirror describes free sync availability, independent of AI purchases.
 export function hasSyncAccess(): boolean {
-  if (!isPaywallEnabled()) {
-    return true;
-  }
-  if (!isSubscriptionHydrated()) {
-    return false;
-  }
-  return getCachedHasSyncEntitlement();
+  return true;
 }
 
-/**
- * When true, outbound/inbound Firestore sync must not run.
- *
- * Two reasons, and they are different: the subscription does not currently allow sync, or
- * **this device** has been removed from the record somewhere else. The second is not about
- * entitlement at all, which is why it is checked whether or not there is a paywall — a
- * removed device stays removed in a build that charges for nothing.
- */
+/** Still require an authorized account and device before moving any data. */
 export function isSyncAccessBlocked(): boolean {
   if (isCloudAccountDeletionInFlight()) return true;
   if (googleOAuthClients()) {
@@ -39,7 +23,7 @@ export function isSyncAccessBlocked(): boolean {
     return true;
   }
   if (Platform.OS === 'android') return true;
-  return isPaywallEnabled() && !hasSyncAccess();
+  return false;
 }
 
 /**

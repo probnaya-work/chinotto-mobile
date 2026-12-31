@@ -45,6 +45,18 @@ it('switches the complete palette and native controls without remounting the app
   expect(Appearance.setColorScheme).toHaveBeenCalledWith('light');
 });
 
+it.each(['dark', 'light'] as const)('distinguishes the reading edge in %s without reflow', mode => {
+  for (const contrast of [false, true]) {
+    const palette = paletteFor(mode, contrast);
+    const rest = tierTextStyle(0, { palette });
+    const adjacent = tierTextStyle(0, { palette, adjacent: true });
+    const active = tierTextStyle(0, { palette, focused: true });
+    expect(new Set([rest.color, adjacent.color, active.color]).size).toBe(3);
+    expect(adjacent).toEqual({ ...rest, color: palette.adjacent });
+    expect(active).toEqual({ ...rest, color: palette.focused[0] });
+  }
+});
+
 it('renders old text with the selected palette and opens compression at large system sizes', () => {
   const light = paletteFor('light');
   expect(tierTextStyle(4, { palette: light }).color).toBe(light.ink.meta);

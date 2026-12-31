@@ -12,6 +12,7 @@
  * not.
  */
 
+import { SwipeBack } from './Swipe';
 import { useRecordTheme } from './appearance';
 import React from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
@@ -43,7 +44,7 @@ export function ShareSurface(props: ShareSurfaceProps) {
   const { ink, agency, rule, SURFACE } = useRecordTheme();
 
   return (
-    <View
+    <SwipeBack back={props.onNotNow} disabled={!!props.words}
       style={{
         position: 'absolute',
         top: 0,
@@ -148,7 +149,7 @@ export function ShareSurface(props: ShareSurfaceProps) {
           </Pressable>
         </View>
       </View>
-    </View>
+    </SwipeBack>
   );
 }
 

@@ -37,31 +37,39 @@ export type RemoteDevice = {
  */
 export async function ensureThisDevice(
   db: RecordDb,
-  make: { newId: () => string; deviceName: () => string; now: () => number }
+  make: { newId: () => string; deviceName: () => string; now: () => number },
+  identity?: { read(): Promise<string | null>; save(id: string): Promise<void> },
 ): Promise<ThisDevice> {
-  const existing = await db.getFirstAsync<{ id: string; name: string; created_at: string }>(
+  const read = () => db.getFirstAsync<{ id: string; name: string; created_at: string }>(
     'SELECT id, name, created_at FROM this_device LIMIT 1'
   );
-  if (existing) {
-    return {
-      id: existing.id,
-      name: existing.name,
-      createdAt: new Date(existing.created_at).getTime(),
-    };
+  let row = await read();
+  const model = make.deviceName();
+  if (!row) {
+    // A locked Keychain is not an empty Keychain. Let the caller retry on unlock.
+    const saved = await identity?.read();
+    const id = saved && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(saved)
+      ? saved : make.newId();
+    await db.runAsync(
+      'INSERT INTO this_device (id, name, created_at) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM this_device)',
+      id, model, new Date(make.now()).toISOString()
+    );
+    row = await read();
+    if (!row) throw new Error('Could not register this device');
   }
-
-  const device: ThisDevice = {
-    id: make.newId(),
-    name: make.deviceName(),
-    createdAt: make.now(),
-  };
-  await db.runAsync(
-    'INSERT INTO this_device (id, name, created_at) VALUES (?, ?, ?)',
-    device.id,
-    device.name,
-    new Date(device.createdAt).toISOString()
-  );
-  return device;
+  // Existing installs keep their ID (including revocations) and any custom name.
+  if (identity) {
+    try {
+      if (await identity.read() !== row.id) await identity.save(row.id);
+    } catch {
+      // SQLite remains authoritative. Retry the backup the next time we open the app.
+    }
+  }
+  if (/^(this )?(iphone|ipad|android|phone)$/i.test(row.name) && model !== row.name) {
+    await renameThisDevice(db, model);
+    row.name = model;
+  }
+  return { id: row.id, name: row.name, createdAt: new Date(row.created_at).getTime() };
 }
 
 /** Renames this device. The id is untouched, because the id is what `remove` revokes. */

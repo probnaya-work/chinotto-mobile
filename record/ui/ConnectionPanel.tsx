@@ -79,7 +79,7 @@ export function ConnectionPanel({ source, data, fontScale, onReadSource, onLayou
   return (
     <View key={fontScale} onLayout={onLayout} style={{ gap: 8, marginTop: showLookAction ? 0 : 20 }}>
       {state === 'closed' ? (
-        <ConnectionAction label="look for a connection" onPress={() => void look()} />
+        <ConnectionAction label="find a connection" onPress={() => void look()} />
       ) : state === 'looking' ? (
         <Text accessibilityLiveRegion="polite" style={type({ size: 14, width: 94, color: ink.far })}>
           looking for a connection…
@@ -92,7 +92,7 @@ export function ConnectionPanel({ source, data, fontScale, onReadSource, onLayou
           {connection && typeof state === 'object' ? (
             <>
               <Text style={type({ size: 13, width: 92, color: ink.far })}>
-                {meaning ? 'a possible similarity in meaning · compared on this device' : 'shared words in two moments'}
+                {meaning ? 'a possible similarity in meaning · compared on this device' : 'words these two thoughts share'}
               </Text>
               <Passage label="this thought" at={source.at} excerpt={connection.sourceExcerpt}
                 onPress={onReadSource} disabled={state.dismissing} />
@@ -113,7 +113,7 @@ export function ConnectionPanel({ source, data, fontScale, onReadSource, onLayou
               <Text accessibilityLiveRegion="polite" style={type({ size: 14, width: 94, color: ink.far })}>
                 {state === 'preparing' ? 'meaning search is preparing on this device' :
                   state === 'unavailable' ? 'meaning search is unavailable on this device' :
-                  state === 'error' ? 'could not look for a connection' :
+                  state === 'error' ? 'could not find a connection' :
                   state === 'empty' ? 'no clear connection found' : 'this connection is no longer available'}
               </Text>
               {state === 'preparing' || state === 'unavailable' ?

@@ -163,12 +163,12 @@ function renderArchive(
     'Chinotto no longer has themes. This file is everything the old feature held that you'
   );
   out.push(
-    'wrote yourself: the themes you made, and which moments had been filed under each one.'
+    'wrote yourself: the themes you made, and which thoughts belonged to each theme.'
   );
-  out.push('Nothing in your record was changed or removed. Every moment is still there.');
+  out.push('All your thoughts are still in your Record.');
   out.push('');
   out.push(`archived ${now.toISOString()}`);
-  out.push(`${themes.length} themes · ${classifications.length} classified moments`);
+  out.push(`${themes.length} themes · ${classifications.length} classified thoughts`);
   out.push('');
 
   if (themes.length === 0) {
@@ -189,7 +189,7 @@ function renderArchive(
       const when = row.classified_at;
       const how = row.source === 'manual' ? 'you filed it' : 'chinotto guessed';
       const locked = row.locked ? ' · locked' : '';
-      const text = (row.text ?? '(this moment is no longer in the record)')
+      const text = (row.text ?? '(this thought is no longer in your Record)')
         .replace(/\s+/g, ' ')
         .trim();
       out.push(`  · ${when} · ${how}${locked}`);
@@ -206,7 +206,7 @@ function renderArchive(
     out.push(`filed under a theme that is no longer here (${orphaned.length})`);
     out.push('');
     for (const row of orphaned) {
-      const text = (row.text ?? '(this moment is no longer in the record)')
+      const text = (row.text ?? '(this thought is no longer in your Record)')
         .replace(/\s+/g, ' ')
         .trim();
       out.push(`  · ${row.classified_at} · theme ${row.theme_id}`);

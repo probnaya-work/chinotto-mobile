@@ -49,7 +49,7 @@
     <key>CFBundlePackageType</key>
     <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
     <key>CFBundleShortVersionString</key>
-    <string>3.1.5</string>
+    <string>3.2.0</string>
     <key>CFBundleSignature</key>
     <string>????</string>
     <key>CFBundleURLTypes</key>
@@ -69,7 +69,7 @@
       </dict>
     </array>
     <key>CFBundleVersion</key>
-    <string>64</string>
+    <string>75</string>
     <key>ExpoShareIntoAppGroupId</key>
     <string>group.com.chinotto.mobile</string>
     <key>ExpoWidgetsAppGroupIdentifier</key>
@@ -98,7 +98,7 @@
     <key>NSFaceIDUsageDescription</key>
     <string>Chinotto uses Face ID to open your protected Record. You can always capture a new thought without unlocking.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Chinotto uses the microphone so you can tap the circle and speak instead of typing. The recording itself is kept on this iPhone as part of your record, so you can hear a moment back later — not only read what was heard.</string>
+    <string>Chinotto uses the microphone so you can tap the circle and speak instead of typing. The recording itself is kept on this iPhone so you can listen to it later.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Chinotto uses the iOS share sheet for items you explicitly choose to share. The system may request photo-library access in that flow; Chinotto does not browse your library or access photos in the background.</string>
     <key>NSSpeechRecognitionUsageDescription</key>

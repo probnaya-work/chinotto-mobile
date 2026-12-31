@@ -46,13 +46,16 @@ export async function commitRecordSync(db: RecordDb, commit: SyncCommit): Promis
     await db.runAsync(
       'UPDATE fragments SET body = ?, corrected_at = ?, correction_count = ? WHERE id = ?',
       commit.body, commit.correctedAt, before.history.length + commit.revisions.length, before.id);
-    await db.runAsync('UPDATE entries SET text = ? WHERE id = ?', commit.body.trim(), before.id);
+    await db.runAsync('UPDATE entries SET text = ? WHERE id = ?', commit.body, before.id);
     if (commit.conflict !== null) {
       await db.runAsync(
         `INSERT INTO wording_conflicts (fragment_id, remote_text, local_text, noticed_at, shows)
          VALUES (?, ?, ?, ?, 'local') ON CONFLICT(fragment_id) DO UPDATE SET
          remote_text = excluded.remote_text, local_text = excluded.local_text,
-         noticed_at = excluded.noticed_at, resolved_at = NULL`,
+         noticed_at = excluded.noticed_at, shows = 'local', resolved_at = NULL
+         WHERE wording_conflicts.resolved_at IS NOT NULL
+            OR wording_conflicts.remote_text <> excluded.remote_text
+            OR wording_conflicts.local_text <> excluded.local_text`,
         before.id, commit.conflict, commit.body, new Date().toISOString());
     } else {
       await db.runAsync('DELETE FROM wording_conflicts WHERE fragment_id = ?', before.id);

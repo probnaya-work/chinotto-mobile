@@ -8,7 +8,11 @@ export type Palette = {
   ink: Tones<typeof dark.ink>; agency: Tones<typeof dark.agency>; evidence: Tones<typeof dark.evidence>;
   rule: Tones<typeof dark.rule>; wash: Tones<typeof dark.wash>; bandLabel: Tones<typeof dark.bandLabel>;
   focused: Record<number, string>;
+  adjacent: string;
 };
+
+export const darkFocus = ['#d3eca4', '#c9e2a6', '#c2dba5', '#bed7a2', '#bed7a2'] as const;
+
 export function paletteFor(mode: Appearance, contrast = false): Palette {
   const ink = mode === 'dark' ? { ...dark.ink } : {
     ink: light.ink, near: light.near, quoted: light.quoted, far: light.far, dim: light.dim,
@@ -34,7 +38,9 @@ export function paletteFor(mode: Appearance, contrast = false): Palette {
     bandLabel: { ...dark.bandLabel, color: mode === 'dark'
       ? (contrast ? '#c0cbb9' : dark.bandLabel.color)
       : (contrast ? '#374333' : '#505c4b') },
-    focused: mode === 'dark' ? { 0: '#e9e7e0', 1: '#d8d6cf', 2: '#cbc9c2', 3: '#b8b6af', 4: '#b8b6af' }
-      : Object.fromEntries(light.focused.map((color, index) => [index, color])),
+    focused: mode === 'dark'
+      ? darkFocus
+      : contrast ? light.focusedContrast : light.focused,
+    adjacent: mode === 'dark' ? '#c5cfb9' : contrast ? light.adjacentContrast : light.adjacent,
   };
 }

@@ -62,7 +62,7 @@ import type { Reminders, ThoughtReminder } from './reminders';
 import type { ReturnAlerts } from './returnAlerts';
 import { reminderDate, reminderTime } from './reminderTime';
 import { ReminderSheet, reminderDraft, type ReminderDraft } from './ui/ReminderSheet';
-import { AiHandoffSheet } from './ui/AiHandoffSheet';
+import { ThoughtQuestion } from './ui/ThoughtQuestion';
 import { aiHandoffDraft, canAskWithAi, type AiHandoffDraft } from './aiHandoff';
 
 export type ReminderOpenRequest = { id: string; source: 'notification' | 'scheduled' | 'return-alert' | 'widget' };
@@ -880,7 +880,19 @@ export function RecordApp(props: RecordAppProps) {
           quietPosition={quietPosition}
           onEnterQuietReading={enterQuietReading}
           onExitQuietReading={exitQuietReading}
-          actionSheetOpen={editorOpen || aiOpen}
+          thoughtQuestion={aiDraft && aiOpen ? (
+            <ThoughtQuestion
+              key={aiDraft.replyId}
+              thought={record.focus}
+              draft={aiDraft}
+              edit={(changes) => setAiDraft((current) => current?.replyId === aiDraft.replyId
+                ? { ...current, ...changes } : current)}
+              close={() => closeAiHandoff(aiDraft.replyId)}
+              saveReply={(body, url) => record.saveAiReply(aiDraft.fragmentId, aiDraft.replyId, body, url)}
+            />
+          ) : null}
+          hasQuestionDraft={aiOpen && !!(aiDraft?.question || aiDraft?.reply)}
+          actionSheetOpen={editorOpen}
           onShare={props.onShareEntry && (record.focus.body.trim() || record.focus.url || record.focus.selectedText) && !editorOpen && !aiOpen && !record.editingId
             ? () => {
               const f = record.focus!;
@@ -890,6 +902,7 @@ export function RecordApp(props: RecordAppProps) {
             if (record.focus) setAiDraft(aiHandoffDraft(record.focus, randomUUID()));
           } : undefined}
           reminder={reminders ? {
+            scheduled: scheduledReminder?.fragmentId === record.focus.id,
             label: scheduledReminder?.fragmentId === record.focus.id
               ? `reminder · ${reminderDate(scheduledReminder.at)} · ${reminderTime(scheduledReminder.at)}` : 'remind me',
             notice: reminderNotice?.fragmentId === record.focus.id ? reminderNotice.text : null,
@@ -919,6 +932,7 @@ export function RecordApp(props: RecordAppProps) {
           onStartContinue={record.startContinue}
           onSubmitContinue={record.submitContinue}
           onClose={() => {
+            if (aiDraft && aiOpen) { closeAiHandoff(aiDraft.replyId); return; }
             record.setFocusId(null);
             setReminderArrival(null);
             record.stopContinue();
@@ -939,19 +953,6 @@ export function RecordApp(props: RecordAppProps) {
             closeReminder();
           }}
           openSettings={props.voice.openSystemSettings}
-        />
-      ) : null}
-
-      {aiDraft && aiOpen && record.focus ? (
-        <AiHandoffSheet
-          key={aiDraft.replyId}
-          thought={record.focus}
-          draft={aiDraft}
-          edit={(changes) => setAiDraft((current) => current?.replyId === aiDraft.replyId
-            ? { ...current, ...changes } : current)}
-          close={() => closeAiHandoff(aiDraft.replyId)}
-          saveReply={(body, url) => record.saveAiReply(aiDraft.fragmentId, aiDraft.replyId, body, url)}
-          keyboardInset={keyboardInset}
         />
       ) : null}
 

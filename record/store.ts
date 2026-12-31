@@ -377,8 +377,9 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
       id
     );
     if (!current) return null;
-    const next = body.trim();
-    if (!next || next === current.body) return getFragment(id);
+    // A selected synced version may intentionally end with a line break.
+    const next = body;
+    if (!next.trim() || next === current.body) return getFragment(id);
 
     const at = now();
     await db.withTransactionAsync(async () => {
@@ -408,7 +409,7 @@ export function createRecordStore(db: RecordDb, options: StoreOptions = {}) {
   /* ---------------------------------------------------------------- continue */
 
   /**
-   * Continue: a new moment, dated now, linked to the one it continues.
+   * Continue: a new thought, dated now, linked to the one it continues.
    *
    * The earlier moment is not touched. `origin` records whether the person said so outright
    * or accepted an offer, because those are different kinds of decision.

@@ -51,7 +51,7 @@ export async function readRecordArchive(lines: unknown[], archived: unknown[], d
   for (const input of lines) {
     if (!object(input) || input.version !== 1) throw new Error('This Record archive version is not supported.');
     const fragment = normalize(input, 'fragment'); const id = fragment.id as string;
-    if (ids.has(id)) throw new Error('The archive contains duplicate moment IDs.');
+    if (ids.has(id)) throw new Error('The archive contains duplicate thought IDs.');
     ids.add(id);
     const rows = (key: keyof typeof definitions, max: number) => list(input[key], max).map((r) => normalize(r, key, id));
     const revisions = rows('revisions', 10000).sort((a, b) => Number(a.revision_index) - Number(b.revision_index));

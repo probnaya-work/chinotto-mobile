@@ -869,3 +869,29 @@ recipient contour only after the send transaction completes. Received copies kee
 name established at acceptance, separate from the editable body. Old copies have no sender
 information. The additive Firestore rules in the desktop repository must be available before
 distributing the updated client.
+
+## 20 December 2026 — an invitation after the share sheet closes
+
+The invitation uses the single contour from Why Chinotto, drawn by the same renderer as
+Your Record. The first frame stays visible with Reduce Motion. No private thought or link
+determines the shape. The ready state confirms link creation only. Opening the system sheet or
+copying a link gives no evidence that someone received it. Both actions reuse the same
+invitation. Revocation needs a second tap. Acceptance still comes from the contact listener.
+
+## 20 December 2026 — Ask with AI after the closed builds
+
+Keep the thought visible once above the question. Explain which text goes to Gemini and
+keep the source checkbox separate. Offer a preview only when shortening or removing link
+details changes the body or a saved quote. Closing the preview never changes the request.
+
+## 20 December 2026 — swipe navigation and Android settings
+
+An edge swipe returns one screen. Scrolling and the system Back action remain available.
+Sync and Reminders dismiss by dragging the header down, or pulling down from the top of
+the scroll body. The date picker keeps its own touches. Retain the visible back and close
+controls. Protect active edits, unsaved AI text and in-progress actions from accidental dismissal.
+
+Android 1.0.0 (14) reproduced a native touch interception in Settings. Keep the preloaded
+manifesto beneath the root controls so Android dispatches touches to the visible list.
+The closed build 15 isolates this change. Swipe navigation and the smaller AI form are
+subsequent development work.

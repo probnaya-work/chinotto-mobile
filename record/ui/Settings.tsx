@@ -10,14 +10,16 @@
  * Export is deliberately user-initiated and sits with the Record, not routine capture.
  */
 
+import { SwipeBack } from './Swipe';
 import { useRecordTheme, useRecordAppearance } from './appearance';
 import React from 'react';
-import { Linking, NativeModules, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, Linking, NativeModules, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
+import { Manifesto } from './Manifesto';
 import { Mark } from './Mark';
 import { capabilitiesFor, type PlatformCapabilities } from '../platform';
 import type { SyncProvider } from '../../auth/mobileSyncIdentity';
-import { PRIVACY_POLICY_URL } from '../../monetization/legalLinks';
+import { MANAGE_SUBSCRIPTIONS_URL, PRIVACY_POLICY_URL } from '../../monetization/legalLinks';
 
 import { face, type } from './type';
 
@@ -96,8 +98,9 @@ export function Settings(props: SettingsProps) {
   const head = headings[props.page] ?? `this ${can.deviceNoun}`;
   const backLabel = props.page === 'root' ? '‹ Record' : props.page === 'scheduled' ? '‹ notifications' : '‹ Settings';
 
+  const back = props.page === 'root' ? props.onClose : props.onBack;
   return (
-    <View
+    <SwipeBack back={back} disabled={props.deleteBusy} testID="settings-swipe"
       style={{
         position: 'absolute',
         top: 0,
@@ -119,7 +122,7 @@ export function Settings(props: SettingsProps) {
         }}
       >
         <Pressable
-          onPress={props.page === 'root' ? props.onClose : props.onBack}
+          onPress={back}
           accessibilityRole="button"
           hitSlop={12}
         >
@@ -140,11 +143,17 @@ export function Settings(props: SettingsProps) {
         </View>
       </View>
 
-      {props.page === 'root' ? <Root {...props} capabilities={can} /> : null}
-      {props.page === 'manifesto' ? <Manifesto paragraphs={can.manifesto} /> : null}
+      {props.page === 'root' || props.page === 'manifesto' ? (
+        <View style={{ flex: 1 }}>
+          {/* Keep the preloaded ScrollView behind the settings on Android.
+              Even a transparent native scroll view can intercept touches. */}
+          <Manifesto active={props.page === 'manifesto'} />
+          {props.page === 'root' ? <Root {...props} capabilities={can} /> : null}
+        </View>
+      ) : null}
       {props.page === 'delete' ? <DeleteAccount {...props} /> : null}
       {isNotifications ? props.notificationContent : null}
-    </View>
+    </SwipeBack>
   );
 }
 
@@ -220,7 +229,7 @@ function Root(props: SettingsProps & { capabilities: PlatformCapabilities }) {
             {props.onExport ? (
               <SettingRow
                 title="export the record"
-                detail={props.exportError ?? 'text, history and original audio · a portable, restorable copy'}
+                detail={props.exportError ?? 'text, history and original audio. anyone with the file can read it. restored text syncs if sync is on.'}
                 action={props.exportBusy ? 'cancel ›' : 'export ›'}
                 onPress={props.exportBusy ? props.onCancelExport : props.onExport}
                 divider={false}
@@ -348,7 +357,7 @@ function Root(props: SettingsProps & { capabilities: PlatformCapabilities }) {
             })}
           >
             <Text style={type({ size: 13, width: 90, weight: agency.weight, color: agency.ink })}>
-              {props.privacyOpen ? 'hide the detail ↑' : 'what is sent? ↓'}
+              {props.privacyOpen ? 'hide the detail ↑' : 'what usage data is sent? ↓'}
             </Text>
           </Pressable>
           {/* Expands in place. The prototype forbids the timed modal this replaces. */}
@@ -356,7 +365,7 @@ function Root(props: SettingsProps & { capabilities: PlatformCapabilities }) {
             <View style={{ borderLeftWidth: 1, borderLeftColor: rule.line, paddingLeft: 13 }}>
               <Text style={type({ size: 13, width: 90, lineHeight: 1.5, color: ink.meta })}>
                 event names and counts, screen size, and a temporary session id. your words, search
-                queries and account are private. off unless you turn it on.
+                queries and account details are excluded from usage analytics. off unless you turn it on.
               </Text>
             </View>
           ) : null}
@@ -396,8 +405,15 @@ function Root(props: SettingsProps & { capabilities: PlatformCapabilities }) {
           {props.updateLine === null ? props.version : `${props.version} · ${props.updateLine}`}
         </Text>
         {/* A colophon, not part of the Chinotto lockup: the instrument keeps its own name. */}
-        <View
-          style={{
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="PROBNAYA"
+          accessibilityHint="Opens the laboratory website"
+          onPress={() => void Linking.openURL('https://probnaya.work/').catch(() =>
+            Alert.alert('Could not open the website', 'https://probnaya.work/'))}
+          style={({ pressed }) => ({
+            minHeight: 48,
+            opacity: pressed ? 0.6 : 1,
             borderTopWidth: 1,
             borderTopColor: rule.line,
             marginTop: 5,
@@ -408,7 +424,7 @@ function Root(props: SettingsProps & { capabilities: PlatformCapabilities }) {
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 16,
-          }}
+          })}
         >
           <View style={{ gap: 2 }}>
             <Text
@@ -435,7 +451,7 @@ function Root(props: SettingsProps & { capabilities: PlatformCapabilities }) {
           >
             INDEPENDENT COMPUTATIONAL{`\n`}LABORATORY
           </Text>
-        </View>
+        </Pressable>
       </Section>
     </ScrollView>
   );
@@ -496,7 +512,7 @@ const referenceLines = [
     label: 'voice',
     detail: 'hold and release to keep, or tap for hands-free. slide up to lock; discard cancels.',
   },
-  { label: 'continue', detail: 'add a linked moment, dated now.' },
+  { label: 'continue', detail: 'add a thought with its own date.' },
   { label: 'correct', detail: 'change wording; date and earlier wording stay.' },
   {
     label: 'dates',
@@ -685,31 +701,6 @@ export function Section({
   );
 }
 
-/** The argument, in the product's own words. Not marketing, and not a tour. */
-function Manifesto({ paragraphs }: { paragraphs: readonly string[] }) {
-  const { ink } = useRecordTheme();
-  const body = type({ size: 16, width: 94, lineHeight: 1.4, color: ink.near });
-
-  return (
-    <ScrollView
-      style={{ flex: 1 }}
-      contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 24, paddingBottom: 52, gap: 14 }}
-      showsVerticalScrollIndicator={false}
-    >
-      <Text
-        style={type({ size: 22, width: 100, lineHeight: 1.3, tracking: -0.01, color: ink.ink })}
-      >
-        capture first. continue later.
-      </Text>
-      {paragraphs.map((p) => (
-        <Text key={p} style={body}>
-          {p}
-        </Text>
-      ))}
-    </ScrollView>
-  );
-}
-
 /**
  * Deleting the cloud account.
  *
@@ -733,16 +724,16 @@ function DeleteAccount(props: SettingsProps) {
         delete the cloud account?
       </Text>
       <Text style={body}>
-        {props.capabilities?.systemName === 'android'
-          ? 'the copy of the record in the cloud is deleted. the record on this phone and your other devices stays.'
-          : 'the copy of the record in the cloud goes, for good. the record on this phone and on your mac stays exactly as it is — they just stop meeting.'}
+        deletes your cloud Record, account and contact connections. local Records, exported files
+        and copies other people received will stay.
       </Text>
-      {props.capabilities?.systemName !== 'android' ? (
-        <Text style={type({ size: 14, width: 90, lineHeight: 1.4, color: ink.meta })}>
-          a subscription is apple’s, not ours: cancel it in the app store first if you don’t want
-          it to renew.
-        </Text>
-      ) : null}
+      <Text style={type({ size: 14, width: 90, lineHeight: 1.4, color: ink.meta })}>
+        deleting your account won’t cancel a subscription. cancel it in your store to stop renewal.
+      </Text>
+      <Pressable accessibilityRole="link" style={{minHeight:44,justifyContent:'center'}}
+        onPress={() => void Linking.openURL(MANAGE_SUBSCRIPTIONS_URL).catch(() => Alert.alert('Open subscriptions in your store.'))}>
+        <Text style={body}>manage subscriptions ›</Text>
+      </Pressable>
       {props.deleteArmed ? (
         <Text style={type({ size: 14, width: 90, lineHeight: 1.4, color: ink.far })}>
           {props.capabilities?.systemName === 'android'
@@ -819,7 +810,7 @@ export const settingsCopy = {
     otherDevice: string | null;
   }): string {
     if (state.error) return 'stopped · this phone’s sign-in expired.';
-    if (!state.on) return 'off · the record is only on this phone.';
+    if (!state.on) return 'off on this phone.';
     if (state.offline) return `on · offline, ${state.pending} waiting.`;
     if (state.deviceListReady === false) return 'on · checking devices.';
     if (/^(this )?iphone$/i.test(state.otherDevice ?? '')) return 'on · this iphone is connected.';

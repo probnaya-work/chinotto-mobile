@@ -1,5 +1,5 @@
 /**
- * What the sync sheet is allowed to say about money.
+ * What the AI plan sheet is allowed to say about money.
  *
  * Every number here comes from the store, through RevenueCat, and nothing is filled in when
  * it does not. The prototype draws `[price]`, `[saving]` and `[trial]` as unresolved copy
@@ -72,9 +72,8 @@ export function savingNote(
   if (!y || !m) return null;
   if (y.currencyCode !== m.currencyCode) return null;
 
-  // `pricePerMonth` is the store's own normalisation; falling back to a twelfth of the
-  // yearly price is the same arithmetic when it is absent.
-  const perMonth = typeof y.pricePerMonth === 'number' ? y.pricePerMonth : y.price / 12;
+  // The store may round its monthly equivalent down. Compare the actual charges.
+  const perMonth = y.price / 12;
   if (!(perMonth > 0) || !(m.price > 0) || perMonth >= m.price) return null;
 
   const saved = Math.round((1 - perMonth / m.price) * 100);

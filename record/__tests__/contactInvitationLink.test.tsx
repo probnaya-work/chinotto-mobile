@@ -48,7 +48,6 @@ it('retains a cold-start invitation through account setup, previews the sender a
   let uid: string | null = null;
   services.syncPorts.configured = () => true;
   services.syncPorts.currentUserId = () => uid;
-  services.syncAccount.hasSyncAccess = () => true;
   jest.mocked(previewInvitation).mockResolvedValue({ from: 'author', token, name: 'Alex' });
   const app = render(<ChinottoApp services={services} />);
   try {

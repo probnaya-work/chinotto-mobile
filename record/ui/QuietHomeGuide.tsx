@@ -1,3 +1,4 @@
+import { SwipeBack } from './Swipe';
 import React, { useContext } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { initialWindowMetrics, SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -18,7 +19,7 @@ export function QuietHomeGuide({ onClose }: { onClose: () => void }) {
   const action = type({ size: 16, width: 96, weight: 500, color: ink.ink });
   const body = type({ size: 14, width: 94, lineHeight: 1.35, color: ink.near });
 
-  return <View accessibilityViewIsModal style={{ position: 'absolute', inset: 0, zIndex: 12,
+  return <SwipeBack back={onClose} accessibilityViewIsModal style={{ position: 'absolute', inset: 0, zIndex: 12,
     paddingTop: Math.max(insets?.top ?? 54, 24), backgroundColor: SURFACE }}>
     {!contrast && <View pointerEvents="none" accessible={false} accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
@@ -47,7 +48,7 @@ export function QuietHomeGuide({ onClose }: { onClose: () => void }) {
         <Text style={body}>Swipe Home from Messages or Chinotto to return to your Quiet page. Turn off Personal in Control Center to bring back your usual pages.</Text>
       </View>
     </ScrollView>
-  </View>;
+  </SwipeBack>;
 }
 
 const styles = StyleSheet.create({

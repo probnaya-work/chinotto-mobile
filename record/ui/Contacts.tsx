@@ -1,3 +1,4 @@
+import { SwipeBack } from './Swipe';
 import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -10,6 +11,7 @@ import { useContactPicker } from '../../sync/useContactPicker';
 import { useRecordTheme } from './appearance';
 import { type } from './type';
 import { Mark } from './Mark';
+import { InvitationReady } from './InvitationReady';
 import { ThoughtEcho } from './ThoughtEcho';
 import Svg, { Path } from 'react-native-svg';
 
@@ -36,11 +38,11 @@ export function Contacts(props: { uid: string; name: string; entry?: SharedEntry
   const leave = fromLink ? props.onClose : back?.run ?? props.onClose;
   const backLabel = back && props.entry ? '‹ recipients' : choosingRecipient ? '‹ thought' : '‹ back';
   const status = picker.busy ? 'Working…' : picker.message;
-  const renderAction = (action: (typeof picker.actions)[number], kind: 'contact' | 'invite' | 'primary' | 'secondary') => {
+  const renderAction = (action: (typeof picker.actions)[number], kind: 'contact' | 'invite' | 'primary' | 'secondary', index = 0) => {
     const featured = kind === 'primary';
     const inline = kind === 'invite';
     const submitsField = featured && picker.fields.length > 0;
-    return <Pressable key={action.contactUid ?? 'action:' + action.label} accessibilityRole="button"
+    return <Pressable key={action.contactUid ?? 'action:' + action.label + index} accessibilityRole="button"
       accessibilityState={{ disabled: picker.busy }} disabled={picker.busy} onPress={action.run}
       style={({ pressed }) => ({
         minHeight: featured || kind === 'contact' ? 48 : 44, minWidth: 44,
@@ -62,6 +64,7 @@ export function Contacts(props: { uid: string; name: string; entry?: SharedEntry
   };
   return <Modal visible animationType="slide" onRequestClose={picker.busy ? props.onClose : leave}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}><SafeAreaView style={{ flex: 1, backgroundColor: SURFACE }}>
+    <SwipeBack back={leave} disabled={picker.busy} style={{ flex: 1 }} testID="contacts-swipe">
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={{ flex: 1, backgroundColor: SURFACE }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24 }}>
@@ -69,37 +72,40 @@ export function Contacts(props: { uid: string; name: string; entry?: SharedEntry
           style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', minWidth: 44 }}>
           <Text style={small}>{backLabel}</Text>
         </Pressable>
-        {!choosingRecipient && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, marginBottom: 8 }}>
-          {isInvitation && <Mark size={26} color={LIVE} />}
-          <Text accessibilityRole="header" style={[type({ size: 17, width: 94, color: ink.near }), { flex: 1 }]}>{picker.title}</Text>
-        </View>}
-        {picker.entryPreview ? <View style={{ marginTop: choosingRecipient ? 20 : 6, flexGrow: choosingRecipient ? 1 : 0 }}>
-          <SharedThoughtText key={picker.entryPreview} text={picker.entryPreview} />
-          <View style={{ marginTop: 16, flexGrow: choosingRecipient ? 1 : 0, justifyContent: 'center' }}><ThoughtEcho text={picker.entryPreview} recipient={picker.recipient} sent={picker.stage === 'sent'} /></View>
-        </View> : null}
-        {!choosing && picker.hint ? <Text style={[small, { marginTop: 8 }]}>{picker.hint}</Text> : null}
-        {picker.fields.map(field => <View key={field.label} style={{ marginTop: 24 }}>
-          <Text style={small}>{field.label}</Text>
-          <TextInput accessibilityLabel={field.label} placeholderTextColor={ink.far}
-            autoCapitalize={field.label === 'Your name' ? 'words' : 'none'} autoCorrect={false}
-            editable={!picker.busy} maxLength={field.maxLength} value={field.value} onChangeText={field.change}
-            style={{ ...type({ size: 16, width: 94, color: ink.near }), minHeight: 48, borderBottomWidth: 1, borderColor: rule.line }} />
-        </View>)}
-        <View style={{ flexGrow: choosingRecipient || isInvitation ? 0 : 1, minHeight: picker.fields.length ? 8 : 28 }} />
-        {choosing && <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 }}>
-            <Text style={[small, { flex: 1 }]}>{picker.hint || 'Your contacts'}</Text>
-            {invite && contacts.length > 0 && renderAction(invite, 'invite')}
-          </View>
-          {contacts.map(action => renderAction(action, 'contact'))}
-          {invite && !contacts.length && picker.canInvite && renderAction(invite, 'primary')}
+        {picker.ready ? <InvitationReady {...picker.ready} busy={picker.busy} status={picker.message} /> : <>
+          {!choosingRecipient && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, marginBottom: 8 }}>
+            {isInvitation && <Mark size={26} color={LIVE} />}
+            <Text accessibilityRole="header" style={[type({ size: 17, width: 94, color: ink.near }), { flex: 1 }]}>{picker.title}</Text>
+          </View>}
+          {picker.entryPreview ? <View style={{ marginTop: choosingRecipient ? 20 : 6, flexGrow: choosingRecipient ? 1 : 0 }}>
+            <SharedThoughtText key={picker.entryPreview} text={picker.entryPreview} />
+            <View style={{ marginTop: 16, flexGrow: choosingRecipient ? 1 : 0, justifyContent: 'center' }}><ThoughtEcho text={picker.entryPreview} recipient={picker.recipient} sent={picker.stage === 'sent'} /></View>
+          </View> : null}
+          {!choosing && picker.hint ? <Text style={[small, { marginTop: 8 }]}>{picker.hint}</Text> : null}
+          {picker.fields.map(field => <View key={field.label} style={{ marginTop: 24 }}>
+            <Text style={small}>{field.label}</Text>
+            <TextInput accessibilityLabel={field.label} placeholderTextColor={ink.far}
+              autoCapitalize={field.label === 'Your name' ? 'words' : 'none'} autoCorrect={false}
+              editable={!picker.busy} maxLength={field.maxLength} value={field.value} onChangeText={field.change}
+              style={{ ...type({ size: 16, width: 94, color: ink.near }), minHeight: 48, borderBottomWidth: 1, borderColor: rule.line }} />
+          </View>)}
+          <View style={{ flexGrow: choosingRecipient || isInvitation ? 0 : 1, minHeight: picker.fields.length ? 8 : 28 }} />
+          {choosing && <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 }}>
+              <Text style={[small, { flex: 1 }]}>{picker.hint || 'Your contacts'}</Text>
+              {invite && contacts.length > 0 && renderAction(invite, 'invite')}
+            </View>
+            {contacts.map(action => renderAction(action, 'contact'))}
+            {invite && !contacts.length && picker.canInvite && renderAction(invite, 'primary')}
         </>}
-        {otherActions.map(action => renderAction(action, 'primary'))}
+        {otherActions.map((action, index) => renderAction(action, 'primary', index))}
         {secondary.map(action => renderAction(action, 'secondary'))}
         {picker.stage === 'sent' && renderAction({ label: 'done', run: props.onClose }, 'primary')}
         {status && (picker.stage !== 'sent' || status.startsWith('Already sent')) ? <Text accessibilityLiveRegion="polite" style={[small, { marginTop: 8 }]}>{status}</Text> : null}
+        </>}
       </ScrollView>
     </KeyboardAvoidingView>
+    </SwipeBack>
     </SafeAreaView></SafeAreaProvider>
   </Modal>;
 }
@@ -131,12 +137,13 @@ export function ContactInvitationGate(props: {
   return <Modal visible animationType="slide" onRequestClose={props.onClose}>
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <SafeAreaView style={{ flex: 1, backgroundColor: SURFACE }}>
+        <SwipeBack back={props.onClose} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 16, gap: 8 }}>
           <Mark size={30} />
           <Text accessibilityRole="header" style={type({ size: 17, width: 94, color: ink.near })}>contact invitation</Text>
           <Text style={type({ size: 15, width: 94, color: ink.far })}>
             {!props.configured ? 'Contact sharing is unavailable in this build.'
-              : checking ? 'Checking your account…' : 'Connect your Chinotto account to see who invited you.'}
+              : checking ? 'Checking your account…' : 'Signing in syncs your Record. You can then preview the invitation before accepting.'}
           </Text>
           {props.configured && !checking && <Pressable accessibilityRole="button" onPress={props.onSignIn}
             style={{ minHeight: 44, justifyContent: 'center' }}>
@@ -146,6 +153,7 @@ export function ContactInvitationGate(props: {
             <Text style={actionText}>not now</Text>
           </Pressable>
         </ScrollView>
+        </SwipeBack>
       </SafeAreaView>
     </SafeAreaProvider>
   </Modal>;

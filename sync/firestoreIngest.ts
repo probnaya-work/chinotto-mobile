@@ -90,8 +90,8 @@ function partitionFirestoreSnapshotDocs(
       tombstonedIds.push(d.id);
       continue;
     }
-    const text = typeof data.text === 'string' ? data.text.trim() : '';
-    if (!text) {
+    const text = typeof data.text === 'string' ? data.text : '';
+    if (!text.trim()) {
       continue;
     }
     const createdAt = normalizeCreatedAt(data.createdAt);

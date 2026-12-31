@@ -17,6 +17,7 @@ import { isRevoked, visibleDevices, type RemoteDevice } from './devices';
 import type { SyncState, WordingConflict } from './ui/SyncSheet';
 import { lastSeenLabel } from './ui/SyncSheet';
 import type { RecordBridge } from './bridge';
+import { deviceGroups } from './deviceGroups';
 import { fmtTime } from './model/time';
 import type { CloudDeviceAccess } from '../sync/deviceRevocation';
 
@@ -26,7 +27,7 @@ export type SyncPorts = {
   configured: () => boolean;
   /** Null when nobody is signed in. */
   currentUserId: () => string | null;
-  /** True when the subscription does not currently allow sync. */
+  /** True when device or account checks block sync. */
   blockedByPaywall: () => boolean;
   deviceAccess?: () => CloudDeviceAccess;
   /** Null when connectivity is unknown — which is different from being offline. */
@@ -82,8 +83,8 @@ export function useSyncSurface(
             // Which wording is *later* is unknown over the legacy contract, so the labels
             // say where each one is, not when it was written. Anything else would be a
             // claim the data cannot support.
-            localLabel: `this iphone · ${fmtTime(first.noticedAt)}`,
-            remoteLabel: 'your other device',
+            localLabel: 'on this device',
+            remoteLabel: 'another saved version',
             shows: first.shows,
           }
         : null
@@ -114,14 +115,16 @@ export function useSyncSurface(
 
   const deviceListReady = devices !== null && thisDeviceId !== null && devices.some((device) => device.id === thisDeviceId);
   const listed = deviceListReady ? visibleDevices(devices, thisDeviceId) : [];
+  const now = nowFn();
   const shown = listed.map((d) => ({
     id: d.id,
     name: d.name,
-    lastSeen: lastSeenLabel(d.lastSeenAt, nowFn()) ?? '',
+    lastSeenAt: d.lastSeenAt,
+    lastSeen: lastSeenLabel(d.lastSeenAt, now) ?? '',
     isThisDevice: d.id === thisDeviceId,
   }));
 
-  const otherDeviceName = shown.find((d) => !d.isThisDevice)?.name ?? null;
+  const otherDeviceName = deviceGroups(shown, now, d => d.lastSeenAt).recent.find((d) => !d.isThisDevice)?.name ?? null;
 
   /**
    * The quiet notice at the edge.
@@ -129,7 +132,7 @@ export function useSyncSurface(
    * Only actionable facts are worth interrupting for. When sync is on and nothing is wrong, this is null and the edge stays quiet.
    */
   const notice: { text: string; urgent: boolean } | null = conflict
-    ? { text: 'one moment was worded twice · both kept', urgent: false }
+    ? { text: 'one thought has two versions · both saved', urgent: false }
     : state === 'error'
       ? { text: 'sync stopped · sign in again', urgent: true }
       : revoked
@@ -153,6 +156,7 @@ export function useSyncSurface(
     conflict,
     notice,
     confirming,
+    confirmingDeviceSeen: shown.find((d) => d.id === confirmingDeviceId)?.lastSeen ?? null,
     confirmingDeviceName:
       shown.find((d) => d.id === confirmingDeviceId)?.name ?? null,
 

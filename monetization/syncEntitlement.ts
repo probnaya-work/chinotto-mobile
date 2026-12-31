@@ -2,11 +2,12 @@
  * Deprecated compatibility shim.
  * New code should import from `syncAccessPolicy.ts`.
  */
-import { hasSyncAccess, isSyncAccessBlocked } from './syncAccessPolicy';
+import { getCachedHasSyncEntitlement } from './subscriptionState';
+import { isSyncAccessBlocked } from './syncAccessPolicy';
 
-/** @deprecated Use `hasSyncAccess` from `syncAccessPolicy.ts`. */
+/** @deprecated Legacy purchase cache only. AI checks the account on the server. */
 export function isPremiumUser(): boolean {
-  return hasSyncAccess();
+  return getCachedHasSyncEntitlement();
 }
 
 /** @deprecated Use `isSyncAccessBlocked` from `syncAccessPolicy.ts`. */

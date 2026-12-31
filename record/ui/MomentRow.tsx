@@ -14,12 +14,12 @@
  */
 
 import { useRecordTheme } from './appearance';
-import React from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Animated, Pressable, Text, View, useWindowDimensions, type ViewStyle } from 'react-native';
 
-import { CompactMomentTarget, type CompactNeighbours } from './CompactMomentTarget';
+import { useReadingScale } from './RecordDepth';
 import { Marked } from './Marked';
-import { bandGap, tierClamp, tierTextStyle, voiceChip } from './tiers';
+import { bandGap, momentMinHeight, tierClamp, tierTextStyle, voiceChip } from './tiers';
 import { VoiceChip } from './VoiceChip';
 import { face, type } from './type';
 import type { Tier } from '../model/bands';
@@ -40,12 +40,14 @@ export type MomentRowProps = {
   material: Material;
   tier: Tier;
   gap: number;
-  compactNeighbours?: CompactNeighbours;
+  focusOffset?: number;
+  adjacent?: boolean;
+  reducedMotion?: boolean;
   /** Phrases to highlight — a Find query, or a Return's matched run. */
   highlight?: (string | null)[];
   /** D0 only. */
   selected?: boolean;
-  /** The thought currently nearest the centre of the scrolling record. */
+  /** The thought at the current reading position. */
   focused?: boolean;
   /** D0 only: the twelve seconds after it landed. */
   justSaved?: boolean;
@@ -93,7 +95,7 @@ function metaFor(
   const encounter = encounterMeta(material);
   if (encounter) bits.push(encounter);
   else if (lineLength && lineLength > 1 && lineStartedAt !== undefined) {
-    bits.push(`↳ a line · ${lineLength} moments · since ${monthLabel(lineStartedAt, now, true)}`);
+    bits.push(`↳ a line · ${lineLength} thoughts · since ${monthLabel(lineStartedAt, now, true)}`);
   }
   const paragraphs = paragraphCount(material);
   if (paragraphs > 1) bits.push(`${paragraphs - 1} more paragraphs`);
@@ -108,6 +110,51 @@ function bodyParts(material: Material, tier: Tier, highlight?: (string | null)[]
   return parts(shown, highlight);
 }
 
+// The text can move as focus changes. Keep the button and the list layout still.
+function MomentTarget({ offset = 0, onPress, style, children }: {
+  offset?: number;
+  onPress: () => void;
+  style: ViewStyle;
+  children: React.ReactNode;
+}) {
+  const translateY = useRef(new Animated.Value(offset)).current;
+  useEffect(() => {
+    const animation = Animated.spring(translateY, {
+      toValue: offset, damping: 24, stiffness: 190, mass: 0.65,
+      overshootClamping: true, useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [translateY, offset]);
+
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={style}>
+      <Animated.View style={{ transform: [{ translateY }] }}>{children}</Animated.View>
+    </Pressable>
+  );
+}
+
+// Measure at full size once. Only the words recede, so scrolling never changes
+// line breaks, target boundaries, voice controls or the size of the byline.
+function RecentWords({ scale, base, children }: {
+  scale: number; base: number; children: React.ReactNode;
+}) {
+  const depth = useReadingScale(base);
+  const size = useRef(new Animated.Value(scale)).current;
+  const visualSize = useMemo(() => depth ? Animated.multiply(size, depth) : size, [size, depth]);
+  useEffect(() => {
+    const animation = Animated.timing(size, { toValue: scale, duration: 160, useNativeDriver: true });
+    animation.start();
+    return () => animation.stop();
+  }, [scale, size]);
+
+  return (
+    <Animated.View style={{ transformOrigin: 'left center', transform: [{ scale: visualSize }] }}>
+      {children}
+    </Animated.View>
+  );
+}
+
 export function MomentRow(props: MomentRowProps) {
   const palette = useRecordTheme();
   const { ink, agency, rule, wash } = palette;
@@ -120,12 +167,14 @@ export function MomentRow(props: MomentRowProps) {
   const quote = isQuoteOnly(material);
   const borrowed = hasNoWordsYet(material);
 
+  const prominent = props.focused || props.selected;
   const textStyle = tierTextStyle(tier, {
     voice,
     palette,
     fontScale,
     borrowedWords: borrowed,
-    focused: props.focused,
+    focused: prominent,
+    adjacent: props.adjacent,
   });
   const meta = compact ? null : metaFor(material, props.lineLength, props.lineStartedAt, now);
 
@@ -136,7 +185,7 @@ export function MomentRow(props: MomentRowProps) {
   const body = wordless ? (
     <Text
       style={type({ size: 13, width: 94, lineHeight: 1.35,
-        color: props.focused ? palette.focused[3] : ink.meta })}
+        color: prominent ? palette.focused[3] : ink.meta })}
     >
       {material.transcriptState === 'failed'
         ? material.audioMissing
@@ -156,14 +205,25 @@ export function MomentRow(props: MomentRowProps) {
     />
   );
 
+  const scale = prominent || compact ? 1 : props.adjacent ? 19.5 / 21 : 18 / 21;
+  const recentBody = tier > 1 || wordless || fontScale > 1 || props.reducedMotion
+    ? body
+    : <RecentWords scale={scale} base={prominent ? 0 : compact ? 17 : 18}>{body}</RecentWords>;
+
   const byline = material.receivedFrom ? (
     <Text style={[type({ size: 12, width: 94, italic: true, color: palette.LIVE }), { marginTop: 2 }]}>
       {`from ${material.receivedFrom}`}
     </Text>
   ) : null;
+  const targetStyle: ViewStyle = {
+    minHeight: momentMinHeight,
+    justifyContent: 'center',
+    paddingVertical: bandGap(tier) / 2,
+  };
+  const marginBottom = Math.max(0, gap - bandGap(tier));
   if (compact) {
     return (
-      <CompactMomentTarget gap={gap} neighbours={props.compactNeighbours} onPress={props.onTap}>
+      <MomentTarget offset={props.focusOffset} onPress={props.onTap} style={{ ...targetStyle, marginBottom }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
           {voice ? (
             <VoiceChip
@@ -172,19 +232,21 @@ export function MomentRow(props: MomentRowProps) {
               spec={voiceChip.compact}
             />
           ) : null}
-          <View style={{ flex: 1 }}>{body}{byline}</View>
+          <View style={{ flex: 1 }}>{recentBody}{byline}</View>
         </View>
-      </CompactMomentTarget>
+      </MomentTarget>
     );
   }
 
   return (
-    <View style={{ marginBottom: gap }}>
-      <Pressable
+    <View style={{ marginBottom }}>
+      <MomentTarget
+        offset={props.focusOffset}
         onPress={props.onTap}
         style={
           props.selected
             ? {
+                minHeight: 48,
                 backgroundColor: wash.selected,
                 // The wash bleeds past the text to the frame's edge, so a selected row reads
                 // as a band of the surface rather than as a highlighted paragraph.
@@ -192,7 +254,7 @@ export function MomentRow(props: MomentRowProps) {
                 paddingHorizontal: 16,
                 paddingVertical: 12,
               }
-            : undefined
+            : targetStyle
         }
       >
         {quote ? (
@@ -221,7 +283,7 @@ export function MomentRow(props: MomentRowProps) {
               onPlay={props.onPlay}
             />
           ) : null}
-          <View style={{ flex: 1 }}>{body}{byline}</View>
+          <View style={{ flex: 1 }}>{recentBody}{byline}</View>
         </View>
 
         {meta ? <Text style={[metaStyle, { marginTop: 4 }]}>{meta}</Text> : null}
@@ -253,7 +315,7 @@ export function MomentRow(props: MomentRowProps) {
             ) : null}
           </Text>
         ) : null}
-      </Pressable>
+      </MomentTarget>
 
       {props.selected ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>

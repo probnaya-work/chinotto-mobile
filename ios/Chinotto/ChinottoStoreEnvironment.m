@@ -1,0 +1,6 @@
+#import <React/RCTBridgeModule.h>
+
+@interface RCT_EXTERN_MODULE(ChinottoStoreEnvironment, NSObject)
+RCT_EXTERN_METHOD(current:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+@end

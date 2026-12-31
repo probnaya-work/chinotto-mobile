@@ -149,7 +149,7 @@ export function NotificationSettings({
           <SettingRow title="discreet previews" detail="show only “Open Chinotto” in the alert"
             status={prefs.discreet ? 'on' : 'off'} accessibilityRole="switch" checked={prefs.discreet}
             disabled={busy} onPress={() => void apply({ ...prefs, discreet: !prefs.discreet })} />
-          <Note>thought text stays inside chinotto.</Note>
+          <Note>notifications never show the text of your thoughts.</Note>
         </Section>
       ) : null}
       <Section label="quiet hours" gap={8}>

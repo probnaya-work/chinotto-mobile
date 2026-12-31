@@ -66,7 +66,6 @@ import { useSyncDeepLink } from '../linking/useSyncDeepLink';
 import { isSyncDeepLinkUrl } from '../linking/syncDeepLink';
 import { isFirebaseSyncConfigured } from '../sync/firebaseConfig';
 import { useSyncAccount, type SyncAccountPorts } from './useSyncAccount';
-import type { ChinottoPackageKind } from '../src/services/purchases/constants';
 import { shouldRunMobileFirestoreIngest } from '../sync/ingestGate';
 import { startMobileFirestoreIngest } from '../sync/firestoreIngest';
 import {
@@ -1049,18 +1048,8 @@ export function ChinottoApp({ services }: { services: Services }) {
             sync.cancelConfirm();
             account.leave();
           }}
-          plans={account.rows}
-          chosenPlan={account.chosen ?? ''}
-          onPickPlan={(id) => account.pickPlan(id as ChinottoPackageKind)}
-          planCta={account.cta}
-          onContinueWithPlan={() => void account.continueWithPlan()}
-          onRestore={() => void account.restore()}
           pendingWarning={sync.pendingError}
-          errorMessage={
-            account.error ??
-            sync.deviceError ??
-            (account.plansUnavailable ? 'plans could not be read right now' : null)
-          }
+          errorMessage={account.error ?? sync.deviceError}
           onContinueWithSignIn={(provider) => void account.continueWithSignIn(provider)}
           provider={account.provider}
           connectingLine="signing in…"
@@ -1072,6 +1061,7 @@ export function ChinottoApp({ services }: { services: Services }) {
           onCopyLink={sync.markCopied}
           confirming={sync.confirming}
           confirmingDeviceName={sync.confirmingDeviceName}
+          confirmingDeviceSeen={sync.confirmingDeviceSeen}
           onAskRemoveDevice={sync.askRemoveDevice}
           onRemoveDevice={() => void sync.removeConfirmedDevice(services.revokeDevice)}
           onAskStop={sync.askStop}

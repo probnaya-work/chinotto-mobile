@@ -91,7 +91,7 @@ describe('what settings says is true', () => {
   it('describes sync without overstating it', () => {
     expect(
       settingsCopy.sync({ on: false, offline: false, pending: 0, error: false, otherDevice: null })
-    ).toBe('off · the record is only on this phone.');
+    ).toBe('off on this phone.');
 
     expect(
       settingsCopy.sync({ on: true, offline: false, pending: 0, error: false, otherDevice: null })
@@ -137,4 +137,48 @@ describe('what settings says is true', () => {
       'not asked yet · ios asks the first time you tap the circle.'
     );
   });
+});
+
+describe('iOS installation identity', () => {
+  const uuid = '3de5103e-576b-4b79-9a7a-fb1b8c62c97b';
+  const make = { newId: () => uuid, deviceName: () => 'iPhone 15', now: () => T0 };
+  it('backs up the current ID, preserves custom labels and reuses the ID after reinstall', async () => {
+    const db = openTestDb();
+    await migrate(db);
+    const saved = { read: jest.fn(async ():Promise<string|null> => null), save: jest.fn(async (_id:string) => {}) };
+    await ensureThisDevice(db, {...make,deviceName: () => 'iPhone'});
+    expect(await ensureThisDevice(db, make, saved)).toMatchObject({name:'iPhone 15',id:uuid});
+    expect(saved.save).toHaveBeenCalledWith(uuid);
+    await renameThisDevice(db,'work');
+    expect((await ensureThisDevice(db,make,saved)).name).toBe('work');
+    db.close();
+    const clean = openTestDb();
+    await migrate(clean);
+    saved.read.mockResolvedValue(uuid);
+    const again = await ensureThisDevice(clean, {...make,newId:()=>{throw Error('duplicate');}}, saved);
+    expect(again.id).toBe(uuid);
+    expect(isRevoked([{id:uuid,name:'iPhone',lastSeenAt:T0,revokedAt:T0}],again.id)).toBe(true);
+    clean.close();
+  });
+  it('does not register a new ID while Keychain is locked', async () => {
+    const db = openTestDb();
+    await migrate(db);
+    const store = { read: async () => {throw Error('locked');}, save: jest.fn() };
+    await expect(ensureThisDevice(db,make,store)).rejects.toThrow('locked');
+    expect(await db.getFirstAsync('SELECT id FROM this_device')).toBeNull();
+    expect(store.save).not.toHaveBeenCalled();
+    db.close();
+  });
+});
+
+it('keeps the existing SQLite identity if the keychain is unavailable and registers once on parallel startup', async () => {
+  const db = openTestDb();
+  await migrate(db);
+  const make = { newId: () => 'current', deviceName: () => 'iPhone 15', now: () => T0 };
+  const pair = await Promise.all([ensureThisDevice(db,make),ensureThisDevice(db,{...make,newId:()=> 'other'})]);
+  expect(pair[0].id).toBe(pair[1].id);
+  expect(await db.getFirstAsync('SELECT COUNT(*) AS n FROM this_device')).toEqual({n:1});
+  const locked = {read: async () => {throw Error('locked');},save:jest.fn()};
+  expect((await ensureThisDevice(db,make,locked)).id).toBe(pair[0].id);
+  db.close();
 });

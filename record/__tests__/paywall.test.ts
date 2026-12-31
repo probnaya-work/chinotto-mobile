@@ -69,6 +69,12 @@ describe('what the sheet may say about a trial', () => {
 describe('what the sheet may say about a saving', () => {
   const monthly = pkg('monthly', '$4.99', { price: 4.99, currencyCode: 'USD' });
 
+  it('uses the annual total even when the store truncates the monthly equivalent', () => {
+    const year = pkg('yearly', '$29.99', {price: 29.99, currencyCode: 'USD', pricePerMonth: 2.49});
+    const month = pkg('monthly', '$3.99', {price: 3.99, currencyCode: 'USD'});
+    expect(savingNote(year, month)).toBe('save 37%');
+  });
+
   it('is arithmetic on two real prices', () => {
     const yearly = pkg('yearly', '$39.99', {
       price: 39.99,

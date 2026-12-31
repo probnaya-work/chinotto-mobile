@@ -24,6 +24,7 @@ jest.mock('firebase/firestore', () => ({
   memoryLocalCache: jest.fn(() => ({})),
   serverTimestamp: jest.fn(() => ({ _serverTimestamp: true })),
   setDoc: jest.fn(),
+  runTransaction: jest.fn(),
 }));
 
 describe('getOrInitFirestore', () => {
@@ -56,6 +57,9 @@ describe('firebasePushEntry', () => {
     jest.resetModules();
     mockInitFirestore.mockReset();
     mockInitFirestore.mockReturnValue(mockDb);
+    const sdk = jest.requireMock('firebase/firestore');
+    sdk.runTransaction.mockImplementation((_: unknown, run: Function) =>
+      run({ get: async () => ({ data: () => undefined }), set: sdk.setDoc }));
     jest.requireMock('firebase/firestore').setDoc.mockReset();
     jest.requireMock('firebase/firestore').setDoc.mockResolvedValue(undefined);
     jest.requireMock('firebase/firestore').doc.mockReturnValue({ path: 'users/uid-1/entries/e1' });
@@ -75,7 +79,34 @@ describe('firebasePushEntry', () => {
     delete process.env.EXPO_PUBLIC_FIREBASE_APP_ID;
   });
 
-  it('merges text, createdAt, updatedAt and clears deletedAt', async () => {
+  it('protects existing words and metadata from queued legacy and theme writes', async () => {
+    const sdk = jest.requireMock('firebase/firestore');
+    sdk.runTransaction.mockImplementation((_:unknown, run:Function) =>
+      run({get:async()=>({data:()=>({text:'edited on Mac', record:{version:1}})}),set:sdk.setDoc}));
+    const {firebasePushEntry} = require('../firebaseSync');
+    const entry = {id:'e1',text:'outdated',createdAt:'2025-01-01'};
+    await firebasePushEntry(entry);
+    expect(sdk.setDoc).not.toHaveBeenCalled();
+    await firebasePushEntry(entry,null,true);
+    expect(sdk.setDoc).toHaveBeenCalledWith(expect.anything(),{theme:null,updatedAt:{_serverTimestamp:true}},{merge:true});
+  });
+
+  it('overwrites content, history and attribution with only the deletion time', async () => {
+    await require('../firebaseSync').firebaseApplyTombstoneEntry('e1');
+    expect(jest.requireMock('firebase/firestore').setDoc.mock.calls).toEqual([
+      [{ path: 'users/uid-1/entries/e1' }, { deletedAt: { _serverTimestamp: true } }],
+    ]);
+  });
+
+  it('ignores a queued upsert after another device removed the entry', async () => {
+    const sdk = jest.requireMock('firebase/firestore');
+    sdk.runTransaction.mockImplementationOnce((_: unknown, run: Function) =>
+      run({ get: async () => ({ data: () => ({ deletedAt: 1 }) }), set: sdk.setDoc }));
+    await require('../firebaseSync').firebasePushEntry({ id: 'e1', text: 'old', createdAt: '2025-01-01' });
+    expect(sdk.setDoc).not.toHaveBeenCalled();
+  });
+
+  it('merges text, createdAt and updatedAt for a live entry', async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- fresh module after resetModules
     const { firebasePushEntry } = require('../firebaseSync');
     const { setDoc } = jest.requireMock('firebase/firestore') as { setDoc: jest.Mock };

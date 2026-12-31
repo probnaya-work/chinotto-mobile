@@ -84,11 +84,6 @@ function harness(readback: Pick<VoiceEngine, 'localStatus' | 'transcribeFile'> =
     requestVoicePermission: async () => 'granted' as const,
     subscriptionLoaded: true,
     syncAccount: {
-      paywallEnabled: () => false,
-      hasSyncAccess: () => false,
-      loadPlans: async () => [],
-      purchase: async () => ({ kind: 'cancelled' }),
-      restore: async () => ({ hasAccess: false, reached: true }),
       signInWithApple: async () => 'cancelled',
       afterSignIn: async () => {},
       mirrorAccess: async () => {},

@@ -13,6 +13,9 @@ import {
  */
 export function storeProductIdToKind(productId: string): ChinottoPackageKind | null {
   const lower = productId.trim().toLowerCase();
+  // Play subscriptions have a distinct base plan in the RevenueCat product ID.
+  if (lower === 'chinotto.pro:monthly') return 'monthly';
+  if (lower === 'chinotto.pro:yearly') return 'yearly';
   // Lifetime is often named `unlock` / `*.unlock` in the store (not `*.lifetime`).
   if (lower === 'unlock' || lower.endsWith('.unlock') || lower.endsWith('_unlock')) {
     return 'lifetime';

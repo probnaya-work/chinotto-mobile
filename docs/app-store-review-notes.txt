@@ -1,24 +1,29 @@
-Chinotto 3.1.5 | iPhone and Apple Watch App Review notes
+Chinotto · next iOS release | iPhone and Apple Watch App Review notes
 
 Chinotto is a private, local-first thinking tool. Text and voice capture, reading, Find, Lines, correction history, the Home Screen widget, local audio playback, archive export and restore work without an account or subscription.
 
 Settings: pull down from the Chinotto mark below the status bar. The mark also exposes a Settings accessibility action. Tap “‹ Record” to return.
 
 Apple Watch
-Install Chinotto on an iPhone with its paired Apple Watch. Open Chinotto on both devices once. On the watch, tap the circle and allow microphone access if prompted. Say a short phrase, then tap the square to save. Open the Record on iPhone and play the new audio entry. No account or subscription is required. You can also add the circular Chinotto complication to a compatible watch face and tap it to start recording. If the phone is unavailable, the watch retains the recording for delivery when it can reconnect.
+Install Chinotto on an iPhone with its paired Apple Watch. Open Chinotto on both devices once. On the watch, tap the circle and allow microphone access if prompted. Say a short phrase, then tap the square to save. Open the Record on iPhone and play the new recording. No account or subscription is required. You can also add the circular Chinotto complication to a compatible watch face and tap it to start recording. If the phone is unavailable, the watch retains the recording for delivery when it can reconnect.
 
 Chinotto Quiet on iPhone
-On iPhone, launch Chinotto once. In the Home Screen widget gallery, search for Chinotto and add “Chinotto Quiet” in Medium or Large. Tap “What arrived?”, type a sample thought and save it. The thought appears in Record. Return Home and tap the disc to open voice capture. Grant microphone permission if prompted and tap the square to keep the recording. The Quiet widget displays no saved entries.
+On iPhone, launch Chinotto once. In the Home Screen widget gallery, search for Chinotto and add “Chinotto Quiet” in Medium or Large. Tap “What arrived?”, type a sample thought and save it. The thought appears in Record. Return Home and tap the disc to open voice capture. Grant microphone permission if prompted and tap the square to keep the recording. The Quiet widget displays no saved thoughts.
 
 The Quiet widget works without Focus. The in-app Quiet Home Screen guide covers the optional Personal Focus setup.
 
 Other review paths:
 - Settings → privacy & protection → Face ID / Touch ID → turn on enables optional system authentication for reading. Face ID, Touch ID or the device code uses the device's authentication system. Blank capture stays available while reading is locked. With protection enabled, widgets show capture only. This is an access lock; it does not add encryption to the database or exported archives.
 - Settings → appearance offers dark/light and lift contrast. Reading follows the iPhone's text size. The opening mark respects Reduce Motion.
-- Settings → backup & restore → export the record creates a portable ZIP. Under restore from archive, choose archive opens the iOS document picker. The app validates the ZIP and shows a preview before a separate restore action. It merges into the existing Record, skips existing moments and keeps a recovery copy. Use an archive exported by a current Chinotto iPhone or Mac client; older Mac text-only exports are unsupported.
-- Find is available from capture. Continue adds a moment dated now; Correct keeps the original date and earlier wording.
+- Settings → backup & restore → export the record creates a portable ZIP. Under restore from archive, choose archive opens the iOS document picker. The app validates the ZIP and shows a preview before a separate restore action. It merges into the existing Record, skips existing thoughts and keeps a recovery copy. Use an archive exported by a current Chinotto iPhone or Mac client; older Mac text-only exports are unsupported.
+- Find is available from capture. Continue adds a thought dated now; Correct keeps the original date and earlier wording.
 
-New in 3.1.5 — Google sign-in for optional Sync. Open Settings → sync → set up. Choose a Chinotto Pro plan and complete a sandbox purchase, or tap “restore a purchase” for an existing entitlement. Then choose Continue with Apple or Continue with Google. If you already have a Record through Apple and want to use it through Google, first sign in with Apple, then open Settings → connected sign-ins → Google → connect. This links Google to the same Record. The account is only required for Sync. Sync includes words, dates, continuation links and wording history. Original audio stays on the device.
+Free sync and sharing
+Open Settings → sync → set up. Signing in with Apple or Google enables cloud sync of text, dates, links and wording history. Audio stays out of sync. To use the same Record with another sign-in, connect it on the existing account first.
+Open a thought → … → send to contact. Invite a second test account, accept on the second device and send a copy. The recipient owns a separate copy with the sender’s chosen name. Removing a contact stops future sharing.
+
+Ask with AI
+Open a thought → … → ask with AI. Review the text and optional source before pressing Send to Google Gemini. Closing does not send the thought. Save with this thought adds a reply to the Record. Report reply requires separate confirmation. An account is required for cloud features. Pro increases the question allowance. When the free allowance is exhausted, open Chinotto Pro for plans, terms and restore. Verify the test backend and supply reviewer access before submission.
 
 Account deletion: after enabling sync, Settings → privacy & protection → delete cloud account → continue → delete the account → delete for good. Confirm with the account provider. For accounts linked to Apple, the app revokes the Apple sign-in grant. Deletion removes the cloud copy and disconnects devices; local Records remain. Subscription cancellation is managed separately through Apple. The Privacy Policy link is available in Settings → privacy & protection before sign-in.
 

@@ -59,6 +59,46 @@
           "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "306103103972-amumq31grp3lqbk24tn90oepvnk1mgr2.apps.googleusercontent.com"
         }
       }
+    },
+    "android-store": {
+      "extends": "google-sync-candidate",
+      "env": {
+        "EXPO_PUBLIC_ENABLE_PAYWALL": "0",
+        "EXPO_PUBLIC_ENABLE_ANDROID_PRO": "0",
+        "EXPO_PUBLIC_CHINOTTO_AI_TESTFLIGHT": "0"
+      },
+      "android": {
+        "buildType": "app-bundle",
+        "env": {
+          "CHINOTTO_ANDROID_VERSION": "1.0.0"
+        }
+      }
+    },
+    "android-pro": {
+      "extends": "android-store",
+      "env": {
+        "EXPO_PUBLIC_ENABLE_PAYWALL": "1",
+        "EXPO_PUBLIC_ENABLE_ANDROID_PRO": "1"
+      }
+    },
+    "android-pro-test": {
+      "extends": "android-pro",
+      "env": {
+        "EXPO_PUBLIC_CHINOTTO_AI_TESTFLIGHT": "1"
+      }
+    },
+    "android-closed": {
+      "extends": "google-sync-candidate",
+      "env": {
+        "EXPO_PUBLIC_ENABLE_PAYWALL": "0",
+        "EXPO_PUBLIC_CHINOTTO_AI_TESTFLIGHT": "1"
+      },
+      "android": {
+        "buildType": "app-bundle",
+        "env": {
+          "CHINOTTO_ANDROID_VERSION": "1.0.0"
+        }
+      }
     }
   },
   "submit": {

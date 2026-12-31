@@ -21,5 +21,5 @@ export async function pushEntryThemeToRemote(entryId: string): Promise<void> {
     return;
   }
   const theme = await getEntryTheme(entryId);
-  await firebasePushEntry(entry, theme);
+  await firebasePushEntry(entry, theme, true);
 }

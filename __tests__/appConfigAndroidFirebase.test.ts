@@ -149,7 +149,68 @@ describe('android permissions', () => {
     );
   });
 
-  it('blocks play billing, which android does not sell through', () => {
+  it('blocks Play Billing by default', () => {
     expect(appJson.android.blockedPermissions).toContain('com.android.vending.BILLING');
   });
+});
+
+it.each([
+  ['android-store', false, false],
+  ['android-closed', false, true],
+  ['android-pro-test', true, true],
+  ['android-pro', true, false],
+] as const)('keeps billing and AI environment independent in %s', (profile, billing, sandbox) => {
+  const { build } = require('../eas.json');
+  function settings(name: string): NodeJS.ProcessEnv {
+    const item = build[name];
+    return { ...(item.extends && settings(item.extends)), ...item.env, ...item.android?.env };
+  }
+  const flags = settings(profile);
+  const env: NodeJS.ProcessEnv = {
+    ...process.env, ...flags, EAS_BUILD: 'true', EAS_BUILD_PLATFORM: 'android',
+    EXPO_PUBLIC_FIREBASE_PROJECT_ID: 'chinotto', EXPO_PUBLIC_FIREBASE_API_KEY: 'test',
+    EXPO_PUBLIC_FIREBASE_APP_ID: 'test', EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: 'goog_example',
+  };
+  jest.replaceProperty(process, 'env', env);
+  try {
+    const config = loadConfig(true);
+    expect(config.version).toBe('1.0.0');
+    expect(flags.EXPO_PUBLIC_CHINOTTO_AI_TESTFLIGHT).toBe(sandbox ? '1' : '0');
+    expect(flags.EXPO_PUBLIC_ENABLE_PAYWALL).toBe(billing ? '1' : '0');
+    expect(config.android.blockedPermissions).toEqual(billing
+      ? appJson.android.blockedPermissions.filter((p: string) => p !== 'com.android.vending.BILLING')
+      : appJson.android.blockedPermissions);
+    if (billing) {
+      delete env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY;
+      expect(() => loadConfig(true)).toThrow('Android Pro requires');
+    }
+  } finally { jest.restoreAllMocks(); }
+});
+
+it('allows just the Play Billing permission for a configured Pro build', () => {
+  jest.replaceProperty(process, 'env', {
+    ...process.env, EXPO_PUBLIC_ENABLE_PAYWALL: '1', EXPO_PUBLIC_ENABLE_ANDROID_PRO: '1',
+    EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: 'goog_example',
+  });
+  try {
+    expect(loadConfig(true).android.blockedPermissions).toEqual(
+      appJson.android.blockedPermissions.filter((p: string) => p !== 'com.android.vending.BILLING')
+    );
+    process.env.EXPO_PUBLIC_ENABLE_ANDROID_PRO = '0';
+    expect(loadConfig(true).android.blockedPermissions).toContain('com.android.vending.BILLING');
+  } finally { jest.restoreAllMocks(); }
+});
+
+it('preserves the GL view constructed by Expo at runtime in optimized Android builds', () => {
+  const plugin = loadConfig(true).plugins.find(
+    (entry) => Array.isArray(entry) && entry[0] === 'expo-build-properties'
+  );
+  expect(plugin).toEqual([
+    'expo-build-properties',
+    expect.objectContaining({
+      android: expect.objectContaining({
+        extraProguardRules: expect.stringContaining('-keep class expo.modules.gl.** { *; }'),
+      }),
+    }),
+  ]);
 });

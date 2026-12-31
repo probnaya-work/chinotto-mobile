@@ -94,9 +94,8 @@ export function flattenRecord({
         key: material.id,
         tier: band.D,
         material,
-        // The gap sits between moments, not after the last one; the band's own bottom
-        // margin does that job.
-        gap: i === band.items.length - 1 ? spec.marginBottom : spec.gap,
+        // Index zero is visually lowest in the inverted list.
+        gap: i === 0 ? spec.marginBottom : spec.gap,
       });
     });
 

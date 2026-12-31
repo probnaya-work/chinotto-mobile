@@ -62,13 +62,17 @@ describe('flattening the record for an inverted list', () => {
     expect((years[0] as Extract<Row, { kind: 'years' }>).years.length).toBeGreaterThan(3);
   });
 
-  it('spaces moments by their tier, and the last one by the band margin', () => {
+  it('keeps the band margin below the newest thought in each inverted group', () => {
     const rows = flattenRecord({ ...base, bands });
-    const d0 = rows.filter(
-      (r): r is Extract<Row, { kind: 'moment' }> => r.kind === 'moment' && r.tier === 0
-    );
-    expect(d0.slice(0, -1).every((r) => r.gap === TIERS[0].gap)).toBe(true);
-    expect(d0[d0.length - 1].gap).toBe(TIERS[0].marginBottom);
+    for (const band of bands) {
+      if (band.type === 'years') continue;
+      const spec = TIERS[band.D];
+      const first = rows.findIndex(r => r.kind === 'moment' && r.material.id === band.items[0].id);
+      expect(rows[first]).toMatchObject({ kind: 'moment', gap: spec.marginBottom });
+      for (let i = 1; i < band.items.length; i++) {
+        expect(rows[first + i]).toMatchObject({ kind: 'moment', gap: spec.gap });
+      }
+    }
   });
 
   it('offers the years overlay from D2 and below only', () => {

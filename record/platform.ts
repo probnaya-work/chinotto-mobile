@@ -43,8 +43,6 @@ export type PlatformCapabilities = {
   privacyLine: string;
   /** Settings › privacy: how speech becomes words here. Null where the line above says it all. */
   voicePrivacyLine: string | null;
-  /** Settings › why chinotto: the argument, in paragraphs, true of this phone. */
-  manifesto: readonly string[];
 };
 
 const IOS: PlatformCapabilities = {
@@ -57,24 +55,8 @@ const IOS: PlatformCapabilities = {
   syncSetup: true,
   shareKinds: 'a page or a selection',
   systemName: 'ios',
-  privacyLine: 'the words stay on this phone unless sync is on, and then only go to your own devices.',
-  voicePrivacyLine: null,
-  // The published getchinotto.app manifesto, including the iPhone and desktop roles that
-  // are true on this platform. Keep Android's capability-safe adaptation below separate.
-  manifesto: [
-    'Chinotto is for thoughts that stop mid-sentence — and for returning to them when more has gathered around them.',
-    'Most notes apps help you capture, organize, or find a note later.',
-    'Returning to an unfinished thought — with more around it — is rarer:',
-    'How do you pick up where you left off?',
-    'Most notes apps keep the file. Chinotto keeps the return — the same line, later, with more weight.',
-    'Each moment keeps its date. Continue adds a new moment, dated now. Correct changes the wording while keeping the original date and earlier words.',
-    'On Mac, read back through the Record, follow a Line, or find words you remember. A Return brings an older moment back when recent writing gives it a reason.',
-    'On iPhone, Chinotto is the pocket — capture with widget, voice, or share-in; Find and Continue are there when you want to pick something up.',
-    'Not another notes app. A place to pick up unfinished thoughts months later.',
-    'Capture needs no account. Optional sync carries words, dates, Lines and wording history to your connected devices through the cloud. Original recordings stay on the device that captured them.',
-    'Local capture, reading, Find and audio playback need no subscription. Chinotto Pro enables iPhone sync. Sync on Mac is free; available iPhone plans and prices are shown before purchase.',
-    'A private record of thoughts, encounters, and what continues between them.',
-  ],
+  privacyLine: 'your Record starts on this phone. you choose when to sync, send a copy to a contact or ask AI about a thought.',
+  voicePrivacyLine: 'speech is transcribed on this iPhone. Watch recordings transfer to the paired phone. sync includes text, never original audio.',
 };
 
 /**
@@ -99,20 +81,9 @@ const ANDROID: PlatformCapabilities = {
   syncSetup: false,
   shareKinds: 'a page or a selection',
   systemName: 'android',
-  privacyLine: 'what you write and what you say stay on this phone. none of it is sent anywhere.',
+  privacyLine: 'your words and recordings stay on this phone by default. exported copies can be opened outside Chinotto.',
   voicePrivacyLine:
     'speech becomes words only through android’s on-device recogniser, and only where this phone shows that recogniser can’t reach the internet. otherwise the recording is kept here without words, and read again if that changes.',
-  // The manifesto as chinotto.app now states it, less what Android does not do: no widget,
-  // no sync, no desktop from this phone. Every sentence here is true of this app.
-  manifesto: [
-    'Chinotto is for thoughts that stop mid-sentence — and for returning to them when more has gathered around them.',
-    'Most notes apps help you capture, organize, or find a note later. Returning to an unfinished thought — with more around it — is rarer: how do you pick up where you left off?',
-    'Most notes apps keep the file. Chinotto keeps the return — the same line, later, with more weight.',
-    'You capture without closing the thought. Structure can wait until you come back.',
-    'On this phone, Chinotto is the pocket — type, tap the circle and talk, or share in from another app; find what came before when you have a minute.',
-    'Not another notes app. A place to pick up unfinished thoughts months later.',
-    'Your thoughts stay on this phone. Capture needs no account.',
-  ],
 };
 
 export function capabilitiesFor(os: string, androidGoogleSync = false): PlatformCapabilities {
@@ -121,11 +92,7 @@ export function capabilitiesFor(os: string, androidGoogleSync = false): Platform
   return {
     ...ANDROID,
     syncSetup: true,
-    privacyLine: 'your words stay on this phone until you turn on sync. original audio stays here.',
-    manifesto: [
-      ...ANDROID.manifesto.slice(0, -1),
-      'Capture needs no account. Optional Google sign-in lets your words, dates and Lines follow your cloud Record. Original audio stays on this phone.',
-    ],
+    privacyLine: 'your Record starts on this phone. you choose when to sync, send a copy to a contact or ask AI about a thought. original audio stays here.',
   };
 }
 

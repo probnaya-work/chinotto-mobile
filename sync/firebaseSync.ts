@@ -5,6 +5,7 @@ import {
   memoryLocalCache,
   serverTimestamp,
   setDoc,
+  runTransaction,
   type Firestore,
 } from 'firebase/firestore';
 
@@ -48,7 +49,7 @@ export function getOrInitFirestore(): Firestore {
  * Requires a signed-in Firebase user (Sign in with Apple for stable sync). Queue stays pending until then.
  * Retries are safe if remote dedupes by document id (see docs/internal/sync/sync.md).
  */
-export async function firebasePushEntry(entry: Entry, theme?: EntryTheme | null): Promise<void> {
+export async function firebasePushEntry(entry: Entry, theme?: EntryTheme | null, themeOnly = false): Promise<void> {
   if (!isFirebaseSyncConfigured()) {
     throw new Error('Firebase sync is not configured');
   }
@@ -58,29 +59,32 @@ export async function firebasePushEntry(entry: Entry, theme?: EntryTheme | null)
     throw new Error('Firebase Auth has no user');
   }
   if (user.isAnonymous) {
-    throw new Error('Enable sync with Apple to upload entries');
+    throw new Error('Turn on sync to upload thoughts');
   }
   const uid = user.uid;
   const db = getOrInitFirestore();
   const ref = doc(db, 'users', uid, 'entries', entry.id);
   const themePayload =
     theme != null ? { theme: toFirestoreEntryThemeWire(theme) } : { theme: null };
-  await setDoc(
-    ref,
-    {
-      text: entry.text,
-      createdAt: entry.createdAt,
-      updatedAt: serverTimestamp(),
-      ...themePayload,
-    },
-    { merge: true }
-  );
+  // Read and write together so a delayed upload cannot refill a removed entry.
+  await runTransaction(db, async tx => {
+    const remote = await tx.get(ref);
+    if (auth.currentUser?.uid !== uid) throw new Error('Sync account changed');
+    const current = remote.data();
+    if (current?.deletedAt != null) return;
+    // The legacy queue has no causal history. Never replace a remote wording with a
+    // delayed projection. Edits are delivered by the transactional Record merger.
+    if (current) {
+      if (themeOnly) tx.set(ref, { ...themePayload, updatedAt: serverTimestamp() }, { merge: true });
+      return;
+    }
+    tx.set(ref, {
+      text: entry.text, createdAt: entry.createdAt, updatedAt: serverTimestamp(), ...themePayload,
+    }, { merge: true });
+  });
 }
 
-/**
- * Phase 2: tombstone on Firestore. Uses `setDoc` + merge so the write succeeds whether or not the
- * doc exists yet (`updateDoc` fails with not-found on missing docs). Idempotent with merge.
- */
+/** Replace the entire document after undo. Other devices need only the ID and removal time. */
 export async function firebaseApplyTombstoneEntry(entryId: string): Promise<void> {
   if (!isFirebaseSyncConfigured()) {
     throw new Error('Firebase sync is not configured');
@@ -91,10 +95,10 @@ export async function firebaseApplyTombstoneEntry(entryId: string): Promise<void
     throw new Error('Firebase Auth has no user');
   }
   if (user.isAnonymous) {
-    throw new Error('Enable sync with Apple to sync deletes');
+    throw new Error('Turn on sync to remove thoughts on other devices');
   }
   const uid = user.uid;
   const db = getOrInitFirestore();
   const ref = doc(db, 'users', uid, 'entries', entryId);
-  await setDoc(ref, { deletedAt: serverTimestamp() }, { merge: true });
+  await setDoc(ref, { deletedAt: serverTimestamp() });
 }

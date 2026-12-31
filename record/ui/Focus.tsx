@@ -13,6 +13,7 @@
  *     above it. The placeholder says so.
  */
 
+import { useSwipe } from './Swipe';
 import { useRecordTheme } from './appearance';
 import React, { useCallback, useEffect, useRef } from 'react';
 import {
@@ -94,8 +95,10 @@ export type FocusProps = {
   onStartContinue: () => void;
   onSubmitContinue: () => void;
 
-  reminder?: { label: string; onOpen: () => void; notice: string | null };
+  reminder?: { label: string; scheduled?: boolean; onOpen: () => void; notice: string | null };
   actionSheetOpen: boolean;
+  thoughtQuestion?: React.ReactNode;
+  hasQuestionDraft?: boolean;
   onShare?: () => void;
   onAskWithAi?: () => void;
   fromReminder?: boolean;
@@ -200,17 +203,20 @@ export function Focus(props: FocusProps) {
   }
 
   const actions: ThoughtAction[] = [];
-  if (useMenu && !quietReading && !props.continuing && !props.editingId && !props.actionSheetOpen) {
-    if (props.reminder) actions.push({ id: 'reminder', label: props.reminder.label, onPress: props.reminder.onOpen });
+  if (useMenu && !quietReading && !props.continuing && !props.editingId && !props.actionSheetOpen && !props.thoughtQuestion) {
+    if (props.reminder) actions.push({ id: 'reminder', label: props.reminder.scheduled ? 'edit reminder' : props.reminder.label, onPress: props.reminder.onOpen });
     if (canReadQuietly) actions.push({ id: 'quiet', label: 'quiet reading', onPress: readQuietly });
-    if (canCompare) actions.push({ id: 'connection', label: 'look for a connection', onPress: lookForConnection });
-    if (props.onShare) actions.push({ id: 'share', label: 'share…', onPress: props.onShare });
+    if (canCompare) actions.push({ id: 'connection', label: 'find a connection', onPress: lookForConnection });
     if (props.onAskWithAi) actions.push({ id: 'ai', label: 'ask with AI', onPress: props.onAskWithAi });
+    if (props.onShare) actions.push({ id: 'share', label: 'send to contact', onPress: props.onShare });
   }
 
   const menu = actions.length ? <ThoughtActionsMenu actions={actions} /> : null;
+  const goBack = quietReading ? props.onExitQuietReading : props.onClose;
+  const swipe = useSwipe('back', goBack, props.actionSheetOpen || !!props.editingId
+    || (props.continuing && !!props.continueText) || !!props.hasQuestionDraft);
   const back = (
-    <Pressable onPress={quietReading ? props.onExitQuietReading : props.onClose}
+    <Pressable onPress={goBack}
       accessibilityRole="button" hitSlop={quietReading ? undefined : 12}
       style={({ pressed }) => quietReading ? {
         minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1,
@@ -243,6 +249,8 @@ export function Focus(props: FocusProps) {
 
   return (
     <Animated.View
+      {...swipe.handlers}
+      testID="thought-swipe"
       accessibilityViewIsModal={quietReading}
       accessibilityElementsHidden={props.actionSheetOpen}
       importantForAccessibility={props.actionSheetOpen ? 'no-hide-descendants' : 'auto'}
@@ -255,7 +263,7 @@ export function Focus(props: FocusProps) {
         backgroundColor: SURFACE,
         zIndex: 4,
         opacity: slide,
-        transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }],
+        transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }, { translateX: swipe.offset }],
       }}
     >
       <View style={{ height: 54 }} />
@@ -394,7 +402,7 @@ export function Focus(props: FocusProps) {
         {useMenu ? connectionPanel : null}
       </Animated.ScrollView>
 
-      <Animated.View
+      {!props.thoughtQuestion && <Animated.View
         style={[
           { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 44, backgroundColor: SURFACE },
           stacked ? { marginBottom: keyboardInset }
@@ -410,7 +418,7 @@ export function Focus(props: FocusProps) {
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
             <TextInput
               keyboardAppearance={mode}
-              accessibilityLabel="a new moment, dated now"
+              accessibilityLabel="a new thought, dated now"
               autoFocus
               // Chinotto keeps the casing somebody chose. `dinner friday` is how they wrote
               // it, and iOS turning it into `Dinner friday` is the product overruling them
@@ -424,7 +432,7 @@ export function Focus(props: FocusProps) {
               submitBehavior="submit"
               // The placeholder is the promise: a NEW moment, with its own date. Nothing
               // above it is touched.
-              placeholder="a new moment, dated now"
+              placeholder="a new thought, dated now"
               placeholderTextColor={ink.placeholder}
               selectionColor={ink.ink}
               style={[
@@ -454,7 +462,7 @@ export function Focus(props: FocusProps) {
           </View>
         ) : (
           <View key={fontScale} style={{ gap: 8 }}>
-            <Text style={type({ size: 12, width: 90, color: ink.meta })}>continue · a new moment, dated now</Text>
+            <Text style={type({ size: 12, width: 90, color: ink.meta })}>continue · a new thought, dated now</Text>
             <View testID="thought-reader-actions" style={{ flexDirection: stacked ? 'column' : 'row', gap: 10 }}>
               <Pressable
                 onPress={props.onStartContinue}
@@ -504,7 +512,7 @@ export function Focus(props: FocusProps) {
             </View>
           </View>
         )}
-      </Animated.View>
+      </Animated.View>}
     </Animated.View>
   );
 }
@@ -684,7 +692,8 @@ function Moment({
 
           {returnContext ? <ReturnContext value={returnContext} now={props.now} /> : null}
 
-          {isFocus && !quietReading && !props.continuing &&
+          {isFocus && !quietReading && props.thoughtQuestion}
+          {isFocus && !props.thoughtQuestion && !quietReading && !props.continuing &&
             (props.reminder?.notice || (showInlineActions && (props.reminder || onQuiet || props.onShare || props.onAskWithAi))) ? (
             <View>
               {showInlineActions ? (
@@ -705,7 +714,7 @@ function Moment({
                   ) : null}
                   {props.onShare ? <Pressable accessibilityRole="button" onPress={props.onShare}
                     style={{ minHeight: 48, justifyContent: 'center' }}>
-                    <Text style={type({ size: 14, width: 94, color: ink.far })}>share…</Text>
+                    <Text style={type({ size: 14, width: 94, color: ink.far })}>send to contact</Text>
                   </Pressable> : null}
                   {props.onAskWithAi ? (
                     <Pressable accessibilityRole="button" onPress={props.onAskWithAi}

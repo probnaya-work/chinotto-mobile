@@ -20,7 +20,7 @@ import { runSerializedDb } from './runSerializedDb';
 export async function saveEntry(text: string): Promise<Entry> {
   const trimmed = text.trim();
   if (!trimmed) {
-    throw new Error('Cannot save empty entry');
+    throw new Error('Cannot save an empty thought');
   }
 
   const entry: Entry = {
@@ -53,7 +53,7 @@ export async function saveEntry(text: string): Promise<Entry> {
 export async function updateEntryText(entryId: string, text: string): Promise<Entry> {
   const trimmed = text.trim();
   if (!trimmed) {
-    throw new Error('Cannot save empty entry');
+    throw new Error('Cannot save an empty thought');
   }
 
   const updated = await runSerializedDb<Entry>(async () => {
@@ -65,18 +65,18 @@ export async function updateEntryText(entryId: string, text: string): Promise<En
         entryId
       );
       if (row == null) {
-        throw new Error('Entry not found');
+        throw new Error('Thought not found');
       }
       const updateRes = await db.runAsync(`UPDATE entries SET text = ? WHERE id = ?`, trimmed, entryId);
       if (updateRes.changes === 0) {
-        throw new Error('Entry not found');
+        throw new Error('Thought not found');
       }
       next = { id: row.id, text: trimmed, createdAt: row.createdAt };
       await removePendingSyncItemsForEntry(db, entryId);
       await insertPendingSyncItem(db, next);
     });
     if (next == null) {
-      throw new Error('Entry not found');
+      throw new Error('Thought not found');
     }
     return next;
   });
@@ -95,7 +95,7 @@ export async function deleteEntry(entryId: string): Promise<void> {
     await db.withTransactionAsync(async () => {
       const row = await db.getFirstAsync<{ id: string }>('SELECT id FROM entries WHERE id = ?', entryId);
       if (!row) {
-        throw new Error('Entry not found');
+        throw new Error('Thought not found');
       }
       await db.runAsync('DELETE FROM entries WHERE id = ?', entryId);
       await db.runAsync('DELETE FROM entry_engagement WHERE entry_id = ?', entryId);

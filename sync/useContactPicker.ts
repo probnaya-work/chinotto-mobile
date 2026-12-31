@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { deleteDoc, doc, type Firestore } from 'firebase/firestore';
-import { acceptInvitation, invitationMessage, inviteContact, parseInvitation, previewInvitation, removeContact,
+import { blockContact, blockedContacts, acceptInvitation, invitationMessage, inviteContact, parseInvitation, previewInvitation, removeContact,
   deliveryIdFor, sendEntry, watchContacts, type Contact, type Invitation, type SharedEntry } from './contactSharing';
 
 type Field = { label: string; value: string; change: (s: string) => void; maxLength?: number };
 type Action = { placement?: 'invite' | 'back' | 'secondary'; contactUid?: string; label: string; run: () => void };
-type Stage = 'opening' | 'unavailable' | 'contacts' | 'invite' | 'join' | 'preview' | 'created' | 'send' | 'sent' | 'remove';
+type Stage = 'opening' | 'unavailable' | 'contacts' | 'invite' | 'join' | 'preview' | 'created' | 'send' | 'sent' | 'remove' | 'block' | 'blocked';
 
 export function useContactPicker(db: Firestore, uid: string, initialName: string, entry: SharedEntry | undefined,
   uuid: () => string, hash: (text: string) => Promise<string>, shareCode: (message: string) => Promise<string | void>, initialInvitation?: string) {
   const [people, setPeople] = useState<Contact[] | null>(null);
+  const [blocked, setBlocked] = useState<Contact[]>([]);
   const [contactsFailed, setContactsFailed] = useState(false);
   const [stage, stageTo] = useState<Stage>(initialInvitation ? 'opening' : 'contacts');
   const [name, setName] = useState(initialName);
@@ -80,7 +81,16 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
         'Could not complete this action. Check the invitation or your connection and try again.');
     } finally { lock.current = false; if (active.current) setBusy(false); }
   }
+  async function shareInvitation(url: string) {
+    try {
+      const feedback = await shareCode(invitationMessage(url));
+      if (active.current && feedback) say(feedback);
+    } catch {
+      if (active.current) say('The sharing menu could not open. Tap Share invitation link to try again.');
+    }
+  }
   const actions: Action[] = [];
+  let ready: { name: string; link: string; share: () => void; revoke: () => void } | undefined;
   const fields: Field[] = [];
   let hint = '';
   let title = 'contacts';
@@ -91,7 +101,7 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
     actions.push({ label: 'try again', run: () => setAttempt(n => n + 1) });
   } else if (stage === 'contacts') {
     title = entry === undefined ? 'contacts' : 'share a thought';
-    if (entry && people?.length) hint = 'Send a copy to';
+    if (entry && people?.length) hint = 'Send to';
     if (contactsFailed) hint = 'Contacts could not be loaded. Check your connection and reopen Contacts.';
     else if (!people) hint = 'Loading contacts…';
     else if (!people.length) hint = 'No contacts yet.';
@@ -100,28 +110,41 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
     } });
     actions.push({ placement: 'invite', label: 'invite someone', run: () => go('invite') });
     if (!entry) actions.push({ placement: 'secondary', label: 'use an invitation', run: () => { setCode(''); go('join'); } });
+    if (!entry) actions.push({ placement: 'secondary', label: 'blocked contacts', run: () => perform(async () => {
+      const rows = await blockedContacts(db, uid);
+      if (active.current) { setBlocked(rows); go('blocked'); }
+    }) });
+  } else if (stage === 'blocked') {
+    title = 'blocked contacts';
+    hint = blocked.length ? 'Unblocking allows a new invitation. It won’t reconnect you.' : 'No blocked contacts.';
+    for (const person of blocked) actions.push({ label: 'unblock ' + person.name, run: () => perform(async () => {
+      await deleteDoc(doc(db, 'users', uid, 'contactBlocks', person.uid));
+      if (active.current) setBlocked(people => people.filter(other => other.uid !== person.uid));
+    }) });
   } else if (stage === 'invite' || stage === 'preview') {
     title = stage === 'invite' ? 'Invite a contact' : 'invitation from ' + invite?.name;
-    hint = stage === 'invite' ? 'This is the name they’ll see on your invitation.' : 'You choose which thoughts to send to each other.';
+    hint = stage === 'invite' ? 'This is the name they’ll see on your invitation.' : 'They’ll see your name. Only copies you send will appear in their Record.';
     fields.push({ label: 'Your name', value: name, change: setName, maxLength: 80 });
-    actions.push(stage === 'invite' ? { label: 'Create invitation link', run: () => perform(async () => {
+    actions.push(stage === 'invite' ? { label: 'Share invitation', run: () => perform(async () => {
       const result = await inviteContact(db, uid, name, uuid());
-      if (active.current) { setCode(result); go('created'); }
+      if (!active.current) return;
+      setCode(result); go('created');
+      await shareInvitation(result);
     }) } : { label: 'accept invitation', run: () => perform(async () => {
       if (!invite) return;
       await acceptInvitation(db, uid, name, invite);
       go('contacts'); say(invite.name + ' is in your contacts.');
     }) });
   } else if (stage === 'created') {
-    title = 'your invitation';
-    hint = 'Send this link privately. One person can accept within seven days.';
-    actions.push({ label: 'Send link…', run: () => perform(async () => {
-      const feedback = await shareCode(invitationMessage(code));
-      if (feedback) say(feedback);
-    }) },
-      { placement: 'secondary', label: 'Cancel link', run: () => perform(async () => {
-        await deleteDoc(doc(db, 'users', uid, 'contactInvites', parseInvitation(code).token)); go('contacts');
-      }) });
+    title = 'Invitation link ready';
+    ready = {
+      name: name.trim(), link: invitationMessage(code),
+      share: () => perform(() => shareInvitation(code)),
+      revoke: () => perform(async () => {
+        await deleteDoc(doc(db, 'users', uid, 'contactInvites', parseInvitation(code).token));
+        if (active.current) go('contacts');
+      }),
+    };
   } else if (stage === 'join') {
     title = 'use an invitation';
     fields.push({ label: 'Invitation link or code', value: code, change: setCode });
@@ -136,7 +159,7 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
     title = selected.name;
     if (stage === 'send' && entry !== undefined) {
       title = 'send to ' + selected.name + '?';
-      hint = 'This entry will appear in their Chinotto. Each of you can edit your own copy.';
+      hint = 'They’ll get a copy with your name. Deleting yours won’t remove theirs.';
       actions.push({ label: 'send', run: () => perform(async () => {
         const id = await deliveryIdFor(uid, selected.uid, entry, hash);
         if (!active.current) return;
@@ -144,14 +167,24 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
         if (!active.current) return;
         go('sent'); say((result === 'sent' ? 'Sent to ' : 'Already sent to ') + selected.name + '.');
       }) });
+    } else if (stage === 'block') {
+      hint = 'Blocking ends sharing and prevents new connections. Reporting also sends both account IDs to Chinotto for review. No thoughts are attached.';
+      for (const report of [false, true]) actions.push({
+        label: report ? 'report and block' : 'block contact',
+        run: () => perform(async () => {
+          await blockContact(db, uid, selected, report);
+          if (active.current) { go('contacts'); say(report ? 'Reported and blocked.' : 'Contact blocked.'); }
+        }),
+      });
     } else {
-      hint = 'Removing this contact stops future sharing. Entries you already received stay with you.';
+      actions.push({ placement: 'secondary', label: 'block or report', run: () => go('block') });
+      hint = 'Sharing stops for both of you. Copies already sent stay in each Record.';
       actions.push({ label: 'remove contact', run: () => perform(async () => {
         await removeContact(db, uid, selected.uid); go('contacts');
       }) });
     }
   }
   if (stage !== 'contacts' && stage !== 'opening' && stage !== 'sent') actions.push({ placement: 'back', label: 'back to contacts', run: () => go('contacts') });
-  return { stage, title, hint, canInvite: people !== null || contactsFailed, recipient: stage === 'send' || stage === 'sent' ? selected?.name : undefined,
+  return { stage, title, hint, ready, canInvite: people !== null || contactsFailed, recipient: stage === 'send' || stage === 'sent' ? selected?.name : undefined,
     entryPreview: ['contacts', 'send', 'sent'].includes(stage) ? entry?.body : undefined, fields, actions, busy, message };
 }

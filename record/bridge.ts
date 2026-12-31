@@ -102,7 +102,7 @@ export function createBridge(db: RecordDb, options: BridgeOptions = {}) {
 
     const entry: LegacyEntryRow = {
       id: fragmentId,
-      text: row.body.trim(),
+      text: row.body,
       createdAt: row.captured_at,
     };
 
@@ -247,7 +247,9 @@ export function createBridge(db: RecordDb, options: BridgeOptions = {}) {
        ON CONFLICT(fragment_id) DO UPDATE SET
          remote_text = excluded.remote_text,
          local_text  = excluded.local_text,
-         noticed_at  = excluded.noticed_at`,
+         noticed_at  = excluded.noticed_at, shows = 'local', resolved_at = NULL
+       WHERE wording_conflicts.remote_text <> excluded.remote_text
+          OR wording_conflicts.local_text <> excluded.local_text`,
       fragmentId,
       remoteText,
       localText,
@@ -255,7 +257,7 @@ export function createBridge(db: RecordDb, options: BridgeOptions = {}) {
     );
   }
 
-  /** Unresolved conflicts, for the sync surface's `one moment was worded twice · both kept`. */
+  /** Unresolved conflicts, for the sync surface's `one thought has two versions · both saved`. */
   async function openConflicts(): Promise<
     { fragmentId: string; remoteText: string; localText: string; shows: 'local' | 'remote'; noticedAt: number }[]
   > {
