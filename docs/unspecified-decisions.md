@@ -235,6 +235,8 @@ inventing an order.
 
 ## 8. Pending surfaces — named, not decided
 
+Historical product and implementation decisions follow. The iPhone 3.2.0 store release supersedes the earlier sync purchase gate in rows 8.7 and 8.16. Sync and sharing are now free. Pro increases the AI question allowance.
+
 | # | What | Why it is open |
 |---|---|---|
 | 8.1 | **Restorable backup of the Record** | User-initiated portable export and own-archive restore are implemented. See `docs/export-format.md` and `docs/record-archive.md`; broader text imports remain a follow-up. |
@@ -345,6 +347,8 @@ Android would have been a second design; framing the whole record by the excess 
 | Sync | not missing code — see below | the decisions below |
 
 ### Sync on Android — pending, and not this branch's to decide
+
+Historical design assessment. Android is now in closed testing, and iPhone 3.2.0 introduced free sync. The following captures the earlier decision state.
 
 The sync engine is platform-neutral (Firebase JS SDK, the SQLite outbox, the bridge), and on
 Android it stays exactly as inert as on an iPhone that never signed in: capture queues, nothing

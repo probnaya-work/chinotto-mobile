@@ -1,25 +1,32 @@
-Chinotto 3.1.5 | iPhone and Apple Watch App Review notes
+iPhone and Apple Watch 3.2.1 (build 77) — App Review notes read back on 31 December 2026.
+Maintainer note: these instructions were read back from the selected store version. The first line of the submitted notes still named 3.2.0 (75); the heading below identifies the selected build 77. Verify the paths on the signed build and establish its source before another submission.
 
-Chinotto is a private, local-first thinking tool. Text and voice capture, reading, Find, Lines, correction history, the Home Screen widget, local audio playback, archive export and restore work without an account or subscription.
+Chinotto 3.2.1 (77) • iPhone and Apple Watch
 
-Settings: pull down from the Chinotto mark below the status bar. The mark also exposes a Settings accessibility action. Tap “‹ Record” to return.
+Start on iPhone. Type a thought and tap the arrow. The Record is stored locally. Capture, reading, search, correction history, voice playback, the widget and archive export/restore work without sign-in or a purchase. Tap the mark at the top or pull down to open Settings. Tap ‹ Record to return.
+
+Account access
+Settings → sync → set up → Continue with Apple. Use an Apple Account on the review device. Google is also supported. The first sign-in creates a free account immediately. There is no separate Chinotto password, approval step, paid plan or invitation needed to sign in. Use sample text for the tests below.
+
+Free sync
+Sign in with the same account on a second iPhone to see text, dates, links and wording history sync. Original audio stays out of cloud sync. You can connect another sign-in method from the existing account.
+
+Ask with AI and subscriptions
+Open a typed thought → … → ask with AI. The panel checks the monthly allowance. Enter a question, e.g. “What could I try tomorrow?” Tap Send to Google Gemini to send the selected text and question. A response appears below the thought. Save with this thought and Report reply are separate actions.
+
+Open Chinotto Pro below the question field to see Monthly and Yearly auto-renewable subscriptions. No need to exhaust the free allowance. Complete a sandbox purchase. The monthly total increases from 5 to 300 questions, including any questions already used. Sandbox and production allowances are separate. On a free account, Restore purchases is available from the same panel. If Pro is already active, the panel shows the remaining Pro allowance. Sync and sharing are free.
+
+Sharing
+Use two different accounts on two devices. Open a thought → … → send to contact → Invite a contact. Choose a display name and share the invitation privately. Open the link on the second device with Chinotto installed, sign in if prompted and accept. The invitation connects two people and does not send any thoughts. On the first device select the recipient, then confirm send. A separate copy appears in the recipient’s Record. Manage contacts from Settings to remove, block or report a contact.
 
 Apple Watch
-Install Chinotto on an iPhone with its paired Apple Watch. Open Chinotto on both devices once. On the watch, tap the circle and allow microphone access if prompted. Say a short phrase, then tap the square to save. Open the Record on iPhone and play the new audio entry. No account or subscription is required. You can also add the circular Chinotto complication to a compatible watch face and tap it to start recording. If the phone is unavailable, the watch retains the recording for delivery when it can reconnect.
+Open Chinotto on iPhone and its paired Apple Watch. Tap the circle on the watch, allow microphone access, say a phrase and tap the square. Listen to the recording on iPhone after transfer. Add the circular complication to a supported watch face to start recording there. If the phone is unavailable, the recording waits for it to reconnect.
 
-Chinotto Quiet on iPhone
-On iPhone, launch Chinotto once. In the Home Screen widget gallery, search for Chinotto and add “Chinotto Quiet” in Medium or Large. Tap “What arrived?”, type a sample thought and save it. The thought appears in Record. Return Home and tap the disc to open voice capture. Grant microphone permission if prompted and tap the square to keep the recording. The Quiet widget displays no saved entries.
+Home Screen
+Launch Chinotto once. Add the Chinotto Quiet widget (Medium or Large). Tap “What arrived?” to write, or the disc to open voice capture. No saved thoughts appear on the widget.
 
-The Quiet widget works without Focus. The in-app Quiet Home Screen guide covers the optional Personal Focus setup.
+Privacy and deletion
+Speech transcription runs on device. Settings → privacy & protection offers a reading lock, the privacy policy and, after sign-in, delete cloud account. Follow the confirmation steps and reauthenticate with the provider. Apple sign-in grants are revoked when deleting a linked account. Local Records and previously delivered copies remain. Manage subscription cancellation separately in Apple Account settings.
 
-Other review paths:
-- Settings → privacy & protection → Face ID / Touch ID → turn on enables optional system authentication for reading. Face ID, Touch ID or the device code uses the device's authentication system. Blank capture stays available while reading is locked. With protection enabled, widgets show capture only. This is an access lock; it does not add encryption to the database or exported archives.
-- Settings → appearance offers dark/light and lift contrast. Reading follows the iPhone's text size. The opening mark respects Reduce Motion.
-- Settings → backup & restore → export the record creates a portable ZIP. Under restore from archive, choose archive opens the iOS document picker. The app validates the ZIP and shows a preview before a separate restore action. It merges into the existing Record, skips existing moments and keeps a recovery copy. Use an archive exported by a current Chinotto iPhone or Mac client; older Mac text-only exports are unsupported.
-- Find is available from capture. Continue adds a moment dated now; Correct keeps the original date and earlier wording.
 
-New in 3.1.5 — Google sign-in for optional Sync. Open Settings → sync → set up. Choose a Chinotto Pro plan and complete a sandbox purchase, or tap “restore a purchase” for an existing entitlement. Then choose Continue with Apple or Continue with Google. If you already have a Record through Apple and want to use it through Google, first sign in with Apple, then open Settings → connected sign-ins → Google → connect. This links Google to the same Record. The account is only required for Sync. Sync includes words, dates, continuation links and wording history. Original audio stays on the device.
-
-Account deletion: after enabling sync, Settings → privacy & protection → delete cloud account → continue → delete the account → delete for good. Confirm with the account provider. For accounts linked to Apple, the app revokes the Apple sign-in grant. Deletion removes the cloud copy and disconnects devices; local Records remain. Subscription cancellation is managed separately through Apple. The Privacy Policy link is available in Settings → privacy & protection before sign-in.
-
-Voice requests microphone and speech permissions only when used and transcribes on device. Recordings remain local. An iOS share extension accepts a page or selected text from another app into the Record; this does not publish the Record or create public links.
+3.2.1: Select text in the thought editor and choose Add Link. Share the saved thought with a connected test account. Prior recipients appear first. A clock marks a sent copy, and a check marks a copy saved on a compatible recipient client. The check confirms delivery only.

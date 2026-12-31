@@ -1,3 +1,11 @@
+# iPhone and Apple Watch 3.2.1 (77) — App Store release
+
+App Store Connect reports `READY_FOR_SALE` and build 77 `VALID` on 31 December 2026. The accepted IPA was uploaded on 24 December. The release adds links on selected words, retention of links through paste and sharing, prior recipients first, and a check for delivery to a compatible recipient client.
+
+The 3.2.0 release (build 75, confirmed in App Store Connect) introduced optional free iPhone sync. Capture, reading, Find, sync and sharing remain free. Ask with AI includes 5 questions each month, or 300 with Chinotto Pro. Original audio remains on the capturing device. Older iPhone 3.1.5 clients (store build 64) may still require Pro for sync.
+
+The release record identifies build 77, with production OTA runtime `f1d395129a04169276708aa60900708fc81ba56e`. The archived IPA checksum matches its upload receipt. The local release worktree is based on `0ade96246fbcf6a59d43e93b9f0336026f5f2562` and contains extensive uncommitted changes. The exact build-time source tree remains unverified. Public `main` still has version 3.1.5 and the earlier purchase-gated implementation. See [desktop release alignment and compatibility checks](https://github.com/probnaya-work/chinotto/blob/docs/3.2-release-alignment/docs/release-alignment-3.2.md) for the channel mapping and verification plan.
+
 # iPhone 3.1.2 (55) — App Review submission
 
 Build 55 includes Safari sharing, shared-text Find, one-step AI reply paste, the

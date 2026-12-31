@@ -144,7 +144,8 @@ iOS project. Check both directions: Apple on iPhone to Google on Android, and Go
 to Google on iPhone with Apple linked afterwards. Both routes must keep the original Firebase UID.
 
 Use fresh test installations and the same isolated Firebase project on all pilot devices.
-Set `EXPO_PUBLIC_ENABLE_PAYWALL=0` in the closed-pilot environment. The phone waits for Firebase
+For the legacy 3.1.5 closed-pilot source in this checkout, set `EXPO_PUBLIC_ENABLE_PAYWALL=0`.
+The 3.2 store release allows free sync independently of this flag. The phone waits for Firebase
 to verify its device record before exchanging entries. Revoke a device from a second installation,
 restart it, and verify that the local copy opens and the outbox stays pending.
 

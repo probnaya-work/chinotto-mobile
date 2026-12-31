@@ -13,9 +13,9 @@ Capture them instantly — without projects, folders, or workspaces.
 Structure can come later — when you revisit on desktop.
 
 Local-first. Capture and local reading work offline.
-Optional sync with Chinotto desktop on iOS (Chinotto Pro).
+Optional sync with Chinotto desktop is free on iPhone from 3.2.0. Older builds may require Pro. In the current store releases, Ask with AI includes 5 questions a month for free, or 300 with Chinotto Pro. Capture, reading, search, sync and sharing stay free. Original recordings stay on the device. The App Store version is ahead of this checkout.
 
-The iPhone 3.0.1 release adds [Chinotto Quiet](docs/quiet.md). See the [release notes](docs/release-notes.md) for its scope and verification status.
+The iPhone 3.0.1 release introduced [Chinotto Quiet](docs/quiet.md). See the [release notes](docs/release-notes.md) for the current store release and its source reconciliation.
 
 ## Download (iOS)
 
@@ -39,7 +39,7 @@ The iPhone 3.0.1 release adds [Chinotto Quiet](docs/quiet.md). See the [release 
 - Dark or warm light appearance, system text size and lifted contrast
 - Optional sync of words, dates, Lines and wording history with Chinotto on Mac (iOS)
 
-The upcoming Android app receives the shared Record and runtime improvements alongside its existing local capture and on-device voice. Its preparation is tracked separately from the iOS release in the [release notes](docs/release-notes.md#android--in-preparation-unpublished).
+The Android app is in closed testing. It receives the shared Record and runtime improvements alongside its existing local capture and on-device voice. Its preparation is tracked separately from the iOS release in the [release notes](docs/release-notes.md#android--in-preparation-unpublished).
 
 ## Data ownership
 
