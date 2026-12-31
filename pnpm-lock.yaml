@@ -5,7 +5,9 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  expo-widgets@58.0.29: aabb597b829ba854b04a16c53e6f5259ca9292bda07765e85cf052b7a141dca6
+  expo-widgets@58.0.29:
+    hash: aabb597b829ba854b04a16c53e6f5259ca9292bda07765e85cf052b7a141dca6
+    path: patches/expo-widgets@58.0.29.patch
 
 importers:
 
