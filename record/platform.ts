@@ -3,7 +3,7 @@
  *
  * The Record was built on an iPhone, and several of its surfaces stand on native code that
  * Android either has in its own form (tap-to-record and playback, `modules/chinotto-voice`)
- * or does not have at all (the home widget, the alternate app icon, sync). A surface that
+ * or does not have at all (the home widget and alternate app icon). A surface that
  * offers what is missing either fails under the finger or claims something false — a widget
  * that is not there, a sync that cannot be set up.
  *
@@ -11,10 +11,8 @@
  * simply not offered — the UI stays minimal, and the gaps are recorded in
  * `docs/unspecified-decisions.md` §10 rather than listed to the person.
  *
- * On iOS every answer is what the shipping app already assumes, so nothing about the iPhone
- * surface changes. Sync is off on Android for a different reason from the others: it is not
- * missing code but an undecided identity and entitlement model — see
- * `docs/unspecified-decisions.md` §10.
+ * On Android, sync setup is available when Google sync is configured; otherwise the local
+ * capabilities apply. The closed-test distribution is independent of the sync configuration.
  */
 
 export type PlatformCapabilities = {
@@ -65,8 +63,8 @@ const IOS: PlatformCapabilities = {
  * `voice` and `playback` are `modules/chinotto-voice`: a recording is always kept, and it
  * becomes words only through a recogniser the phone shows cannot reach the network (see
  * `OnDevicePolicy.kt`). `homeWidget` waits on an Android widget; `iconChoice` on activity
- * aliases. There is no sync on Android, so the privacy lines say so plainly rather than
- * describing a sync that is not there. Android's share filter accepts text,
+ * aliases. These are the default capabilities for Android without Google sync;
+ * capabilitiesFor supplies the configured sync and privacy copy. Android's share filter accepts text,
  * which carries pages and selections but not photos. `updateGate` waits on a live Play Store
  * listing: there is none, and an update notice with nowhere to send somebody is worse than
  * none — turn it on only once the listing is public and its URL is in Remote Config.

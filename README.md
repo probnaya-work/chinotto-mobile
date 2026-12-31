@@ -7,10 +7,10 @@ Independent Computational Laboratory
 
 A pocket for thoughts, encounters, and what comes back.
 
-Chinotto Mobile is a minimal companion to Chinotto desktop — built for capturing thoughts the moment they appear.
+Chinotto Mobile captures, reads and continues thoughts on the phone, with optional sync to Chinotto desktop.
 
 Capture them instantly — without projects, folders, or workspaces.  
-Structure can come later — when you revisit on desktop.
+Structure can come later — when you revisit.
 
 Local-first. Capture and local reading work offline.
 Optional sync with Chinotto desktop and contact sharing are free on iPhone from 3.2.0. Older builds may require Pro for sync. Reminders are free on iPhone. Ask with AI includes 5 questions a month for free per account, or 300 with Chinotto Pro. Original recordings stay on the device that captured them.

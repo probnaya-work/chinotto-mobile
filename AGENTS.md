@@ -2,7 +2,7 @@
 
 Chinotto is an instrument of PROBNAYA, an independent computational laboratory. PROBNAYA is the
 maker and the repository owner; Chinotto keeps its own product identity, and laboratory-wide
-repository conventions are recorded in `probnaya-work/.github` (`PROBNAYA.md`).
+repository conventions are recorded in [`PROBNAYA.md`](https://github.com/probnaya-work/.github/blob/main/PROBNAYA.md) in `probnaya-work/.github`.
 
 **`docs/internal/` is maintainer-local and is not published** (see `.gitignore`). A clone of this
 repository does not contain it. References to `docs/internal/...` below are for the maintainer's
@@ -37,9 +37,9 @@ Core principles:
 Mobile app role:
 - Capture-first
 - Input is the primary UI
-- Thinking happens on desktop
+- Read, find, correct and continue thoughts directly on the phone
 
-**Platform priority (this repo):** **iOS first** — ship-quality UX and sync (Sign in with Apple) target iPhone. **Android** runs the record local-first, with voice from `modules/chinotto-voice` (words only from a recogniser the phone shows cannot reach the network, §10.14); the widget and sync are not on Android yet, and every iOS-only surface asks `record/platform.ts` rather than the platform directly (`docs/unspecified-decisions.md` §10). **Windows and Linux** desktop apps are **planned later** (desktop lives outside this repo). Product scope is governed by this file and by `docs/architecture.md`; decisions the design did not specify are recorded in `docs/unspecified-decisions.md`.
+**Platform priority (this repo):** iPhone is the public mobile release. Android is in closed testing; configured builds support Google sync. Android retains local-first capture and on-device voice from `modules/chinotto-voice` (transcribe only when the recogniser cannot reach the network, §10.14). The home widget and alternate icons are iPhone-specific. Ask `record/platform.ts` for capabilities rather than checking the platform directly (`docs/unspecified-decisions.md` §10). Windows beta and macOS are in the desktop repository. Product scope is governed by this file and by `docs/architecture.md`; decisions the design did not specify are recorded in `docs/unspecified-decisions.md`.
 
 **Sync documentation:** **Wire contract** — `docs/internal/sync/sync.md` (this repo). **Desktop** implementation and ops — `docs/internal/sync.md` in the `probnaya-work/chinotto` repository. **Ship alignment** — `docs/internal/sync/sync-release-checklist.md`, mirrored in `chinotto-app` (update both when criteria change). Log mobile implementation tweaks in `docs/internal/sync/sync.md` § Changelog.
 
@@ -95,7 +95,7 @@ Reliability and safe refactors **without** slowing down iteration.
 
 ### React Native / Expo
 
-- ALWAYS use latest stable Expo SDK
+- Use the Expo SDK pinned in this repository. Upgrade only when the task requires it.
 - Do NOT use outdated examples or deprecated APIs
 - Prefer Expo-managed or Expo-compatible libraries
 
@@ -127,7 +127,7 @@ When generating code or making decisions:
 
 1. ALWAYS prioritize:
    - Official documentation
-   - Latest stable APIs
+   - Supported APIs for the dependency versions pinned in the repository
 
 2. NEVER rely on:
    - Old blog posts
@@ -216,6 +216,7 @@ than made silently. Add to it rather than inheriting a value as if it were desig
 - Save locally first
 - Sync later
 - Never block UI
+- Keep sync and contact sharing free on current iPhone builds. Pro raises the account-level Ask with AI allowance from 5 to 300 questions per month. Subscription hydration and expiry must not gate ordinary sync. Original audio stays local.
 
 ---
 
@@ -280,14 +281,23 @@ Uncommitted work is not in git history. **Discarding it is permanent.**
 
 Before implementing:
 
-- Ensure compatibility with latest Expo SDK
+- Ensure compatibility with the pinned Expo SDK
 - Verify APIs are current
 - Avoid deprecated packages
 
 If a feature requires a specific SDK version:
 → explicitly mention it
 
-**iOS App Store / TestFlight version + build:** this repo commits **`ios/`**. Bumping **`app.json` alone does not update `CFBundleShortVersionString`** in `ios/Chinotto/Info.plist`. Follow **`.cursor/skills/ios-version-app-store-release/SKILL.md`** whenever you change marketing version or build number for store submission.
+## iOS release version and build alignment
+
+This repository commits `ios/`. Only change versions or build numbers for an authorized release task, and keep store submission and OTA publication separately authorized.
+
+1. Align marketing version in `package.json`, `app.json` (`expo.version`) and `ios/Chinotto/Info.plist` (`CFBundleShortVersionString`).
+2. Set `expo.ios.buildNumber` and `CFBundleVersion` to the intended build number.
+3. Align every app and extension target's `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `ios/Chinotto.xcodeproj/project.pbxproj`; check the committed Info.plists, including Watch and extensions. When EAS uses a remote build number, verify the number selected by the authorized build.
+4. Verify with `plutil -p ios/Chinotto/Info.plist` and `rg 'MARKETING_VERSION|CURRENT_PROJECT_VERSION' ios/Chinotto.xcodeproj/project.pbxproj`. For an authorized submission, inspect the archive and confirm the open version train in App Store Connect.
+
+For source verification run `pnpm typecheck` and `pnpm test --runInBand`. Native and physical-device verification requires the appropriate platform.
 
 ---
 

@@ -16,7 +16,7 @@ The current Record stores **fragments** with immutable capture time, correction 
 
 SQLite on your device is the source of truth for capture and search. Entry text is not sent to analytics.
 
-**Optional sync on iOS:** when Firebase is configured and you sign in with Apple, text can sync with Chinotto desktop. Current clients also sync correction history and continuation links through additive [Record metadata](record-sync.md). Original audio remains local. Android has no sync setup.
+**Optional sync:** iPhone supports Sign in with Apple and Google sign-in when configured; configured Android builds support Google sign-in. Sync and contact sharing are free on iPhone from 3.2.0. Text can sync with compatible Chinotto desktop builds. Current clients also sync correction history and continuation links through additive [Record metadata](record-sync.md). Original audio remains local. Android is in closed testing.
 
 ## Project layout
 
@@ -61,7 +61,7 @@ Notification responses and widget thought links use the existing reader entry pa
 
 Production builds check the App Store for updates. An in-app update screen may appear when a newer version is available (Firebase Remote Config policy).
 
-The next native build also includes `expo-updates`, with EAS channels `preview` and
+The current native source includes `expo-updates`, with EAS channels `preview` and
 `production` and the `fingerprint` runtime policy. Compatible JavaScript/assets download
 in the background and apply on a later cold start; the app never forces a reload while
 someone is typing. Existing binaries with updates disabled cannot acquire this support
