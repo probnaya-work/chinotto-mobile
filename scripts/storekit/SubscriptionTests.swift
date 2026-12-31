@@ -36,5 +36,34 @@ final class SubscriptionTests: XCTestCase {
         }
         XCTAssertEqual(restored, [purchase.originalID])
         XCTAssertEqual(session.allTransactions().count, 1)
+        let testTransaction = try XCTUnwrap(session.allTransactions().first)
+        try session.disableAutoRenewForTransaction(identifier: testTransaction.identifier)
+        let subscription = try XCTUnwrap(item.subscription)
+        var cancelled = false
+        for _ in 0..<30 {
+            for status in try await subscription.status {
+                guard case .verified(let transaction) = status.transaction, transaction.productID == sku,
+                      case .verified(let renewal) = status.renewalInfo else { continue }
+                if !renewal.willAutoRenew && status.state == .subscribed {
+                    cancelled = true
+                    break
+                }
+            }
+            if cancelled { break }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertTrue(cancelled, "Cancelled subscription remains active through its paid term")
+        try session.expireSubscription(productIdentifier: sku)
+        try await AppStore.sync()
+        var expired = false
+        for _ in 0..<30 {
+            var active = false
+            for await entry in Transaction.currentEntitlements {
+                if case .verified(let transaction) = entry, transaction.productID == sku { active = true }
+            }
+            if !active { expired = true; break }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertTrue(expired, "Expired subscription no longer grants a current entitlement")
     }
 }
