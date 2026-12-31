@@ -12,7 +12,7 @@ expected; older recipients can retain the copy but do not acknowledge it.
 
 - `ios-ota-preview`: internal iPhone build, `preview` channel, production service environment.
 - `ios-app-store`: App Store/TestFlight build, `production` channel, production environment.
-- This owner build made in Xcode uses the committed `preview` request header and production services.
+- The 3.2.1 store build uses the committed `production` request header and production services. The separate 3.2.0 (76) owner build uses `preview`.
 
 Use the existing signing/build workflow. `ios/` is committed: do not regenerate it with
 `expo prebuild --clean`. `pod install --project-directory=ios` installs the updater and its
