@@ -105,6 +105,8 @@ and [one hundred contacts](internal/verification/iphone-links-20261224/contacts-
 
 ## Delivery state
 
+The following records the preparation state before the later 24 December release work. The receipt rules were subsequently deployed under separate owner authorization and read back. Build 77 was submitted and is now available in the App Store. The 31 December source recovery and regression integration performed no deployment or submission.
+
 No production OTA was published, no App Store/TestFlight release was submitted, and the
 new Firestore receipt rules were not deployed. The owner's installed app has not changed.
 

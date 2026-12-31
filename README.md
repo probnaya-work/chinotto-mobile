@@ -13,9 +13,9 @@ Capture them instantly — without projects, folders, or workspaces.
 Structure can come later — when you revisit on desktop.
 
 Local-first. Capture and local reading work offline.
-In the next mobile version, optional sync and contact sharing are free. Reminders are free on iPhone. The test service allows five questions per month or 300 with Chinotto Pro per account. Production allowances are configured separately.
+Optional sync with Chinotto desktop and contact sharing are free on iPhone from 3.2.0. Older builds may require Pro for sync. Reminders are free on iPhone. Ask with AI includes 5 questions a month for free per account, or 300 with Chinotto Pro. Original recordings stay on the device that captured them.
 
-The iPhone 3.0.1 release adds [Chinotto Quiet](docs/quiet.md). See the [release notes](docs/release-notes.md) for its scope and verification status.
+The iPhone 3.0.1 release introduced [Chinotto Quiet](docs/quiet.md). See the [release notes](docs/release-notes.md) for the current store release and its source reconciliation.
 
 ## Download (iOS)
 
@@ -39,7 +39,7 @@ The iPhone 3.0.1 release adds [Chinotto Quiet](docs/quiet.md). See the [release 
 - Dark or warm light appearance, system text size and lifted contrast
 - Optional sync of words, dates, Lines and wording history with Chinotto on Mac (iOS)
 
-The upcoming Android app receives the shared Record and runtime improvements alongside its existing local capture and on-device voice. Its preparation is tracked separately from the iOS release in the [release notes](docs/release-notes.md#android--in-preparation-unpublished).
+Android is in closed testing. It receives the shared Record and runtime improvements alongside its existing local capture and on-device voice. Its preparation is tracked separately from the iOS release in the [release notes](docs/release-notes.md#android--in-preparation-unpublished).
 
 ## Data ownership
 

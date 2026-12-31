@@ -1,5 +1,7 @@
 # Record continuity sync, version 1
 
+From iPhone 3.2.0, sync and contact sharing are free. Pro increases the AI question allowance. `isSyncAccessBlocked` still requires the correct authenticated account and authorized device for sync.
+
 This additive protocol carries authored wording history and continuation links between current iPhone and Mac clients. Capture and Find stay local. Android sync, audio transfer, encounters, holds, judgements and Returns are outside this change.
 
 ## Cloud shape
@@ -53,7 +55,7 @@ Automated checks exercise two real mobile SQLite databases, close/reopen recover
 
 Before shipping both clients:
 
-1. Verify deployed Firestore rules accept the additive `record` field and transaction read/write for the authenticated owner UID. Entitlement and device-revocation checks are in the clients; the deployed rules do not enforce those client states.
+1. Verify deployed Firestore rules accept the additive `record` field and transaction read/write for the authenticated owner UID. Device-revocation checks are in the clients. The deployed rules enforce owner and account access; device state is checked by the client.
 2. Verify `record` has a single-field indexing exemption: its large text/map fields are never queried. Confirm the `updatedAt` listener and legacy documents in the deployed project.
 3. Run a signed iPhone ↔ Mac cloud round trip: capture, Continue, Correct, offline parallel edit, reconnect/restart, older-client read and remove during delayed upload. Local fixtures and mocked transactions do not replace this check.
 4. Review sync/privacy copy in store materials before release. Do not claim audio transfer or end-to-end encryption.

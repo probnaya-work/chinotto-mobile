@@ -144,7 +144,7 @@ iOS project. Check both directions: Apple on iPhone to Google on Android, and Go
 to Google on iPhone with Apple linked afterwards. Both routes must keep the original Firebase UID.
 
 Use fresh test installations and the same isolated Firebase project on all pilot devices.
-Set `EXPO_PUBLIC_ENABLE_PAYWALL=0` in the closed-pilot environment. The phone waits for Firebase
+Set `EXPO_PUBLIC_ENABLE_PAYWALL=0` to disable store checkout in the closed-pilot environment. From iPhone 3.2.0 sync remains free with either flag value. The phone waits for Firebase
 to verify its device record before exchanging entries. Revoke a device from a second installation,
 restart it, and verify that the local copy opens and the outbox stays pending.
 
@@ -156,7 +156,7 @@ from the pilot project. The config and iOS signing hook check the selected proje
 client configuration and free Sync settings before building.
 
 `google-sync-candidate` builds against the live `chinotto` Firebase project. It uses the checked-in
-Google client IDs and the production EAS environment, including the iPhone paywall setting. Use
+Google client IDs and the production EAS environment, including the iPhone Pro checkout setting. Use
 Google Play's signing certificates for Android OAuth. The internal pilot keeps its own Firebase
 project and upload-key fingerprint. Confirm the signing certificate on the installed build before
 testing Google sign-in. Store submission is a separate step after account linking and Sync pass.

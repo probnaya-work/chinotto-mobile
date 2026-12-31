@@ -1,4 +1,5 @@
-Chinotto 3.1.1 for iPhone and Apple Watch (en-US)
+iPhone and Apple Watch 3.2.1 (build 77) — en-US listing read back from App Store Connect on 31 December 2026.
+The recovered release source is recorded in the release notes and alignment evidence. Verify the intended source and build before reusing this copy for another submission.
 
 Promotional Text
 
@@ -8,20 +9,27 @@ Description
 
 A private record of thoughts, encounters, and what continues between them.
 
-Capture a thought as it arrives. Type or speak in Chinotto. For a quieter Home Screen, keep the Chinotto Quiet widget alongside the apps you want close at hand. Tap “What arrived?” to write, or the microphone to speak. The optional Chinotto Quiet widget opens text or voice capture while keeping past entries out of view. Bring a page or selected text into the Record from another app. No folders, tags or account to set up before writing.
+Write a few words, speak into your iPhone, or save a passage from a page you’re reading. Then go back to what you were doing. You can start without an account, even offline.
 
-On Apple Watch, tap to record a thought. Add Chinotto to your watch face to start recording from there. Recordings arrive in your Record on the paired iPhone, where you can listen to the original audio.
+On Apple Watch, tap to record a thought from your wrist. Add Chinotto to your watch face to start there. Listen to the recording later on your paired iPhone.
 
-Every moment keeps its date. Continue adds a new moment dated now. Correct changes the wording while keeping the original date and earlier words. Find the words you remember, follow a Line, or pick up an older thought when recent writing brings it back.
+The Chinotto Quiet widget opens straight into writing or voice capture. Your past thoughts stay off the Home Screen.
 
-Choose the familiar dark appearance or a warm light field with graphite text. Text follows the iPhone's text size. Optional Face ID or device-code protection keeps reading behind system authentication while leaving blank capture available.
+Come back to a thought when there’s more to say. Continue adds a new moment with today’s date. Correct keeps the original date and lets you revisit earlier wording. Find a phrase you remember or follow a Line to see how a thought changed.
 
-Capture, reading, Find and local audio playback need no subscription. Optional sync between iPhone and Mac uses Sign in with Apple. Sync is free on Mac; iPhone sync uses Chinotto Pro. Words, dates, Lines and wording history travel through the cloud. Original audio stays out of iPhone–Mac cloud sync. Available iPhone plans and prices are shown before purchase.
+Sign in with Apple or Google to sync your Record for free. Send a thought to someone you know. It appears in their Record, and each of you can keep writing independently.
 
-Export a portable archive with history and original audio, and restore a Chinotto archive without duplicating moments already in your Record.
+Ask a question right under a thought. When you tap Send, Chinotto sends the selected text and your question to Google Gemini. The reply appears below the thought. You decide whether to keep it.
+
+Ask with AI includes 5 free questions a month. Chinotto Pro raises that total to 300. Sync and sharing stay free.
+
+Chinotto Pro is available as a monthly or yearly auto-renewing subscription. You can manage or cancel it in your Apple Account settings.
+
+Protect reading with Face ID or your device passcode while keeping blank capture available. Original recordings stay out of cloud sync. Export an archive with your wording history and audio, and restore it without duplicating entries.
 
 Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy Policy: https://getchinotto.app/privacy
 
 What’s New
 
-Chinotto is now on Apple Watch. Tap to record a thought, then find it in the Record on your paired iPhone. You can also start recording from your watch face. If your iPhone is out of reach, the watch keeps the recording until it can send it.
+Add a link to selected words and open it while editing. Links stay intact when you paste or share a thought. People you’ve already shared it with appear first. A check mark shows when their copy has arrived.
