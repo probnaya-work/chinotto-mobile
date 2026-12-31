@@ -84,6 +84,7 @@ export type RecordAppProps = {
   /** The native splash has handed over and the privacy decision is known. */
   captureReady?: boolean;
   onShareEntry?: (entry: SharedEntry) => void;
+  sharingUid?: string;
   onOpenSettings: () => void;
   /** Existing capture links focus this edge; Quiet uses its own return destination. */
   captureRequest?: number;
@@ -893,6 +894,7 @@ export function RecordApp(props: RecordAppProps) {
           ) : null}
           hasQuestionDraft={aiOpen && !!(aiDraft?.question || aiDraft?.reply)}
           actionSheetOpen={editorOpen}
+          sharingUid={props.sharingUid}
           onShare={props.onShareEntry && (record.focus.body.trim() || record.focus.url || record.focus.selectedText) && !editorOpen && !aiOpen && !record.editingId
             ? () => {
               const f = record.focus!;

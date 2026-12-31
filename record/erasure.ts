@@ -52,6 +52,7 @@ export async function eraseRemovedContent(db: RecordDb, fragmentId: string): Pro
     fragmentId
   );
   if (!row) return null;
+  await db.runAsync('DELETE FROM contact_receipt_outbox WHERE delivery_id = ?', fragmentId);
   await db.runAsync('DELETE FROM received_entry_sources WHERE fragment_id = ?', fragmentId);
   await db.runAsync('DELETE FROM wording_conflicts WHERE fragment_id = ?', fragmentId);
   // A Return about this moment, or one whose evidence quotes it (a shared phrase is words).

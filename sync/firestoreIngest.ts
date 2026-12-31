@@ -38,11 +38,26 @@ import {
 import { flushSyncTombstoneOutbox } from './tombstoneFlush';
 import { flushSyncUserThemeOutbox } from './userThemeFlush';
 import { ingestRecordMetadata, ingestReceivedSource } from './recordMetadataSync';
+import { queueContactReceipt, flushContactReceipts } from './contactReceiptOutbox';
+import { getDatabase } from '../storage/db';
+import { runSerializedDb } from '../storage/runSerializedDb';
 
-async function ingestActiveRows(rows: FirestoreIngestRow[]): Promise<number> {
+async function ingestActiveRows(rows: FirestoreIngestRow[], receivingUid?: string, current: () => boolean = () => true): Promise<number> {
+  const receivingUser = receivingUid && rows.some(row => row.sharedBy && row.sharedFrom) ? getOrInitAuth().currentUser : null;
   let changed = await ingestRemoteFirestoreRows(rows);
   for (const row of rows) {
     if (row.sharedFrom && await ingestReceivedSource(row.id, row.text, row.createdAt, row.sharedFrom)) changed += 1;
+    const recipient = receivingUser;
+    if (row.sharedBy && row.sharedFrom && recipient && recipient.uid === receivingUid && !recipient.isAnonymous && current() && !isSyncAccessBlocked()) {
+      const db = await getDatabase();
+      if (getOrInitAuth().currentUser?.uid === recipient.uid && !isSyncAccessBlocked()) {
+        await runSerializedDb(async () => {
+          if (getOrInitAuth().currentUser?.uid === recipient.uid && current() && !isSyncAccessBlocked()) {
+            await queueContactReceipt(db, recipient.uid, row.sharedBy!, row.id);
+          }
+        });
+      }
+    }
     if (row.record === undefined) continue;
     try {
       if (await ingestRecordMetadata(row.id, row.text, row.createdAt, row.record)) changed += 1;
@@ -51,6 +66,9 @@ async function ingestActiveRows(rows: FirestoreIngestRow[]): Promise<number> {
         error instanceof Error ? error.message : 'invalid metadata');
     }
   }
+  void flushContactReceipts().catch(() => {
+    if (__DEV__) console.warn('[ChinottoSync] receipt flush deferred');
+  });
   return changed;
 }
 
@@ -103,6 +121,7 @@ function partitionFirestoreSnapshotDocs(
       ...(theme !== undefined ? { theme } : {}),
       ...(typeof data.sharedFrom === 'string' && data.sharedFrom.trim() && data.sharedFrom.length <= 80
         ? { sharedFrom: data.sharedFrom.trim() } : {}),
+      ...(typeof data.sharedBy === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(data.sharedBy) ? { sharedBy: data.sharedBy } : {}),
       ...(data.record !== undefined ? { record: data.record } : {}),
     });
   }
@@ -194,7 +213,7 @@ export async function runFirestoreIngestBackfill(
 
     if (activeRows.length > 0) {
       try {
-        const inserted = await ingestActiveRows(activeRows);
+        const inserted = await ingestActiveRows(activeRows, coll.parent?.id, shouldContinue);
         if (inserted > 0) {
           changed = true;
         }
@@ -290,7 +309,7 @@ export function startMobileFirestoreIngest(onIngested: () => void): () => void {
         }
         if (activeRows.length > 0) {
           try {
-            const inserted = await ingestActiveRows(activeRows);
+            const inserted = await ingestActiveRows(activeRows, user.uid, shouldContinueBackfill);
             if (inserted > 0) {
               changed = true;
             }

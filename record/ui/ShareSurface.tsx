@@ -15,9 +15,10 @@
 import { SwipeBack } from './Swipe';
 import { useRecordTheme } from './appearance';
 import React from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { Mark } from './Mark';
+import { LinkedTextInput } from './LinkedTextInput';
 
 import { face, type } from './type';
 
@@ -93,7 +94,7 @@ export function ShareSurface(props: ShareSurfaceProps) {
       </View>
 
       <View style={{ position: 'absolute', left: 24, right: 24, bottom: 40, gap: 18 }}>
-        <TextInput
+        <LinkedTextInput
           accessibilityLabel="a word about it, or not"
           autoCapitalize="none"
           multiline

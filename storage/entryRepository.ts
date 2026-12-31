@@ -164,6 +164,7 @@ export type FirestoreIngestEntryRow = Pick<Entry, 'id' | 'text' | 'createdAt'> &
   /** Additive Record metadata; applied by the sync layer after legacy text ingest. */
   record?: unknown;
   sharedFrom?: string;
+  sharedBy?: string;
   /** Undefined = omit theme apply; null = clear when local unlocked. */
   theme?: EntryTheme | null;
 };

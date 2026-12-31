@@ -4,6 +4,7 @@ import { getPendingSyncItems, markSynced } from './syncQueue';
 import { flushSyncTombstoneOutbox } from './tombstoneFlush';
 import { flushSyncUserThemeOutbox } from './userThemeFlush';
 import { flushRecordMetadata } from './recordMetadataSync';
+import { flushContactReceipts } from './contactReceiptOutbox';
 
 export type PushEntryFn = (entry: Entry) => Promise<void>;
 
@@ -62,6 +63,7 @@ export function startBackgroundSync(options?: {
       await flushSyncTombstoneOutbox();
       await flushSyncUserThemeOutbox();
       await flushRecordMetadata();
+      await flushContactReceipts();
     })();
   };
 

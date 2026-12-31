@@ -861,7 +861,11 @@ Return inserts a newline when correcting wording. Save commits the correction.
 
 ### Contact sharing on iPhone
 
-The share picker previews the selected text at 19 pt, with a 16 pt title, 15 pt contact rows,
+The contacts directory and recipient picker keep name search within reach while the list scrolls. A single decorative contour fills spare space above short lists and collapses as rows fill the screen. Its shape is independent of the people and their delivery status.
+
+In the recipient picker, contacts who have already been sent this thought appear first, with their delivery symbol beside their name. Both groups retain directory order, including during search.
+
+The share picker previews the selected text at 19 pt, with a 23 pt directory heading, 15 pt contact rows,
 13 pt supporting copy, 12 pt italic attribution, 20 pt side insets and 44–48 pt action targets.
 The independent copy uses the same contour as its source. Outer strands stay still while inner
 strands move over 6.4 seconds. Reduce Motion stops the animation. Confirmation lights the

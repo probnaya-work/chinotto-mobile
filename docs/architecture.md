@@ -35,6 +35,18 @@ Maintainer-only specs and release checklists stay local (not in the public tree)
 
 The UI saves fragments locally first. The bridge mirrors text into legacy entries for optional sync. The durable metadata channel carries authored history and links beside that legacy text. Sync runs in the background and never blocks typing.
 
+On iPhone, `LinkedTextInput` uses a native `UITextView` for capture and correction. Native
+selection actions attach, change, open and remove web links; HTML/RTF paste and copy preserve
+their destinations. Only link attributes are retained. Labelled links are encoded in the
+existing body string as `[label](https://destination)`, so the existing text sync, correction
+history, archives and contact copies retain them. The reader renders labels and bare web
+URLs as tappable links. No rich-text database column or WebView editor is added.
+
+Contact copies have sender-owned delivery history. `sent` means the server committed the
+copy. `received` means a compatible recipient client saved it locally and acknowledged it;
+it does not mean read or explicitly accepted. A SQLite receipt outbox retries acknowledgements
+through the existing background sync loop. History remains bound to the exact sent version.
+
 The reader's optional connection lookup prefers visible word evidence. On iOS 17 and later it can also compare short passages through the device's Natural Language framework. The native module returns similarity scores and the reader displays the corresponding current originals. There is no model index to update during capture.
 
 ## Reader actions and local notifications
@@ -48,6 +60,12 @@ Notification responses and widget thought links use the existing reader entry pa
 ## Updates
 
 Production builds check the App Store for updates. An in-app update screen may appear when a newer version is available (Firebase Remote Config policy).
+
+The next native build also includes `expo-updates`, with EAS channels `preview` and
+`production` and the `fingerprint` runtime policy. Compatible JavaScript/assets download
+in the background and apply on a later cold start; the app never forces a reload while
+someone is typing. Existing binaries with updates disabled cannot acquire this support
+over the air. See [OTA operations](ota-updates.md).
 
 
 ## Optional device protection
@@ -68,3 +86,9 @@ are transactional and preceded by a consistent recovery copy. Original audio is 
 verified and journaled independently; startup cleans interrupted installs before orphan audio
 recovery. Imports preserve the durable model and regenerate local paths/indexes. See the
 [archive contract](record-archive.md) for bounds, merge policy and compatibility.
+
+Contact delivery UI uses shape-coded marks with full accessibility labels. Sharing history is
+collapsed by default. The contacts visualization reuses local thought-contour geometry; ordinary
+contacts show relationship nodes, while an individual thought shows only already-shared copies.
+No receipt is inferred from a missing acknowledgement, and the general contact list carries no
+per-thought delivery status.

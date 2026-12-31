@@ -3,17 +3,19 @@
     "name": "Chinotto",
     "owner": "bogart-labs",
     "slug": "chinotto-mobile",
-    "version": "3.2.0",
+    "version": "3.2.1",
     "scheme": "chinotto",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
-      "buildNumber": "75",
+      "buildNumber": "77",
       "bundleIdentifier": "com.chinotto.mobile",
       "googleServicesFile": "./GoogleService-Info.plist",
-      "associatedDomains": ["applinks:getchinotto.app"],
+      "associatedDomains": [
+        "applinks:getchinotto.app"
+      ],
       "usesAppleSignIn": true,
       "entitlements": {
         "com.apple.developer.family-controls": true,
@@ -33,7 +35,9 @@
             ]
           }
         },
-        "UIDeviceFamily": [1],
+        "UIDeviceFamily": [
+          1
+        ],
         "ITSAppUsesNonExemptEncryption": false,
         "NSMicrophoneUsageDescription": "Chinotto uses the microphone so you can tap the circle and speak instead of typing. The recording itself is kept on this iPhone so you can listen to it later.",
         "NSPhotoLibraryUsageDescription": "Chinotto uses the iOS share sheet for items you explicitly choose to share. The system may request photo-library access in that flow; Chinotto does not browse your library or access photos in the background.",
@@ -119,7 +123,10 @@
               "name": "QuietCaptureWidget",
               "displayName": "Chinotto Quiet",
               "description": "Write or speak a thought from your Home Screen.",
-              "supportedFamilies": ["systemMedium", "systemLarge"]
+              "supportedFamilies": [
+                "systemMedium",
+                "systemLarge"
+              ]
             }
           ]
         }
@@ -129,7 +136,9 @@
         {
           "ios": {
             "enabled": true,
-            "appGroups": ["group.com.chinotto.mobile"],
+            "appGroups": [
+              "group.com.chinotto.mobile"
+            ],
             "activationRule": {
               "supportsText": true,
               "supportsWebUrlWithMaxCount": 5,
@@ -172,6 +181,15 @@
           "faceIDPermission": "Chinotto uses Face ID to open your protected Record. You can always capture a new thought without unlocking."
         }
       ]
-    ]
+    ],
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "enabled": true,
+      "url": "https://u.expo.dev/75f836d7-4d98-401b-a733-0ac61429d31e",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

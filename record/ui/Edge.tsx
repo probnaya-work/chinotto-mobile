@@ -23,7 +23,6 @@ import {
   Easing,
   Pressable,
   Text,
-  TextInput,
   View,
   type GestureResponderEvent,
   useWindowDimensions,
@@ -32,6 +31,7 @@ import {
 } from 'react-native';
 
 import { edge, motion } from './tokens';
+import { LinkedTextInput } from './LinkedTextInput';
 import { face, type } from './type';
 import { fmtDur } from '../model/time';
 import { QUIET_WAVEFORM, type RecordingMeter } from '../recording-meter';
@@ -498,7 +498,7 @@ const CaptureField = React.forwardRef<TextInputInstance, TextInputProps>(functio
   const { ink, mode } = useRecordTheme();
   const { fontScale } = useWindowDimensions();
   return (
-    <TextInput
+    <LinkedTextInput
       ref={ref}
       keyboardAppearance={mode}
       accessibilityLabel="capture"

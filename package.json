@@ -1,6 +1,6 @@
 {
   "name": "chinotto-mobile",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "private": true,
   "description": "A pocket for thoughts, encounters, and what comes back.",
   "license": "SEE LICENSE IN LICENSE",
@@ -27,7 +27,9 @@
     "configure:google-ios": "node scripts/configureGoogleIOS.cjs",
     "eas-build-post-install": "node scripts/configureGoogleIOS.cjs",
     "generate:icons": "node scripts/generate-app-icons.mjs",
-    "generate:fonts": "python3 scripts/generate-archivo-instances.py"
+    "generate:fonts": "python3 scripts/generate-archivo-instances.py",
+    "update:ios:preview": "eas update --platform ios --channel preview --environment production",
+    "update:ios:production": "eas update --platform ios --channel production --environment production"
   },
   "dependencies": {
     "@expo/ui": "~58.0.29",
@@ -61,6 +63,7 @@
     "expo-splash-screen": "~58.0.14",
     "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.5",
+    "expo-updates": "~58.0.25",
     "expo-widgets": "~58.0.29",
     "fflate": "^0.8.3",
     "firebase": "^11.10.0",

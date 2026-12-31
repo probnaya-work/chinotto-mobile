@@ -927,6 +927,7 @@ export function ChinottoApp({ services }: { services: Services }) {
         captureReady={protection.ready && splashHidden && !introCoversCapture}
         returnCovered={quietOpen || surface.kind !== 'record' || Boolean(share) || sync.open || introCoversCapture}
         onShareEntry={contactsAvailable ? openContacts : undefined}
+        sharingUid={contactsAvailable ? getOrInitAuth().currentUser?.uid : undefined}
         onOpenSettings={() => setSurface({ kind: 'settings', page: 'root' })}
         captureRequest={captureRequest}
         onCaptureInputActivity={markCaptureInput}

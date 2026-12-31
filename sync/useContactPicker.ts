@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { deleteDoc, doc, type Firestore } from 'firebase/firestore';
 import { blockContact, blockedContacts, acceptInvitation, invitationMessage, inviteContact, parseInvitation, previewInvitation, removeContact,
-  deliveryIdFor, sendEntry, watchContacts, type Contact, type Invitation, type SharedEntry } from './contactSharing';
+  deliveryIdFor, sendEntry, watchContacts, watchCurrentDelivery, watchEntryDeliveries, type ContactDelivery, type Contact, type DeliveryStatus, type Invitation, type SharedEntry } from './contactSharing';
 
 type Field = { label: string; value: string; change: (s: string) => void; maxLength?: number };
-type Action = { placement?: 'invite' | 'back' | 'secondary'; contactUid?: string; label: string; run: () => void };
+type Action = { placement?: 'invite' | 'back' | 'secondary'; contactUid?: string; label: string; deliveryStatus?: DeliveryStatus; run: () => void };
 type Stage = 'opening' | 'unavailable' | 'contacts' | 'invite' | 'join' | 'preview' | 'created' | 'send' | 'sent' | 'remove' | 'block' | 'blocked';
 
 export function useContactPicker(db: Firestore, uid: string, initialName: string, entry: SharedEntry | undefined,
@@ -19,6 +19,10 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
   const [selected, select] = useState<Contact | null>(null);
   const [message, say] = useState('');
   const [busy, setBusy] = useState(false);
+  const [deliveries, setDeliveries] = useState<ContactDelivery[]>([]);
+  const [currentDeliveries, setCurrentDeliveries] = useState<Record<string, ContactDelivery>>({});
+  const [deliveryError, setDeliveryError] = useState(false);
+  const [contentHash, setContentHash] = useState<string | null>(null);
   const lock = useRef(false);
   const active = useRef(true);
   useEffect(() => {
@@ -28,6 +32,49 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
     }, () => setContactsFailed(true));
     return () => { active.current = false; stop(); };
   }, [db, uid]);
+
+  useEffect(() => {
+    setDeliveries([]); setDeliveryError(false); setContentHash(null);
+    if (!entry) return;
+    let active = true;
+    void hash(entry.body).then(value => { if (active) setContentHash(value); }).catch(() => {
+      if (active) setDeliveryError(true);
+    });
+    const stop = watchEntryDeliveries(db, uid, entry.id, values => {
+      setDeliveries(values); setDeliveryError(false);
+    }, () => setDeliveryError(true));
+    return () => { active = false; stop(); };
+  }, [db, uid, entry?.id, entry?.body, hash]);
+
+  useEffect(() => {
+    setCurrentDeliveries({});
+    if (!entry || !contentHash || !people) return;
+    let active = true;
+    const stops: (() => void)[] = [];
+    for (const person of people) void deliveryIdFor(uid, person.uid, entry, hash).then(id => {
+      if (!active) return;
+      stops.push(watchCurrentDelivery(db, uid, id, {
+        sourceId: entry.id, recipientUid: person.uid, recipientName: person.name, contentHash,
+      }, delivery => {
+        if (active) setCurrentDeliveries(previous => {
+          const next = { ...previous };
+          if (delivery) next[id] = delivery; else delete next[id];
+          return next;
+        });
+      }, () => { if (active) setDeliveryError(true); }));
+    }).catch(() => { if (active) setDeliveryError(true); });
+    return () => { active = false; stops.forEach(stop => stop()); };
+  }, [db, uid, entry?.id, entry?.body, people, contentHash, hash]);
+
+  const history = [...new Map([...deliveries, ...Object.values(currentDeliveries)].map(item => [item.id, item])).values()]
+    .sort((a, b) => (b.sentAt ?? 0) - (a.sentAt ?? 0));
+
+  function deliveryStatus(person: Contact): DeliveryStatus | undefined {
+    const previous = history.filter(item => item.recipientUid === person.uid);
+    const exact = contentHash && previous.find(item => item.contentHash === contentHash);
+    if (exact) return exact.receivedAt ? 'received' : exact.legacy ? 'unknown' : 'pending';
+    return previous.length ? 'earlier' : undefined;
+  }
 
   useEffect(() => {
     if (stage !== 'created' || !code) return;
@@ -100,12 +147,11 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
     title = 'could not open invitation';
     actions.push({ label: 'try again', run: () => setAttempt(n => n + 1) });
   } else if (stage === 'contacts') {
-    title = entry === undefined ? 'contacts' : 'share a thought';
-    if (entry && people?.length) hint = 'Send to';
+    title = entry === undefined ? 'contacts' : 'Send a copy to';
     if (contactsFailed) hint = 'Contacts could not be loaded. Check your connection and reopen Contacts.';
     else if (!people) hint = 'Loading contacts…';
     else if (!people.length) hint = 'No contacts yet.';
-    for (const person of people ?? []) actions.push({ contactUid: person.uid, label: person.name, run: () => {
+    for (const person of people ?? []) actions.push({ contactUid: person.uid, label: person.name, deliveryStatus: entry ? deliveryStatus(person) : undefined, run: () => {
       select(person); go(entry === undefined ? 'remove' : 'send');
     } });
     actions.push({ placement: 'invite', label: 'invite someone', run: () => go('invite') });
@@ -154,7 +200,7 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
     }) });
   } else if (stage === 'sent') {
     title = 'copy sent';
-    hint = 'Your original stays in your Record.';
+    hint = selected && deliveryStatus(selected) === 'received' ? 'Received in their Chinotto.' : 'Sent. Waiting for their Chinotto to confirm receipt.';
   } else if (selected) {
     title = selected.name;
     if (stage === 'send' && entry !== undefined) {
@@ -163,7 +209,11 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
       actions.push({ label: 'send', run: () => perform(async () => {
         const id = await deliveryIdFor(uid, selected.uid, entry, hash);
         if (!active.current) return;
-        const result = await sendEntry(db, uid, selected.uid, entry.body, id);
+        const digest = await hash(entry.body);
+        if (!active.current) return;
+        const result = await sendEntry(db, uid, selected.uid, entry.body, id, {
+          sourceId: entry.id, recipientUid: selected.uid, recipientName: selected.name, contentHash: digest,
+        });
         if (!active.current) return;
         go('sent'); say((result === 'sent' ? 'Sent to ' : 'Already sent to ') + selected.name + '.');
       }) });
@@ -186,5 +236,6 @@ export function useContactPicker(db: Firestore, uid: string, initialName: string
   }
   if (stage !== 'contacts' && stage !== 'opening' && stage !== 'sent') actions.push({ placement: 'back', label: 'back to contacts', run: () => go('contacts') });
   return { stage, title, hint, ready, canInvite: people !== null || contactsFailed, recipient: stage === 'send' || stage === 'sent' ? selected?.name : undefined,
-    entryPreview: ['contacts', 'send', 'sent'].includes(stage) ? entry?.body : undefined, fields, actions, busy, message };
+    entryPreview: ['contacts', 'send', 'sent'].includes(stage) ? entry?.body : undefined,
+    deliveries: history, deliveryError, fields, actions, busy, message };
 }

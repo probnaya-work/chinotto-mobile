@@ -85,3 +85,15 @@ local. See [portable archives](record-archive.md) for recovery locations and com
 Creating an invitation stores your chosen name and a one-use code in Firebase. The code travels in the part of the private link after #. Give the link to the person you want to invite. They can preview your name and accept within seven days. You can then see each other's chosen names and send individual thoughts. Sending places the selected text and its included links in the other person's account. Their copy survives edits, contact removal and deletion of your account.
 
 Blocking disconnects both accounts and prevents a new connection. Your block list stores the blocked account ID and chosen name. Unblocking does not reconnect you. A confirmed contact report sends both account IDs and the time without a thought. Account deletion removes your own reports and blocks.
+
+Sharing history keeps the recipient's chosen name, the original thought ID, a content hash
+identifying the sent version and the send time in the sender's account. A compatible iPhone
+client confirms receipt only after saving its copy locally; an offline confirmation stays
+on that phone until it can be sent. This confirms delivery, not reading or acceptance.
+Only the sender and that delivery's recipient can access its confirmation.
+
+### Application updates
+
+Builds configured for Expo updates contact Expo's update service to check for compatible
+application code and assets. The runtime fingerprint controls native compatibility. Record
+text, link contents and sharing history are not included in update checks.

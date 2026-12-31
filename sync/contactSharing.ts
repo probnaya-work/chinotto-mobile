@@ -1,9 +1,48 @@
 import {
   collection, deleteDoc, doc, getDocFromServer, getDocsFromServer, limit, onSnapshot,
   query, runTransaction, serverTimestamp, setDoc, writeBatch, type Firestore,
+  where,
 } from 'firebase/firestore';
 
 export type SharedEntry = { id: string; body: string };
+export type DeliveryStatus = 'received' | 'pending' | 'unknown' | 'earlier';
+export type ContactDelivery = {
+  id: string; sourceId: string; recipientUid: string; recipientName: string;
+  contentHash: string; sentAt: number | null; receivedAt: number | null;
+  legacy?: boolean;
+};
+export type DeliveryDetails = Pick<ContactDelivery, 'sourceId' | 'recipientUid' | 'recipientName' | 'contentHash'>;
+
+export function watchEntryDeliveries(db: Firestore, uid: string, sourceId: string,
+  receive: (items: ContactDelivery[]) => void, failed: () => void) {
+  return onSnapshot(query(collection(db, 'users', uid, 'contactDeliveries'), where('sourceId', '==', sourceId)), snap => {
+    receive(snap.docs.flatMap(row => {
+      const value = row.data();
+      if (typeof value.recipientUid !== 'string' || typeof value.recipientName !== 'string' || typeof value.contentHash !== 'string') return [];
+      return [{ id: row.id, sourceId, recipientUid: value.recipientUid, recipientName: value.recipientName,
+        contentHash: value.contentHash, sentAt: value.sentAt?.toMillis?.() ?? null, receivedAt: value.receivedAt?.toMillis?.() ?? null }];
+    }).sort((a, b) => (b.sentAt ?? 0) - (a.sentAt ?? 0)));
+  }, failed);
+}
+
+/** Old receipts contain only sentAt. The deterministic ID can recover the current version. */
+export function watchCurrentDelivery(db: Firestore, uid: string, id: string, details: DeliveryDetails,
+  receive: (delivery: ContactDelivery | null) => void, failed: () => void) {
+  return onSnapshot(doc(db, 'users', uid, 'contactDeliveries', id), row => {
+    receive(row.exists() ? { id, ...details, sentAt: row.get('sentAt')?.toMillis?.() ?? null,
+      receivedAt: row.get('receivedAt')?.toMillis?.() ?? null, legacy: !row.get('sourceId') } : null);
+  }, failed);
+}
+
+/** Called only after the recipient has durably saved the independent local copy. */
+export async function acknowledgeContactDelivery(db: Firestore, recipient: string, sender: string, id: string) {
+  const receipt = doc(db, 'users', sender, 'contactDeliveries', id);
+  await runTransaction(db, async tx => {
+    const row = await tx.get(receipt);
+    if (!row.exists() || row.get('recipientUid') !== recipient || row.get('receivedAt')) return;
+    tx.update(receipt, { receivedAt: serverTimestamp() });
+  });
+}
 
 export function entryToShare(id: string, text: string, quote?: string | null, url?: string | null): SharedEntry {
   const parts = [text];
@@ -128,7 +167,7 @@ export async function blockContact(db: Firestore, uid: string, person: Contact, 
   await batch.commit();
 }
 
-export async function sendEntry(db: Firestore, uid: string, other: string, text: string, deliveryId: string) {
+export async function sendEntry(db: Firestore, uid: string, other: string, text: string, deliveryId: string, details?: DeliveryDetails) {
   if (!text.trim()) throw new Error('Choose a thought with text.');
   const receipt = doc(db, 'users', uid, 'contactDeliveries', deliveryId);
   try {
@@ -139,9 +178,9 @@ export async function sendEntry(db: Firestore, uid: string, other: string, text:
       if (!membership.exists()) throw new Error('This person is no longer in your contacts.');
       const sharedFrom = contactName(String(membership.get('name') ?? ''));
       tx.set(doc(db, 'users', other, 'entries', deliveryId), {
-        text, sharedFrom, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+        text, sharedFrom, ...(details ? { sharedBy: uid } : {}), createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
       });
-      tx.set(receipt, { sentAt: serverTimestamp() });
+      tx.set(receipt, { ...(details ?? {}), sentAt: serverTimestamp() });
       return 'sent';
     });
   } catch (error) {

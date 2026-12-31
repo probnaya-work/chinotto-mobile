@@ -24,7 +24,6 @@ import {
   Platform,
   Pressable,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
   type LayoutChangeEvent,
@@ -34,6 +33,8 @@ import {
 } from 'react-native';
 
 import { Marked } from './Marked';
+import { LinkedTextInput } from './LinkedTextInput';
+import { SharingStatus } from './SharingStatus';
 import { ReturnContext } from './ReturnBlock';
 import { ConnectionPanel, type ConnectionData, type ConnectionPanelHandle } from './ConnectionPanel';
 import { ThoughtActionsMenu, type ThoughtAction } from './ThoughtActionsMenu';
@@ -58,6 +59,7 @@ import { supportsLiquidGlassMenu } from '../platform';
 export type QuietScrollPosition = { normal: number; quiet: number; restore: number | null };
 
 export type FocusProps = {
+  sharingUid?: string;
   focus: Material;
   line: Material[];
   now: number;
@@ -416,7 +418,7 @@ export function Focus(props: FocusProps) {
         ) : null}
         {props.continuing ? (
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-            <TextInput
+            <LinkedTextInput
               keyboardAppearance={mode}
               accessibilityLabel="a new thought, dated now"
               autoFocus
@@ -577,7 +579,7 @@ function Moment({
 
       {editing ? (
         <>
-          <TextInput
+          <LinkedTextInput
             keyboardAppearance={mode}
             accessibilityLabel="correct the wording"
             autoFocus
@@ -689,6 +691,7 @@ function Moment({
               </View>
             </View>
           </Pressable>
+          {isFocus && !quietReading && props.sharingUid && <SharingStatus uid={props.sharingUid} thoughtId={m.id} onOpen={props.onShare} />}
 
           {returnContext ? <ReturnContext value={returnContext} now={props.now} /> : null}
 
