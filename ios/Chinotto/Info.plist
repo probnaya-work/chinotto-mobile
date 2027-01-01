@@ -67,6 +67,12 @@
           <string>exp+chinotto-mobile</string>
         </array>
       </dict>
+      <dict>
+        <key>CFBundleURLSchemes</key>
+        <array>
+          <string>com.googleusercontent.apps.306103103972-amumq31grp3lqbk24tn90oepvnk1mgr2</string>
+        </array>
+      </dict>
     </array>
     <key>CFBundleVersion</key>
     <string>77</string>

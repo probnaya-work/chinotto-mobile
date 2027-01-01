@@ -24,6 +24,14 @@
         ]
       },
       "infoPlist": {
+        "CFBundleURLTypes": [
+          {
+            "CFBundleURLSchemes": ["chinotto", "com.chinotto.mobile"]
+          },
+          {
+            "CFBundleURLSchemes": ["com.googleusercontent.apps.306103103972-amumq31grp3lqbk24tn90oepvnk1mgr2"]
+          }
+        ],
         "UIApplicationSceneManifest": {
           "UIApplicationSupportsMultipleScenes": false,
           "UISceneConfigurations": {
